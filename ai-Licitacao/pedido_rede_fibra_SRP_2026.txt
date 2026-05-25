@@ -1,0 +1,46 @@
+# PEDIDO DE MATERIAL — CMASM / Divisão de Eletrônica
+# Formato: QUANTIDADE | ENTRADA (link, descrição, modelo ou texto livre)
+# Linhas com # são comentários
+
+1 | https://www.imparestamparia.com.br/carrinho-de-bobina-drop-roda-6-1-e-2-km-?utm_source=Site&utm_medium=GoogleMerchant&utm_campaign=GoogleMerchant&srsltid=AfmBOoo7YA2goAimjM8uPJao1nbHkCe_MkeK_9jynygJR-HPdUsh15QDNX4
+1 | https://www.imparestamparia.com.br/80u4pxqg0-/mini-rack-parede-19-8u-x-470mm
+1 | https://www.imparestamparia.com.br/suporte-plataforma-de-escadas 
+2 | https://www.imparestamparia.com.br/quadro-de-comando-painel-eletrico-40x40x20-protecao-agua-ip65
+10 | https://www.imparestamparia.com.br/mini-dio-de-parede-12fo-em-aco
+2 | https://www.imparestamparia.com.br/mini-rack-parede-19-6u-x-470mm
+2 | https://www.imparestamparia.com.br/ynhr6778w-/mini-rack-parede-19-6u-x-470mm
+1 | https://www.imparestamparia.com.br/wfjwk2s3l-/mini-rack-parede-19-4u-x-470mm
+6 | https://2flex.com.br/produto/cto-terminacao-optica-8-fibras-sc-apc-completa/
+2 | https://2flex.com.br/produto/cto-terminacao-optica-16-fibras-sc-upc-com-splitter-box/
+4 | https://www.mercadolivre.com.br/cabo-fibra-optico-mini-drop-wec-1fo-c1km-sustentavel/p/MLB45700002
+3 | https://www.casadoprovedor.com.br/produtos/switch-gerenciavel-ies210gpp-industrial-gigabit-de-10-portas-com-6-portas-poe-e-2-portas-poe-22aqv/
+2 | https://www.casadoprovedor.com.br/produtos/switch-tp-link-tl-sg1008p-gigabit-8-portas-com-4-portas-poe-64w/
+10 | https://www.casadoprovedor.com.br/produtos/switch-24-portas-gigabit-10-100-1000-mbps-tp-link-tl-sg1024d/
+20 | https://www.casadoprovedor.com.br/produtos/patch-cord-cat5e-25m-azul-sohoplus-furukawa-lacrado/
+20 | https://www.casadoprovedor.com.br/produtos/patch-cord-cat6-sohoplus-azul-15m-furukawa-lacrado-original/
+20 | https://www.casadoprovedor.com.br/produtos/pote-com-100-pecas-conector-plug-rj45-passante-cat6-blindado/
+2 | https://www.casadoprovedor.com.br/produtos/cabo-optico-drop-2f-monomodo-1km-ftth-2flex-4gydr/
+2 | https://www.casadoprovedor.com.br/produtos/cabo-optico-drop-1f-2flex-1km-1tl4b/
+10 | https://www.casadoprovedor.com.br/produtos/switch-gigabit-agile-gerenciavel-de-5-portas-es205g-imaji/
+10 | https://www.casadoprovedor.com.br/produtos/omada-gigabit-wdm-media-converter-mc211cs-20-13jyj/
+10 | https://www.casadoprovedor.com.br/produtos/omada-gigabit-wdm-media-converter-mc212cs-20-1pu3w/
+2 | https://www.casadoprovedor.com.br/produtos/hardware-controlador-omada-tp-link-oc200-gestao-de-rede-centralizado-cor-preto/
+10 | https://www.casadoprovedor.com.br/produtos/switch-de-mesa-mercusys-de-8-portas-10-100-1000mbps-ms108g/
+10 | https://www.casadoprovedor.com.br/produtos/switch-mercusys-ms105gp-5-portas-gigabit-c-4-portas-poe/
+2 | https://www.casadoprovedor.com.br/produtos/roteador-tp-link-load-balance-router-multi-wan-vpn-tl-er605/
+2 | https://www.casadoprovedor.com.br/produtos/access-point-tp-link-eap623-db-ax1800eap623-outdoor-hd/
+2 | https://www.casadoprovedor.com.br/produtos/access-point-tp-link-eap650-outdoor-wi-fi-6-ax3000-omada-poe-passivo-gigabit-mesh-ponto-de-acesso-sem-fio-uso-externo-cor-branco/
+6 | https://www.casadoprovedor.com.br/produtos/tp-link-tl-sg3210-switch-gerenciavel-8-portas-gigabit-2-sfp/
+10 | https://www.casadoprovedor.com.br/produtos/conector-plug-rj45-vazado-cat5e-pote-de-100-pcs-ouro/
+10 | https://www.casadoprovedor.com.br/produtos/cabo-de-rede-furukawa-cat-5e-caixa-305m-cmx-soho-plus/
+10 | https://www.casadoprovedor.com.br/produtos/caixa-cabo-de-rede-soho-plus-furukawa-305-m-cat6-cobre/
+20 | https://www.casadoprovedor.com.br/produtos/par-de-conversores-midia-fibra-conversor-giga-1000-mbps-a-b/
+6 | https://www.casadoprovedor.com.br/produtos/dio-distribuidor-interno-optico-24fo-rack-sc-apc-c-anatel/
+4 |https://www.casadoprovedor.com.br/produtos/mini-dio-distribuidor-interno-optico-12-fibras-sc-lc-duplex/
+20 | https://www.casadoprovedor.com.br/produtos/emenda-conector-multimodo-npc-lc-625-bege-3m-fibra-novo/
+4 | https://www.casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-upc-10-metros-c-12pecas/
+2 | https://www.casadoprovedor.com.br/produtos/cabo-fibra-optica-drop-flat-ftth-1fo-1000m-next-anatel/
+10 | https://www.casadoprovedor.com.br/produtos/terminador-optico-6fo-fibracem/
+10 | https://2flex.com.br/produto/cdoimini/
+20 | https://ancora.com.br/portfolio/pbi-drop-in/
+2 | https://www.fibracem.com/produtos/amortecedor-de-vibra%C3%A7%C3%A3o

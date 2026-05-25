@@ -1,0 +1,180 @@
+---
+name: licitacao-publica
+description: >
+  Especialista em documentação de processos licitatórios públicos brasileiros (Lei 14.133/2021).
+  Acionar SEMPRE que o usuário mencionar: pedido de material, DFD, ETP, Termo de Referência (TR),
+  planilha de materiais/orçamento, pesquisa de preços, SRP, CATMAT, CATSER, edital, contrato
+  administrativo, compras.gov, PNCP, pregão eletrônico, dispensa, inexigibilidade, ou enviar
+  uma lista de links/descrições/modelos de produtos para processar. Cobre o ciclo completo:
+  pedido de material → DFD → ETP → TR → Planilha → Pesquisa PNCP → Edital → Contrato.
+---
+
+# Skill: Processo Licitatório Público — Ciclo Completo
+
+Lei 14.133/2021 | IN SEGES 65/2021 | API SERPRO (Compras.gov.br)
+
+---
+
+## Contexto institucional (capturar uma vez por sessão)
+
+Órgão/UASG | Modalidade | Natureza do objeto | Responsável | Destino do texto
+
+Dados CMASM já conhecidos (usar como padrão):
+- OM: Centro de Mísseis e Armas Submarinas Almirante Luiz Antonio Pinto de Neves
+- Sigla: CMASM | UASG: 744030
+- Endereço entrega: Ilha do Engenho, s/n° – Porto Velho – CEP 24.426-147 – São Gonçalo/RJ, seg–sex 9h–15h
+- Foro: Justiça Federal/RJ – Seção Judiciária do RJ
+- Tabela de itens sempre como Anexo I separado do corpo do TR
+
+---
+
+## Seleção rápida por solicitação
+
+| O usuário enviou / pediu | Ação imediata |
+|---|---|
+| Lista de links / itens / pedido | Etapas 0→1→2→3 — ler references/pedido.md |
+| Token Bearer + planilha pronta | Etapa 4 — ler references/planilha.md (seção API SERPRO) |
+| "Gerar ETP" | Etapa 5 — ler references/etp.md |
+| "Gerar TR" | Etapa 5 — ler references/tr.md |
+| CSV do PNCP | Preencher colunas MED.PNCP e N.FONTES na planilha |
+| Revisão de documento | Executar references/checklist.md |
+
+---
+
+## ETAPA 0 — Receber o pedido de material
+
+Ler references/pedido.md ANTES de processar qualquer pedido.
+
+Formatos aceitos:
+- Link de produto (ML, KaBuM, Amazon, TudoForte, fabricante)
+- Descrição completa (título do produto)
+- Modelo/referência (ex: VIP 1430 D)
+- Texto livre (ex: fita isolante, parafuso m6 inox)
+- Planilha Google Sheets ou Excel
+
+Regras:
+- QTD SOL = 1 quando não especificada
+- Itens duplicados → consolidar com nota de rastreabilidade
+- Busca genérica (Google search) → tratar como texto livre, usar preço médio
+
+---
+
+## ETAPA 1 — Otimização de embalagem
+
+Três colunas de quantidade:
+- QTD SOL: quantidade solicitada pelo setor
+- QTD OTM: quantidade na embalagem comercial otimizada
+- QTD: quantidade adotada no processo licitatório
+
+Embalagens padrão:
+- Parafusos/porcas/arruelas: CX/50 ou CX/100
+- Cabos UTP: BOBINA 305 m
+- Fibra óptica drop: BOBINA 1000 m ou 2000 m
+- Fita isolante/autofusão: ROLO (10 ou 20 m)
+- Abraçadeiras: PCT/100
+- Solda estanho: CARRETEL 500 g ou 1 kg
+- Álcool isopropílico: GALÃO 5 L ou FRASCO 1 L
+- Equipamentos eletrônicos: UN (sem agrupamento)
+- Pilhas/fusíveis: CX ou PCT
+
+Documentar sempre: coluna EMBALAGEM/CONVERSÃO explica o raciocínio da otimização.
+
+---
+
+## ETAPA 2 — CATMAT e preço de mercado
+
+- Sugerir CATMAT pelo tipo de item
+- Registrar preço de referência (link ou busca web)
+- Calcular automaticamente TETO+30% e TETO+50%
+- Item similar: aceito quando comparável em preço, mercado e disponibilidade (IN SEGES 65/2021)
+- Sem preço: marcar [A PESQUISAR]
+
+---
+
+## ETAPA 3 — Planilha do processo (.xlsx)
+
+Aba PEDIDO: Nº | QTD SOL | ENTRADA | PRODUTO IDENTIFICADO | V.REF.MERCADO | OBS
+
+Aba PROCESSO:
+Nº | CATMAT | QTD SOL | QTD OTM | QTD | UN | EMBALAGEM/CONVERSÃO |
+DESCRIÇÃO DO OBJETO | V.MERCADO | TETO+30% | TETO+50% | MED.PNCP | Δ% | V.UNIT.TR | OBS
+
+Fórmulas:
+- Δ% = IF(MED.PNCP>0, (MED.PNCP/V.MERCADO)-1, "")
+- V.UNIT.TR = IF(MED.PNCP>0, MED.PNCP, TETO+30%)
+- Total = SUMPRODUCT(QTD × V.UNIT.TR)
+
+Descrição técnica: por desempenho, não por marca exclusiva.
+Sempre acrescentar "Ref.: [Marca Modelo] ou equivalente/superior."
+
+---
+
+## ETAPA 4 — Pesquisa de preços no PNCP (API SERPRO)
+
+Requer token Bearer (10 min). Copiar do DevTools do Compras.gov.br.
+Verificar validade imediatamente ao receber. Processar lote de ~30 itens por token.
+
+Endpoints confirmados funcionais:
+BASE = https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend
+
+POST /v1/itens-cotacao/cotacao/{idCotacao}
+  body: [{codigo, descricao, siglaUnidadeFornecimento, tipo:"M", quantidade:1}]
+  SEMPRE quantidade=1 — independente do que está na planilha do processo.
+
+PUT /v1/itens-cotacao/{idItemCotacao}/{catmat}/M
+  Associa CATMAT ao item.
+
+POST /v1/itens-cotacao-fonte-compra/item-cotacao/{idItemCotacao}
+  body: {esfera:["F"], quantidadeTempo:12, unidadeTempo:"M", formas:["SISRP","SISPP"]}
+  Busca compras federais dos últimos 12 meses. Máximo: 12 meses/365 dias.
+
+GET /v1/itens-cotacao-fonte/item-cotacao/{idItemCotacao}?page=0&size=20&sort=precoUnitario,asc
+  Lista fontes ordenadas por preço crescente.
+
+PUT /v1/itens-cotacao-fonte/{idItemCotacaoFonte}  body: true ou false
+  Habilita (true) ou desabilita (false) uma fonte.
+  REGRA CRÍTICA: NUNCA deletar fontes — apenas desabilitar com PUT false.
+
+GET /v1/itens-cotacao/{idItemCotacao}/consolidacoes
+  Retorna mediana, média, min, max das fontes habilitadas.
+
+GET /v1/cotacoes/{idCotacao}/relatorio/csv
+  Exporta CSV completo da pesquisa.
+
+Critério de seleção de fontes:
+- Selecionar 2-3 preços próximos ao V.MERCADO da planilha
+- Preferir preços ligeiramente acima do mercado (mediana > mercado = mais seguro)
+- Desabilitar outliers: acima de 3× o mercado ou abaixo de 50% do mercado
+- Registrar: CATMAT PNCP, mediana, data, nº fontes habilitadas
+
+---
+
+## ETAPA 5 — Documentos do processo (.docx)
+
+Ordem: DFD → ETP → TR (com Anexo I = tabela de itens separada)
+
+Ler a referência específica antes de redigir cada documento.
+Formatação: Calibri 12, cor preta, sem cores/preenchimentos.
+Para compras.gov.br: texto plano, sem tabelas complexas, sem símbolos especiais.
+
+---
+
+## Referências disponíveis
+
+references/pedido.md   — processamento do pedido, consolidação, itens genéricos
+references/planilha.md — CATMAT, metodologia de preços, estrutura xlsx, embalagens
+references/etp.md      — estrutura ETP, base legal, checklist
+references/tr.md       — estrutura TR, campos obrigatórios, checklist
+references/dfd.md      — estrutura DFD, alinhamento ao PCA
+references/checklist.md — conformidade e alertas críticos
+references/normas.md   — legislação e formatação compras.gov.br
+
+---
+
+## Alertas automáticos
+
+- Marca sem "ou equivalente" → viola art. 41, I, Lei 14.133/2021
+- Menos de 3 fontes de preço → viola IN SEGES/ME 65/2021
+- Capital social > 10% do valor → art. 69, III
+- Prazo entrega < 5 dias úteis sem justificativa → restrição competitividade
+- Token Bearer colado na conversa → verificar validade imediatamente (10 min)

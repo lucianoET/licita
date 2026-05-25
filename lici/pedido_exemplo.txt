@@ -1,0 +1,12 @@
+# PEDIDO DE MATERIAL — CMASM / Divisão de Eletrônica
+# Formato: QUANTIDADE | ENTRADA (link, descrição, modelo ou texto livre)
+# Linhas com # são comentários
+
+10 | https://www.mercadolivre.com.br/fonte-3a-12v-estabilizada-chaveada-bivolt-cftv-e-fita-led/p/MLB2039727458
+2  | camera ip
+4  | https://www.tudoforte.com.br/camera-dome-intelbras-4-mp-vip-1430-d-com-lente-2-8mm-compativel-com-a-tecnologia-poe-resistente-a-chuva-ip67
+1  | Câmera Dome Intelbras 4 MP VIP 1430 D com Lente 2,8mm Compatível Com A Tecnologia PoE, Resistente à Chuva IP67
+10 | VIP 1430 D
+1  | fita isolante
+5  | parafuso m6 inox
+1  | bobina fibra drop 1fo

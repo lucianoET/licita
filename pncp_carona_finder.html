@@ -5,171 +5,239 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Buscador de Carona — PNCP</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
-  :root{--bg:#0d0f14;--s1:#141720;--s2:#1c2030;--bd:#252a3a;--acc:#3b82f6;--acc2:#22d3ee;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--tx:#e2e8f0;--tx2:#8b9ab8;--tx3:#4f5f7a;--mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:13px;min-height:100vh}
-  header{border-bottom:1px solid var(--bd);padding:14px 24px;display:flex;align-items:center;gap:12px}
-  .logo{width:32px;height:32px;background:linear-gradient(135deg,var(--acc),var(--acc2));border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:11px;color:#fff;flex-shrink:0}
-  header h1{font-size:14px;font-weight:600}
-  header p{font-size:11px;color:var(--tx2);margin-top:1px}
-  .hbadge{margin-left:auto;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.25);color:var(--acc);font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:4px}
-  .layout{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 61px)}
-  .sb{border-right:1px solid var(--bd);padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--s1);overflow-y:auto}
-  .slabel{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--tx3);text-transform:uppercase;margin-bottom:3px}
-  label{display:block;font-size:11px;color:var(--tx2);margin-bottom:4px}
-  input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:5px;color:var(--tx);font-family:var(--sans);font-size:12px;padding:7px 10px;outline:none;transition:border-color .15s}
-  input:focus,select:focus,textarea:focus{border-color:var(--acc)}
-  textarea{resize:vertical;min-height:60px;font-size:11px}
-  select option{background:var(--s2)}
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .btn{width:100%;padding:9px;background:var(--acc);color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
-  .btn:hover{background:#2563eb}
-  .btn:disabled{opacity:.4;cursor:default}
-  .btn.sec{background:var(--s2);color:var(--tx2);font-weight:400}
-  .btn.sec:hover{background:var(--bd)}
-  .btn.sm{width:auto;padding:4px 11px;font-size:11px;font-weight:500;border-radius:4px}
-  hr{border:none;border-top:1px solid var(--bd)}
-  .ibox{background:rgba(59,130,246,.05);border:1px solid rgba(59,130,246,.18);border-radius:5px;padding:9px 11px;font-size:11px;color:var(--tx2);line-height:1.65}
-  .ibox strong{color:var(--acc)}
-  .ibox code{font-family:var(--mono);font-size:10px;background:rgba(255,255,255,.06);padding:1px 4px;border-radius:3px}
-  .main{overflow-y:auto;padding:16px 20px}
-  .progress-bar{height:3px;background:var(--bd);border-radius:2px;overflow:hidden;margin:6px 0}
-  .progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
-  .log-area{background:var(--bg);border:1px solid var(--bd);border-radius:5px;padding:8px 10px;font-family:var(--mono);font-size:10px;color:var(--tx2);line-height:1.8;max-height:110px;overflow-y:auto}
-  .empty{text-align:center;padding:60px 20px;color:var(--tx3)}
-  .empty .ico{font-size:36px;margin-bottom:10px}
-  .empty p{line-height:1.7;font-size:12px}
-  .stats{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-  .stat{background:var(--s1);border:1px solid var(--bd);border-radius:6px;padding:8px 14px}
-  .stat .v{font-family:var(--mono);font-size:20px;font-weight:700}
-  .stat .l{font-size:10px;color:var(--tx2);text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
-  .stat.ok .v{color:var(--ok)}
-  .stat.warn .v{color:var(--warn)}
-  .stat.info .v{color:var(--acc2)}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-  .chip{padding:4px 10px;border-radius:20px;font-size:11px;border:1px solid var(--bd);color:var(--tx2);cursor:pointer;transition:all .15s;background:transparent}
-  .chip:hover{border-color:var(--acc);color:var(--acc)}
-  .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
-  .ata-card{background:var(--s1);border:1px solid var(--bd);border-radius:8px;overflow:hidden;margin-bottom:10px;transition:border-color .15s}
-  .ata-card:hover{border-color:rgba(59,130,246,.4)}
-  .ata-head{padding:11px 13px;display:flex;align-items:flex-start;gap:9px;cursor:pointer;user-select:none}
-  .dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0}
-  .dot.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)}
-  .dot.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)}
-  .dot.dim{background:var(--tx3)}
-  .ata-info{flex:1;min-width:0}
-  .ata-num{font-family:var(--mono);font-size:11px;color:var(--acc2);font-weight:700;margin-bottom:2px}
-  .ata-obj{font-size:12px;font-weight:500;line-height:1.5;color:var(--tx)}
-  .ata-sub{font-size:11px;color:var(--tx2);margin-top:3px;line-height:1.5}
-  .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
-  .tag{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:3px;border:1px solid var(--bd);color:var(--tx2)}
-  .tag.ok{border-color:rgba(34,197,94,.4);color:var(--ok);background:rgba(34,197,94,.06)}
-  .tag.warn{border-color:rgba(245,158,11,.4);color:var(--warn);background:rgba(245,158,11,.06)}
-  .tag.b{border-color:rgba(59,130,246,.35);color:var(--acc);background:rgba(59,130,246,.07)}
-  .tag.c{border-color:rgba(34,211,238,.35);color:var(--acc2);background:rgba(34,211,238,.07)}
-  .tag.d{border-color:var(--bd);color:var(--tx3)}
-  .ata-ctrl{font-family:var(--mono);font-size:9px;color:var(--tx3);text-align:right;flex-shrink:0;line-height:1.9;white-space:nowrap}
-  .ata-ctrl a{color:var(--acc);text-decoration:none}
-  .ata-body{border-top:1px solid var(--bd);max-height:0;overflow:hidden;transition:max-height .35s ease}
-  .ata-body.open{max-height:2400px}
-  .ata-body-inner{padding:12px 13px;display:flex;flex-direction:column;gap:10px}
-  .dg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .dg-item .dl{font-family:var(--mono);font-size:9px;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
-  .dg-item .dv{font-size:12px;color:var(--tx);font-weight:500}
-  .it-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-  .it-title{font-family:var(--mono);font-size:9px;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em}
-  table.it{width:100%;border-collapse:collapse;font-size:11px}
-  table.it th{text-align:left;font-family:var(--mono);font-size:9px;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;padding:5px 6px;border-bottom:1px solid var(--bd)}
-  table.it td{padding:5px 6px;border-bottom:1px solid rgba(37,42,58,.5);vertical-align:top;line-height:1.4}
-  table.it tr:last-child td{border-bottom:none}
-  table.it tr:hover td{background:rgba(59,130,246,.03)}
-  .vok{font-family:var(--mono);color:var(--ok);font-weight:500}
-  .vest{font-family:var(--mono);color:var(--tx2)}
-  .desc-cell{max-width:240px;word-break:break-word}
-  .loading-items{text-align:center;padding:14px;font-size:11px;color:var(--tx3);font-family:var(--mono)}
-  .links-row{display:flex;gap:14px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--bd)}
-  .links-row a{color:var(--acc);font-size:11px;text-decoration:none}
-  .links-row a:last-child{color:var(--acc2)}
-  ::-webkit-scrollbar{width:4px}
-  ::-webkit-scrollbar-track{background:var(--s1)}
-  ::-webkit-scrollbar-thumb{background:var(--bd);border-radius:2px}
-  @media(max-width:700px){.layout{grid-template-columns:1fr}.sb{border-right:none;border-bottom:1px solid var(--bd)}.dg{grid-template-columns:1fr 1fr}}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+:root{
+  --bg:#0d0f14;--s1:#141720;--s2:#1c2030;--bd:#252a3a;
+  --acc:#3b82f6;--acc2:#22d3ee;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;
+  --tx:#e2e8f0;--tx2:#8b9ab8;--tx3:#4f5f7a;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:13px;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── toolbar ── */
+.toolbar{background:var(--s1);border-bottom:1px solid var(--bd);padding:10px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0}
+.logo{width:28px;height:28px;background:linear-gradient(135deg,var(--acc),var(--acc2));border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:9px;color:#fff;flex-shrink:0}
+.title{font-size:13px;font-weight:600;flex-shrink:0}
+.subtitle{font-size:10px;color:var(--tx2)}
+.sep{width:1px;height:24px;background:var(--bd);flex-shrink:0}
+
+/* inputs inline */
+.field{display:flex;flex-direction:column;gap:2px}
+.field label{font-size:9px;color:var(--tx3);text-transform:uppercase;letter-spacing:.07em;font-family:var(--mono)}
+input,select{background:var(--bg);border:1px solid var(--bd);border-radius:4px;color:var(--tx);font-family:var(--sans);font-size:12px;padding:5px 8px;outline:none;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--acc)}
+select option{background:var(--s2)}
+input.w120{width:120px}
+input.w90{width:90px}
+input.w100{width:100px}
+
+.btn{padding:6px 14px;background:var(--acc);color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;display:flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0}
+.btn:hover:not(:disabled){background:#2563eb}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.sec{background:var(--s2);color:var(--tx2);font-weight:400}
+.btn.sec:hover:not(:disabled){background:var(--bd)}
+.btn.exp{background:rgba(34,197,94,.15);color:var(--ok);border:1px solid rgba(34,197,94,.3);font-weight:500}
+.btn.exp:hover:not(:disabled){background:rgba(34,197,94,.25)}
+
+/* ── status bar ── */
+.statusbar{background:var(--s2);border-bottom:1px solid var(--bd);padding:5px 18px;display:flex;align-items:center;gap:14px;flex-shrink:0;min-height:28px;flex-wrap:wrap}
+.stat-item{font-family:var(--mono);font-size:11px;display:flex;align-items:center;gap:5px}
+.stat-item .n{font-weight:700}
+.stat-item.ok .n{color:var(--ok)}
+.stat-item.warn .n{color:var(--warn)}
+.stat-item.info .n{color:var(--acc2)}
+.stat-item.neutral .n{color:var(--tx)}
+.progress-bar{height:2px;background:var(--bd);border-radius:1px;overflow:hidden;width:120px}
+.progress-fill{height:100%;border-radius:1px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .4s}
+.spin{display:inline-block;animation:spin .8s linear infinite;font-size:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── log ── */
+.logbar{background:var(--bg);border-bottom:1px solid var(--bd);padding:4px 18px;font-family:var(--mono);font-size:10px;color:var(--tx3);min-height:22px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── empty ── */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--tx3);gap:10px}
+.empty .ico{font-size:40px}
+.empty p{font-size:12px;line-height:1.7;text-align:center}
+
+/* ── table container ── */
+.tbl-wrap{flex:1;overflow:auto}
+table.results{width:100%;border-collapse:collapse;font-size:11px}
+table.results thead{position:sticky;top:0;z-index:10}
+table.results th{
+  background:var(--s2);border-bottom:2px solid var(--bd);
+  padding:7px 8px;text-align:left;
+  font-family:var(--mono);font-size:9px;color:var(--tx3);
+  text-transform:uppercase;letter-spacing:.06em;
+  white-space:nowrap;cursor:pointer;user-select:none;
+}
+table.results th:hover{color:var(--tx2)}
+table.results th .sort-icon{margin-left:3px;opacity:.4}
+table.results th.sorted .sort-icon{opacity:1;color:var(--acc)}
+
+table.results td{
+  padding:6px 8px;border-bottom:1px solid rgba(37,42,58,.6);
+  vertical-align:top;line-height:1.45;
+}
+table.results tr:hover td{background:rgba(59,130,246,.04)}
+table.results tr.vig td{border-left:2px solid var(--ok)}
+table.results tr.exp td{border-left:2px solid var(--tx3);opacity:.65}
+table.results tr.new-row td{animation:fadeIn .4s ease}
+@keyframes fadeIn{from{background:rgba(59,130,246,.12)}to{background:transparent}}
+
+/* col styles */
+.col-proc{font-family:var(--mono);font-size:10px;white-space:nowrap}
+.col-proc a{color:var(--acc);text-decoration:none}
+.col-proc a:hover{text-decoration:underline}
+.col-ata{font-family:var(--mono);font-size:10px;color:var(--tx2);white-space:nowrap}
+.col-desc{max-width:220px;word-break:break-word}
+.col-desc mark{background:rgba(34,197,94,.2);color:var(--ok);border-radius:2px;padding:0 2px}
+.col-catmat{font-family:var(--mono);font-size:10px;color:var(--acc2)}
+.col-qty{font-family:var(--mono);text-align:right;white-space:nowrap}
+.col-qty50{font-family:var(--mono);text-align:right;white-space:nowrap;color:var(--warn)}
+.col-val{font-family:var(--mono);text-align:right;white-space:nowrap;color:var(--ok);font-weight:500}
+.col-val.est{color:var(--tx2);font-weight:400}
+.col-vig{font-family:var(--mono);font-size:10px;white-space:nowrap}
+.col-vig.ok{color:var(--ok)}
+.col-vig.exp{color:var(--err)}
+.col-org{font-size:10px;color:var(--tx2);max-width:140px}
+.col-forn{font-size:10px;max-width:150px;word-break:break-word}
+.col-status .tag{font-family:var(--mono);font-size:9px;padding:2px 5px;border-radius:3px;white-space:nowrap}
+.tag-ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:var(--ok)}
+.tag-warn{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);color:var(--warn)}
+.tag-dim{background:rgba(79,95,122,.1);border:1px solid var(--bd);color:var(--tx3)}
+
+/* filter chips */
+.filter-row{background:var(--s1);border-bottom:1px solid var(--bd);padding:5px 18px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.chip{padding:3px 9px;border-radius:20px;font-size:11px;border:1px solid var(--bd);color:var(--tx2);cursor:pointer;transition:all .15s}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.filter-sep{font-size:11px;color:var(--tx3)}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--s1)}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
 </style>
 </head>
 <body>
-<header>
+
+<!-- ── Toolbar ── -->
+<div class="toolbar">
   <div class="logo">ARP</div>
   <div>
-    <h1>Buscador de Carona — PNCP</h1>
-    <p>Adesão a Atas de Registro de Preços · Lei 14.133/2021, Art. 86</p>
+    <div class="title">Buscador de Carona — PNCP</div>
+    <div class="subtitle">Lei 14.133/2021, Art. 86</div>
   </div>
-  <div class="hbadge">PNCP API</div>
-</header>
+  <div class="sep"></div>
 
-<div class="layout">
-<aside class="sb">
-  <div>
-    <div class="slabel">Objeto / Palavra-chave</div>
-    <textarea id="kw" placeholder="câmera ip, switch, nobreak, fibra óptica, cftv..."></textarea>
+  <div class="field">
+    <label>Termo nos itens *</label>
+    <input type="text" id="kwItem" class="w120" placeholder="cabo cat6, switch..." onkeydown="if(event.key==='Enter')run()">
   </div>
-  <div class="row2">
-    <div><label>Data início</label><input type="date" id="di"></div>
-    <div><label>Data fim</label><input type="date" id="df"></div>
+
+  <div class="field">
+    <label>Filtro no objeto (opcional)</label>
+    <input type="text" id="kwObj" class="w120" placeholder="deixe vazio = todos">
   </div>
-  <div><label>Esfera do órgão</label>
-    <select id="esfera">
+
+  <div class="field">
+    <label>Data início</label>
+    <input type="date" id="di" class="w100">
+  </div>
+  <div class="field">
+    <label>Data fim</label>
+    <input type="date" id="df" class="w100">
+  </div>
+
+  <div class="field">
+    <label>Esfera</label>
+    <select id="esfera" style="width:100px">
       <option value="">Todas</option>
       <option value="F">Federal</option>
       <option value="E">Estadual</option>
       <option value="M">Municipal</option>
     </select>
   </div>
-  <div><label>Máx. contratações a varrer</label>
-    <input type="number" id="maxC" value="40" min="10" max="100">
-  </div>
-  <div><label>Filtrar: apenas ATAs com adesão confirmada</label>
-    <select id="filtAdesao">
-      <option value="">Não — exibir todas vigentes</option>
-      <option value="S">Sim — campo preenchido no PNCP</option>
-    </select>
-  </div>
-  <button class="btn" id="btnBuscar" onclick="run()">▶ Buscar ATAs</button>
-  <button class="btn sec" onclick="resetApp()">Limpar</button>
-  <hr>
-  <div class="ibox">
-    <strong>Carona / Adesão (Art. 86)</strong><br>
-    Qualquer órgão pode aderir a ATA vigente de outro órgão, com autorização do
-    gerenciador. O campo <code>possibilidadeAdesao</code> raramente é preenchido na API,
-    mas toda ATA federal SRP vigente é elegível por lei, salvo vedação no edital.<br><br>
-    <strong>Limites:</strong> 50% da qtd por aderente; 100% total (Art. 86, §3º).
-  </div>
-</aside>
 
-<main class="main" id="mainEl">
-  <div class="empty" id="emptyState">
-    <div class="ico">🔍</div>
-    <p>Digite uma palavra-chave e clique em <strong>Buscar ATAs</strong>.<br>
-    O sistema consultará o PNCP, listará ATAs vigentes com<br>itens e preços homologados por fornecedor.</p>
+  <div class="field">
+    <label>Páginas (×50)</label>
+    <input type="number" id="maxPag" class="w90" value="8" min="1" max="50">
   </div>
-  <div id="loadSec" style="display:none">
-    <div class="slabel" style="margin-bottom:6px">Consultando PNCP...</div>
-    <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
-    <div class="log-area" id="logEl"></div>
-  </div>
-  <div id="resSec" style="display:none">
-    <div class="stats" id="statsEl"></div>
-    <div class="chips" id="chipsEl"></div>
-    <div id="cardsEl"></div>
-  </div>
-</main>
+
+  <button class="btn" id="btnRun" onclick="run()">▶ Buscar</button>
+  <button class="btn sec" id="btnStop" onclick="stopSearch()" style="display:none">■ Parar</button>
+  <button class="btn sec" onclick="resetApp()">Limpar</button>
+  <button class="btn exp" id="btnExport" onclick="exportCSV()" style="display:none">⬇ CSV</button>
+</div>
+
+<!-- ── Status bar ── -->
+<div class="statusbar" id="statusbar">
+  <div class="stat-item neutral"><span class="n" id="stCompras">0</span> compras varridas</div>
+  <div class="stat-item ok"><span class="n" id="stHits">0</span> itens encontrados</div>
+  <div class="stat-item ok"><span class="n" id="stVig">0</span> vigentes</div>
+  <div class="stat-item warn"><span class="n" id="stExp">0</span> expiradas</div>
+  <div class="progress-bar" id="progBar" style="display:none"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+  <span id="spinEl" style="display:none" class="spin">⟳</span>
+</div>
+
+<!-- ── Log ── -->
+<div class="logbar" id="logEl">Pronto.</div>
+
+<!-- ── Filter chips ── -->
+<div class="filter-row" id="filterRow" style="display:none">
+  <span class="filter-sep">Filtrar:</span>
+  <div class="chip on" onclick="setFilt('all',this)">Todos</div>
+  <div class="chip" onclick="setFilt('vig',this)">Vigentes</div>
+  <div class="chip" onclick="setFilt('adesao',this)">Adesão confirmada</div>
+  <div class="chip" onclick="setFilt('exp',this)">Expiradas</div>
+  <div class="chip" onclick="setFilt('hom',this)">Homologados</div>
+  <span class="filter-sep" style="margin-left:auto;font-size:10px;color:var(--tx3)" id="filterCount"></span>
+</div>
+
+<!-- ── Empty state ── -->
+<div class="empty" id="emptyState">
+  <div class="ico">🔍</div>
+  <p>Informe o <strong>termo do item</strong> (ex: <em>cabo cat6</em>, <em>switch</em>, <em>câmera ip</em>)<br>
+  e clique em <strong>Buscar</strong>. O sistema vasculha os itens de cada SRP e<br>
+  exibe ATAs vigentes com preços homologados em tempo real.</p>
+</div>
+
+<!-- ── Table ── -->
+<div class="tbl-wrap" id="tblWrap" style="display:none">
+<table class="results" id="tbl">
+  <thead>
+    <tr>
+      <th onclick="sortBy('proc')" title="Número do processo">Processo <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('ata')" title="Número da ATA">ATA <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('desc')" title="Descrição do item">Descrição Item <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('catmat')" title="Código CATMAT">CATMAT <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('un')" title="Unidade">UN <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('qty')" title="Quantidade total na ATA">Qtd ATA <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('qty50')" title="Limite de adesão (50%)">Lim. Carona (50%) <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('val')" title="Valor unitário homologado">Val. Unit. Homol. <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('vig')" title="Data fim de vigência da ATA">Vigência Fim <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('org')" title="Órgão gerenciador">Órgão Gerenciador <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('forn')" title="Fornecedor vencedor">Fornecedor <span class="sort-icon">↕</span></th>
+      <th onclick="sortBy('status')">Status <span class="sort-icon">↕</span></th>
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
 </div>
 
 <script>
 const BASE='https://pncp.gov.br';
-let ALL=[];
+let ROWS=[];        // dados brutos de cada linha
 let FILT='all';
+let SORT_COL=null;
+let SORT_DIR=1;
+let RUNNING=false;
+let STOP=false;
+let KW_ITEM='';
+const TODAY=new Date().toISOString().slice(0,10);
 
+/* ── Init dates ── */
 (function(){
   const t=new Date(),t12=new Date();
   t12.setMonth(t12.getMonth()-12);
@@ -177,281 +245,307 @@ let FILT='all';
   document.getElementById('di').value=t12.toISOString().slice(0,10);
 })();
 
+/* ── Utils ── */
 function toD(s){return s.replace(/-/g,'')}
 function fmtDate(s){if(!s)return'—';return new Date(s).toLocaleDateString('pt-BR')}
 function fmtVal(v){if(v==null)return'—';return'R$\u00a0'+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
-function log(m){const el=document.getElementById('logEl');el.innerHTML+=`<div>${m}</div>`;el.scrollTop=el.scrollHeight}
-function setP(p){document.getElementById('prog').style.width=p+'%'}
+function fmtQty(v){if(v==null)return'—';const n=Number(v);return n%1===0?n.toLocaleString('pt-BR'):n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function norm(s){return(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function matchAll(text,tokens){const n=norm(text);return tokens.every(t=>n.includes(t))}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+function setLog(m){document.getElementById('logEl').textContent=m}
+function setP(p){document.getElementById('prog').style.width=Math.min(p,99)+'%'}
+function setSt(id,v){document.getElementById(id).textContent=v}
 
-async function apiFetch(url,retries=2){
+function highlight(text,kw){
+  if(!kw||!text) return text||'—';
+  let result=text;
+  const tokens=norm(kw).split(/\s+/).filter(Boolean);
+  tokens.forEach(t=>{
+    const re=new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');
+    result=result.replace(re,'<mark>$1</mark>');
+  });
+  return result;
+}
+
+async function apiFetch(url,retries=1){
   for(let i=0;i<=retries;i++){
-    try{const r=await fetch(url);if(!r.ok)throw new Error(r.status);return await r.json()}
-    catch(e){if(i===retries)throw e;await sleep(500)}
+    try{
+      const r=await fetch(url);
+      if(!r.ok)throw new Error(r.status);
+      return await r.json();
+    }catch(e){if(i===retries)throw e;await sleep(300)}
   }
 }
 
+/* ── Stop ── */
+function stopSearch(){STOP=true}
+
+/* ── Main search ── */
 async function run(){
-  const kw=document.getElementById('kw').value.trim();
-  if(!kw){alert('Informe uma palavra-chave.');return}
+  const kwItem=document.getElementById('kwItem').value.trim();
+  if(!kwItem){alert('Informe o termo do item.');return}
+  const kwObj=document.getElementById('kwObj').value.trim().toLowerCase();
   const di=toD(document.getElementById('di').value);
   const df=toD(document.getElementById('df').value);
   const esfera=document.getElementById('esfera').value;
-  const maxC=parseInt(document.getElementById('maxC').value)||40;
-  const filtA=document.getElementById('filtAdesao').value;
-  const today=new Date().toISOString().slice(0,10);
+  const maxPag=Math.max(1,parseInt(document.getElementById('maxPag').value)||8);
 
+  KW_ITEM=kwItem;
+  const itemTokens=norm(kwItem).split(/\s+/).filter(Boolean);
+  const objTokens=kwObj?kwObj.split(/[\s,]+/).filter(Boolean):[];
+
+  // UI reset
+  ROWS=[];FILT='all';STOP=false;
   document.getElementById('emptyState').style.display='none';
-  document.getElementById('resSec').style.display='none';
-  document.getElementById('loadSec').style.display='block';
-  document.getElementById('logEl').innerHTML='';
-  document.getElementById('btnBuscar').disabled=true;
-  ALL=[];FILT='all';
+  document.getElementById('tblWrap').style.display='none';
+  document.getElementById('filterRow').style.display='none';
+  document.getElementById('btnExport').style.display='none';
+  document.getElementById('tbody').innerHTML='';
+  document.getElementById('btnRun').disabled=true;
+  document.getElementById('btnStop').style.display='flex';
+  document.getElementById('progBar').style.display='block';
+  document.getElementById('spinEl').style.display='inline';
+  setSt('stCompras',0);setSt('stHits',0);setSt('stVig',0);setSt('stExp',0);
+
+  let totalCompras=0,hits=0,vig=0,exp_=0;
 
   try{
-    // FASE 1: contratações SRP
-    log(`🔎 Buscando contratações SRP — keyword: "${kw}"`);
-    setP(8);
-    const ps=Math.min(maxC,50);
-    const url1=`${BASE}/api/consulta/v1/contratacoes/publicacao?dataInicial=${di}&dataFinal=${df}&codigoModalidadeContratacao=6&srp=true&pagina=1&tamanhoPagina=${ps}`;
-    const d1=await apiFetch(url1);
-    let compras=d1.data||[];
-    log(`  → ${d1.totalRegistros||0} SRP no período | amostra: ${compras.length}`);
-    if(esfera) compras=compras.filter(c=>c.orgaoEntidade?.esferaId===esfera);
-    const kws=kw.toLowerCase().split(/\s+/);
-    const matched=compras.filter(c=>kws.some(k=>(c.objetoCompra||'').toLowerCase().includes(k)));
-    log(`  → Keyword no objeto: ${matched.length} contratações`);
-    if(!matched.length){log('⚠️ Nenhuma contratação encontrada. Tente outra keyword ou amplíe o período.');setP(100);ALL=[];showRes(filtA,today);return}
+    for(let pag=1;pag<=maxPag&&!STOP;pag++){
+      setLog(`Página ${pag}/${maxPag} — varrendo contratações SRP...`);
+      setP(Math.round(pag/maxPag*85));
 
-    // FASE 2: ATAs
-    log(`📋 Buscando ATAs de ${matched.length} contratações...`);
-    setP(20);
-    for(let i=0;i<matched.length;i++){
-      const c=matched[i];
-      const cnpj=c.orgaoEntidade?.cnpj;
-      const ano=c.anoCompra,seq=c.sequencialCompra;
-      setP(20+Math.round(i/matched.length*45));
+      let lote;
       try{
-        const dA=await apiFetch(`${BASE}/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/atas?pagina=1&tamanhoPagina=20`);
-        const atas=dA.data||[];
-        for(const ata of atas){
-          const vigFim=ata.dataVigenciaFim||ata.vigenciaFim;
-          const vigente=!!(vigFim&&vigFim>=today&&!ata.cancelado);
-          ALL.push({compra:c,ata,vigente,cnpj,ano,seq,itens:[],itensLoaded:false,itensLoading:false});
-        }
-        if(atas.length) log(`  [${i+1}/${matched.length}] ${cnpj}: ${atas.length} ATA(s)`);
-      }catch(e){}
-      await sleep(120);
-    }
-    log(`✅ Total ATAs: ${ALL.length}`);
-    setP(68);
+        const url=`${BASE}/api/consulta/v1/contratacoes/publicacao?dataInicial=${di}&dataFinal=${df}&codigoModalidadeContratacao=6&srp=true&pagina=${pag}&tamanhoPagina=50`;
+        const d=await apiFetch(url);
+        lote=d.data||[];
+        if(!lote.length) break;
+        if(d.paginasRestantes===0&&pag<maxPag) maxPagAtual=pag; // última
+      }catch(e){setLog(`Erro pág ${pag}: ${e.message}`);break}
 
-    // FASE 3: itens das primeiras 10 ATAs vigentes
-    const vig=ALL.filter(r=>r.vigente);
-    const lim=Math.min(vig.length,10);
-    if(lim>0) log(`📦 Carregando itens e preços de ${lim} ATAs vigentes...`);
-    for(let i=0;i<lim;i++){
-      const r=vig[i];
-      await fetchItens(r);
-      setP(68+Math.round(i/lim*28));
+      // filtrar por esfera
+      if(esfera) lote=lote.filter(c=>c.orgaoEntidade?.esferaId===esfera);
+
+      // pré-filtro opcional por objeto
+      if(objTokens.length>0)
+        lote=lote.filter(c=>objTokens.some(t=>norm(c.objetoCompra||'').includes(t)));
+
+      for(const c of lote){
+        if(STOP) break;
+        const cnpj=c.orgaoEntidade?.cnpj;
+        const ano=c.anoCompra,seq=c.sequencialCompra;
+        totalCompras++;
+        setSt('stCompras',totalCompras);
+
+        // buscar itens
+        let itens=[];
+        try{
+          const raw=await apiFetch(`${BASE}/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/itens`);
+          itens=Array.isArray(raw)?raw:(raw.data||[]);
+        }catch(e){await sleep(80);continue}
+
+        // filtrar itens pelo termo
+        const matched=itens.filter(it=>matchAll(it.descricao||'',itemTokens));
+        if(!matched.length){await sleep(60);continue}
+
+        // buscar ATAs da compra
+        let atas=[];
+        try{
+          const dA=await apiFetch(`${BASE}/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/atas?pagina=1&tamanhoPagina=20`);
+          atas=dA.data||[];
+        }catch(e){}
+
+        // Para cada item matching
+        for(const it of matched){
+          if(STOP) break;
+          // buscar resultado (preço homologado)
+          let hom=null;
+          if(it.temResultado){
+            try{
+              const res=await apiFetch(`${BASE}/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/itens/${it.numeroItem}/resultados`);
+              if(Array.isArray(res)&&res.length) hom=res[0];
+            }catch(e){}
+            await sleep(40);
+          }
+
+          // Para cada ATA (geralmente 1, pode ser várias com fornecedores diferentes)
+          const atasParaUsar=atas.length?atas:[null];
+          for(const ata of atasParaUsar){
+            const vigFim=ata?(ata.dataVigenciaFim||ata.vigenciaFim):null;
+            const vigente=!!(vigFim&&vigFim>=TODAY&&ata&&!ata.cancelado);
+            const pA=ata?.possibilidadeAdesao;
+
+            const row={
+              cnpj,ano,seq,
+              proc:c.processo||c.numeroCompra||'—',
+              nrCtrl:c.numeroControlePNCP||`${cnpj}-1-${String(seq).padStart(6,'0')}/${ano}`,
+              obj:c.objetoCompra||'—',
+              orgNome:c.orgaoEntidade?.razaoSocial||'—',
+              orgUF:c.unidadeOrgao?.ufSigla||'',
+              ataNum:ata?(ata.numeroAtaRegistroPreco||ata.sequencialAta||'?'):'—',
+              ataAno:ata?.anoAta||ano,
+              ataNrCtrl:ata?.numeroControlePNCP||'',
+              vigFim,vigIni:ata?(ata.dataVigenciaInicio||ata.vigenciaInicio):null,
+              vigente,
+              possAdesao:pA,
+              itemNum:it.numeroItem,
+              desc:it.descricao||'—',
+              catmat:it.catalogoCodigoItem||null,
+              un:it.unidadeMedida||'—',
+              qty:it.quantidade,
+              valEst:it.valorUnitarioEstimado,
+              valHom:hom?.valorUnitarioHomologado??null,
+              forn:hom?.nomeRazaoSocialFornecedor||'',
+              homologado:it.temResultado,
+            };
+
+            ROWS.push(row);
+            hits++;
+            if(vigente) vig++;else exp_++;
+            setSt('stHits',hits);setSt('stVig',vig);setSt('stExp',exp_);
+
+            appendRow(row,ROWS.length-1);
+          }
+        }
+        await sleep(70);
+      }
+      await sleep(150);
     }
-    setP(100);
-    log(`🎯 Pronto.`);
-    showRes(filtA,today);
   }catch(err){
-    log(`❌ Erro: ${err.message}`);
+    setLog(`Erro: ${err.message}`);
   }finally{
-    document.getElementById('btnBuscar').disabled=false;
-    document.getElementById('loadSec').style.display='none';
-    document.getElementById('resSec').style.display='block';
+    RUNNING=false;STOP=false;
+    document.getElementById('btnRun').disabled=false;
+    document.getElementById('btnStop').style.display='none';
+    document.getElementById('progBar').style.display='none';
+    document.getElementById('spinEl').style.display='none';
+    document.getElementById('filterRow').style.display=ROWS.length?'flex':'none';
+    document.getElementById('btnExport').style.display=ROWS.length?'flex':'none';
+    setLog(ROWS.length?`Busca concluída — ${hits} item(ns) encontrado(s) em ${totalCompras} contratações varridas.`:'Nenhum item encontrado — tente mais páginas, outro período ou termos mais amplos.');
+    setP(100);
+    updateFilterCount();
   }
 }
 
-async function fetchItens(r){
-  if(r.itensLoaded||r.itensLoading) return;
-  r.itensLoading=true;
-  try{
-    const raw=await apiFetch(`${BASE}/api/pncp/v1/orgaos/${r.cnpj}/compras/${r.ano}/${r.seq}/itens?pagina=1&tamanhoPagina=200`);
-    r.itens=Array.isArray(raw)?raw:(raw.data||[]);
-    r.itensLoaded=true;
-    // preços homologados: até 12 itens com resultado
-    const comRes=r.itens.filter(it=>it.temResultado).slice(0,12);
-    for(const it of comRes){
-      try{
-        const res=await apiFetch(`${BASE}/api/pncp/v1/orgaos/${r.cnpj}/compras/${r.ano}/${r.seq}/itens/${it.numeroItem}/resultados`);
-        if(Array.isArray(res)&&res.length) it._hom=res[0];
-      }catch(e){}
-      await sleep(55);
-    }
-  }catch(e){r.itens=[];r.itensLoaded=true}
-  r.itensLoading=false;
+function appendRow(row,idx){
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('tblWrap').style.display='block';
+
+  const tbody=document.getElementById('tbody');
+  const tr=document.createElement('tr');
+  tr.dataset.idx=idx;
+  tr.className=(row.vigente?'vig':'exp')+' new-row';
+  tr.innerHTML=buildTr(row);
+  tbody.appendChild(tr);
 }
 
-function showRes(filtA,today){
-  const vig=ALL.filter(r=>r.vigente);
-  const comA=vig.filter(r=>r.ata.possibilidadeAdesao);
-  const semA=vig.filter(r=>!r.ata.possibilidadeAdesao);
-  const exp=ALL.filter(r=>!r.vigente);
+function buildTr(row){
+  const pncpLink=`https://pncp.gov.br/app/editais/${row.cnpj}/${row.ano}/${row.seq}`;
+  const ataLink=row.ataNrCtrl?`https://pncp.gov.br/app/atas?q=${encodeURIComponent(row.ataNrCtrl)}`:pncpLink;
+  const qty50=row.qty!=null?row.qty*0.5:null;
+  const adesaoTag=row.possAdesao
+    ?`<span class="tag tag-ok">✓ ${row.possAdesao}</span>`
+    :row.vigente?`<span class="tag tag-warn">Vigente/Lei</span>`
+    :`<span class="tag tag-dim">Expirada</span>`;
+  const statusTag=row.homologado?`<span class="tag tag-ok">Homolog.</span>`:`<span class="tag tag-dim">Pendente</span>`;
 
-  document.getElementById('statsEl').innerHTML=`
-    <div class="stat ok"><div class="v">${vig.length}</div><div class="l">ATAs Vigentes</div></div>
-    <div class="stat ok"><div class="v">${comA.length}</div><div class="l">Adesão Confirmada</div></div>
-    <div class="stat warn"><div class="v">${semA.length}</div><div class="l">Elegíveis p/ Lei</div></div>
-    <div class="stat info"><div class="v">${exp.length}</div><div class="l">Expiradas</div></div>
+  return`
+    <td class="col-proc"><a href="${pncpLink}" target="_blank">${row.proc}</a><br><span style="color:var(--tx3);font-size:9px">${row.nrCtrl.slice(0,28)}</span></td>
+    <td class="col-ata"><a href="${ataLink}" target="_blank" style="color:var(--acc2);text-decoration:none">ATA ${row.ataNum}/${row.ataAno}</a></td>
+    <td class="col-desc">${highlight(row.desc.length>160?row.desc.slice(0,160)+'…':row.desc,KW_ITEM)}</td>
+    <td class="col-catmat">${row.catmat||'—'}</td>
+    <td>${row.un}</td>
+    <td class="col-qty">${fmtQty(row.qty)}</td>
+    <td class="col-qty50">${fmtQty(qty50)}</td>
+    <td class="${row.valHom!=null?'col-val':'col-val est'}">${row.valHom!=null?fmtVal(row.valHom):fmtVal(row.valEst)+(row.valEst?'*':'')}</td>
+    <td class="col-vig ${row.vigente?'ok':'exp'}">${fmtDate(row.vigFim)}</td>
+    <td class="col-org">${row.orgNome}<br><span style="color:var(--acc2);font-family:var(--mono);font-size:9px">${row.orgUF}</span></td>
+    <td class="col-forn">${row.forn||'<em style="color:var(--tx3)">—</em>'}</td>
+    <td class="col-status">${adesaoTag}<br>${statusTag}</td>
   `;
-  document.getElementById('chipsEl').innerHTML=`
-    <div class="chip on" onclick="setFilt('all',this)">Todas (${ALL.length})</div>
-    <div class="chip" onclick="setFilt('vig',this)">Vigentes (${vig.length})</div>
-    <div class="chip" onclick="setFilt('adesao',this)">Confirmada (${comA.length})</div>
-    <div class="chip" onclick="setFilt('lei',this)">Elegíveis (${semA.length})</div>
-    <div class="chip" onclick="setFilt('exp',this)">Expiradas (${exp.length})</div>
-  `;
-  renderCards(filtA);
 }
 
+/* ── Filter ── */
 function setFilt(f,el){
   FILT=f;
   document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
   el.classList.add('on');
-  renderCards(document.getElementById('filtAdesao').value);
+  rerenderTable();
+  updateFilterCount();
 }
 
-function getRows(filtA){
-  let rows=ALL;
+function getFiltered(){
+  let rows=ROWS;
   if(FILT==='vig')    rows=rows.filter(r=>r.vigente);
-  else if(FILT==='adesao') rows=rows.filter(r=>r.vigente&&r.ata.possibilidadeAdesao);
-  else if(FILT==='lei')    rows=rows.filter(r=>r.vigente&&!r.ata.possibilidadeAdesao);
+  else if(FILT==='adesao') rows=rows.filter(r=>r.vigente&&r.possAdesao);
   else if(FILT==='exp')    rows=rows.filter(r=>!r.vigente);
-  if(filtA==='S') rows=rows.filter(r=>r.ata.possibilidadeAdesao);
+  else if(FILT==='hom')    rows=rows.filter(r=>r.homologado);
   return rows;
 }
 
-function renderCards(filtA){
-  const rows=getRows(filtA);
-  const cont=document.getElementById('cardsEl');
-  if(!rows.length){cont.innerHTML='<div class="empty" style="padding:40px"><p>Nenhuma ATA com os filtros selecionados.</p></div>';return}
-  cont.innerHTML=rows.map((r,idx)=>cardHTML(r,idx)).join('');
+function updateFilterCount(){
+  const f=getFiltered();
+  document.getElementById('filterCount').textContent=`${f.length} linha(s)`;
 }
 
-function cardHTML(r,idx){
-  const{compra,ata,vigente,cnpj,ano,seq}=r;
-  const vigFim=ata.dataVigenciaFim||ata.vigenciaFim;
-  const vigIni=ata.dataVigenciaInicio||ata.vigenciaInicio;
-  const pA=ata.possibilidadeAdesao;
-  const dotC=!vigente?'dim':(pA?'ok':'warn');
-  const nrAta=ata.numeroAtaRegistroPreco||ata.sequencialAta||'?';
-  const nrCtrl=ata.numeroControlePNCP||`${cnpj}-1-${String(seq).padStart(6,'0')}/${ano}`;
-  const esf={F:'Federal',E:'Estadual',M:'Municipal'}[compra.orgaoEntidade?.esferaId]||'—';
-  const pncpLink=`https://pncp.gov.br/app/editais/${cnpj}/${ano}/${seq}`;
-  const ataLink=`https://pncp.gov.br/app/atas?q=${encodeURIComponent(nrCtrl)}`;
-  const adesaoTag=pA?`<span class="tag ok">✓ Adesão: ${pA}</span>`
-    :vigente?`<span class="tag warn">Elegível por Lei 14.133, Art.86</span>`
-    :`<span class="tag d">Expirada</span>`;
-
-  return`<div class="ata-card" id="card_${idx}">
-  <div class="ata-head" onclick="toggle(${idx})">
-    <div class="dot ${dotC}"></div>
-    <div class="ata-info">
-      <div class="ata-num">ATA Nº ${nrAta}/${ata.anoAta||ano} &nbsp;·&nbsp; ${nrCtrl}</div>
-      <div class="ata-obj">${(compra.objetoCompra||'').slice(0,180)}${(compra.objetoCompra||'').length>180?'…':''}</div>
-      <div class="ata-sub">${compra.orgaoEntidade?.razaoSocial||'—'} — ${compra.unidadeOrgao?.nomeUnidade||''} (${compra.unidadeOrgao?.ufSigla||''})</div>
-      <div class="tags">${adesaoTag}<span class="tag b">${esf}</span><span class="tag c">Vig. ${fmtDate(vigIni)} → ${fmtDate(vigFim)}</span><span class="tag d">${compra.modalidadeNome||'Pregão'}</span></div>
-    </div>
-    <div class="ata-ctrl">
-      <a href="${pncpLink}" target="_blank" onclick="event.stopPropagation()">↗ Pregão</a><br>
-      <a href="${ataLink}" target="_blank" onclick="event.stopPropagation()">↗ ATA</a>
-    </div>
-  </div>
-  <div class="ata-body" id="body_${idx}">
-    <div class="ata-body-inner">
-      <div class="dg">
-        <div class="dg-item"><div class="dl">Nº ATA</div><div class="dv">${nrAta}/${ata.anoAta||ano}</div></div>
-        <div class="dg-item"><div class="dl">Assinatura</div><div class="dv">${fmtDate(ata.dataAssinatura)}</div></div>
-        <div class="dg-item"><div class="dl">Vigência Início</div><div class="dv">${fmtDate(vigIni)}</div></div>
-        <div class="dg-item"><div class="dl">Vigência Fim</div><div class="dv" style="${vigente?'color:var(--ok)':'color:var(--err)'}">${fmtDate(vigFim)}</div></div>
-        <div class="dg-item"><div class="dl">Possibilidade Adesão</div><div class="dv">${pA||'<em style="color:var(--tx3);font-style:normal">Não informado</em>'}</div></div>
-        <div class="dg-item"><div class="dl">Órgão Gerenciador</div><div class="dv" style="font-size:11px">${compra.orgaoEntidade?.razaoSocial||'—'}</div></div>
-        <div class="dg-item"><div class="dl">Processo</div><div class="dv" style="font-family:var(--mono);font-size:11px">${compra.processo||compra.numeroCompra||'—'}</div></div>
-        <div class="dg-item"><div class="dl">Nr. Controle PNCP</div><div class="dv" style="font-family:var(--mono);font-size:10px;word-break:break-all">${nrCtrl}</div></div>
-      </div>
-      <div class="links-row">
-        <a href="${pncpLink}" target="_blank">↗ Abrir Pregão no PNCP</a>
-        <a href="${ataLink}" target="_blank">↗ Buscar ATA no PNCP</a>
-      </div>
-      <div>
-        <div class="it-header">
-          <div class="it-title">Itens da Contratação</div>
-          <div id="it-ctrl-${idx}">
-            ${r.itensLoaded
-              ?`<span class="tag b">${r.itens.length} itens</span>`
-              :`<button class="btn sm" onclick="event.stopPropagation();triggerLoadItens(${idx})">Carregar itens + preços</button>`}
-          </div>
-        </div>
-        <div id="itens_${idx}">${itensHTML(r)}</div>
-      </div>
-    </div>
-  </div>
-</div>`;
+function rerenderTable(){
+  const rows=getFiltered();
+  let sorted=rows;
+  if(SORT_COL) sorted=sortRows(rows,SORT_COL,SORT_DIR);
+  document.getElementById('tbody').innerHTML=sorted.map(r=>
+    `<tr class="${r.vigente?'vig':'exp'}">${buildTr(r)}</tr>`).join('');
+  updateFilterCount();
 }
 
-function itensHTML(r){
-  if(r.itensLoading) return`<div class="loading-items">⏳ Carregando itens e preços homologados...</div>`;
-  if(!r.itensLoaded) return`<div class="loading-items" style="color:var(--tx3)">Clique em "Carregar itens + preços" para consultar esta ATA.</div>`;
-  if(!r.itens.length) return`<div class="loading-items">Nenhum item encontrado para esta contratação.</div>`;
-
-  const rows=r.itens.slice(0,60).map(it=>{
-    const hom=it._hom;
-    const vH=hom?.valorUnitarioHomologado;
-    const forn=hom?.nomeRazaoSocialFornecedor||'';
-    const desc=it.descricao||'—';
-    const qtd=it.quantidade!=null?Number(it.quantidade).toLocaleString('pt-BR'):'—';
-    return`<tr>
-      <td style="font-family:var(--mono);color:var(--tx3);font-size:10px;white-space:nowrap">${it.numeroItem}</td>
-      <td class="desc-cell">${desc.length>160?desc.slice(0,160)+'…':desc}</td>
-      <td style="white-space:nowrap">${it.unidadeMedida||'—'}</td>
-      <td style="font-family:var(--mono);white-space:nowrap">${qtd}</td>
-      <td class="vest" style="white-space:nowrap">${fmtVal(it.valorUnitarioEstimado)}</td>
-      <td class="${vH!=null?'vok':'vest'}" style="white-space:nowrap">${fmtVal(vH)}</td>
-      <td style="font-size:10px;color:var(--tx2);max-width:160px">${forn}</td>
-      <td>${it.temResultado?`<span class="tag ok">Homolog.</span>`:`<span class="tag d">Pendente</span>`}</td>
-    </tr>`;
-  }).join('');
-
-  const mais=r.itens.length>60?`<tr><td colspan="8" style="text-align:center;padding:8px;font-size:10px;color:var(--tx3)">Exibindo 60 de ${r.itens.length} itens — acesse o PNCP para ver todos.</td></tr>`:'';
-  const limMsg=r.itens.filter(it=>it.temResultado).length>12?`<tr><td colspan="8" style="padding:4px 6px;font-size:10px;color:var(--tx3)">⚠ Preços homologados carregados apenas para os primeiros 12 itens com resultado. Para demais, acesse o PNCP.</td></tr>`:'';
-
-  return`<table class="it">
-    <thead><tr>
-      <th>#</th><th>Descrição</th><th>Unidade</th><th>Quantidade</th>
-      <th>Val. Estimado</th><th>Val. Homologado</th><th>Fornecedor Vencedor</th><th>Status</th>
-    </tr></thead>
-    <tbody>${rows}${limMsg}${mais}</tbody>
-  </table>`;
+/* ── Sort ── */
+const SORT_KEY={
+  proc:r=>r.proc,ata:r=>r.ataNum,desc:r=>r.desc,catmat:r=>r.catmat||'',
+  un:r=>r.un,qty:r=>r.qty||0,qty50:r=>r.qty?r.qty*.5:0,
+  val:r=>r.valHom??r.valEst??0,vig:r=>r.vigFim||'',
+  org:r=>r.orgNome,forn:r=>r.forn,status:r=>r.vigente?0:1
+};
+function sortBy(col){
+  if(SORT_COL===col) SORT_DIR*=-1; else{SORT_COL=col;SORT_DIR=1}
+  document.querySelectorAll('th').forEach(th=>{th.classList.remove('sorted')});
+  event.currentTarget.classList.add('sorted');
+  event.currentTarget.querySelector('.sort-icon').textContent=SORT_DIR===1?'↑':'↓';
+  rerenderTable();
+}
+function sortRows(rows,col,dir){
+  const fn=SORT_KEY[col]||(r=>r[col]||'');
+  return [...rows].sort((a,b)=>{const va=fn(a),vb=fn(b);return dir*(va<vb?-1:va>vb?1:0)});
 }
 
-function toggle(idx){
-  document.getElementById('body_'+idx).classList.toggle('open');
+/* ── Export CSV ── */
+function exportCSV(){
+  const rows=getFiltered();
+  if(!rows.length){alert('Nenhum dado para exportar.');return}
+  const hdr=['Processo','Nr.Controle PNCP','ATA','Descrição Item','CATMAT','Unidade','Qtd ATA','Lim.Carona(50%)','Val.Homologado','Val.Estimado','Vigência Fim','Órgão','UF','Fornecedor','Homologado','Vigente','Possibilidade Adesão'];
+  const escape=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const csvRows=rows.map(r=>[
+    r.proc,r.nrCtrl,`ATA ${r.ataNum}/${r.ataAno}`,r.desc,r.catmat||'',r.un,
+    r.qty??'',r.qty?r.qty*0.5:'',r.valHom??'',r.valEst??'',
+    r.vigFim||'',r.orgNome,r.orgUF,r.forn,r.homologado?'Sim':'Não',
+    r.vigente?'Sim':'Não',r.possAdesao||''
+  ].map(escape).join(','));
+  const csv='\uFEFF'+[hdr.map(escape).join(','),...csvRows].join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`carona_pncp_${KW_ITEM.replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
 }
 
-async function triggerLoadItens(idx){
-  const rows=getRows(document.getElementById('filtAdesao').value);
-  const r=rows[idx];
-  if(!r||r.itensLoaded||r.itensLoading) return;
-
-  document.getElementById('itens_'+idx).innerHTML=`<div class="loading-items">⏳ Carregando itens e preços homologados...</div>`;
-  document.getElementById('it-ctrl-'+idx).innerHTML=`<span class="tag d">Carregando...</span>`;
-
-  await fetchItens(r);
-
-  document.getElementById('itens_'+idx).innerHTML=itensHTML(r);
-  document.getElementById('it-ctrl-'+idx).innerHTML=`<span class="tag b">${r.itens.length} itens</span>`;
-}
-
+/* ── Reset ── */
 function resetApp(){
-  document.getElementById('kw').value='';
-  document.getElementById('resSec').style.display='none';
-  document.getElementById('emptyState').style.display='block';
-  ALL=[];FILT='all';
+  ROWS=[];FILT='all';STOP=true;KW_ITEM='';SORT_COL=null;SORT_DIR=1;
+  document.getElementById('tbody').innerHTML='';
+  document.getElementById('tblWrap').style.display='none';
+  document.getElementById('filterRow').style.display='none';
+  document.getElementById('btnExport').style.display='none';
+  document.getElementById('emptyState').style.display='flex';
+  setSt('stCompras',0);setSt('stHits',0);setSt('stVig',0);setSt('stExp',0);
+  setLog('Pronto.');
 }
 </script>
 </body>

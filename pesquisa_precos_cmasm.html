@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pesquisa de Preços — CMASM UASG 744030</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0d0f;--bg2:#111114;--bg3:#171720;--bg4:#1c1c28;--bd:#232334;--bd2:#2e2e42;
+  --fg:#c9c9dd;--fg2:#7c7c9c;--fg3:#44445a;
+  --g:#2dd4a0;--g2:#1aaa7a;--gd:#0a3320;
+  --b:#5b9cf6;--b2:#3a7de8;--bd_:#0a1a3a;
+  --y:#f5c542;--yd:#2a2000;--r:#f56b6b;--rd:#2a0a0a;
+  --p:#a78bfa;--mono:'JetBrains Mono','Cascadia Code',monospace;--sans:system-ui,sans-serif}
+html,body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;min-height:100vh}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:var(--bd2)}
+input,textarea,select{background:var(--bg3);color:var(--fg);border:1px solid var(--bd2);
+  border-radius:4px;padding:6px 10px;outline:none;font-family:var(--sans);font-size:12px;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--g)}
+button{cursor:pointer;font-family:var(--sans);font-size:12px;font-weight:600;
+  padding:6px 14px;border-radius:4px;border:1px solid var(--bd2);background:var(--bg3);color:var(--fg2);transition:.13s}
+button:hover:not(:disabled){border-color:var(--fg3);color:var(--fg)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.bg{background:var(--g);color:#050e0a;border-color:var(--g)}.bg:hover:not(:disabled){background:var(--g2)}
+.bb{color:var(--b);border-color:var(--b2);background:transparent}
+.by{color:var(--y);border-color:#8a6a00;background:transparent}
+.br{color:var(--r);border-color:#8a0a0a;background:transparent}
+.bsm{padding:3px 9px;font-size:11px}
+
+#hdr{padding:10px 18px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:12px;
+     position:sticky;top:0;z-index:100;background:var(--bg)}
+#logo{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.1em;color:var(--g)}
+#logo small{color:var(--fg3);font-size:10px;margin-left:8px}
+#tabs{display:flex;border-bottom:1px solid var(--bd);background:var(--bg2);padding:0 18px;gap:0;overflow-x:auto}
+.tab{padding:11px 16px;cursor:pointer;font-family:var(--mono);font-size:10.5px;font-weight:600;
+  letter-spacing:.06em;border:none;border-bottom:2px solid transparent;color:var(--fg3);
+  background:transparent;transition:.15s;white-space:nowrap;position:relative}
+.tab.a{border-bottom-color:var(--g);color:var(--g)}
+.tab:hover:not(.a){color:var(--fg2)}
+.tab .bdg{position:absolute;top:7px;right:5px;min-width:16px;height:16px;padding:0 4px;
+  border-radius:8px;background:var(--g);color:#050e0a;font-size:9px;font-weight:700;
+  display:none;align-items:center;justify-content:center}
+.tab .bdg.on{display:flex}
+#main{max-width:1200px;margin:0 auto;padding:18px}
+.vw{display:none}.vw.a{display:block}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+label{font-size:11px;color:var(--fg2);display:block;margin-bottom:3px}
+.tbl-wrap{border:1px solid var(--bd);border-radius:6px;overflow:auto;max-height:480px}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{background:var(--bg3);color:var(--fg2);padding:6px 9px;font-size:10px;font-weight:600;
+  letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--bd);position:sticky;top:0}
+td{padding:6px 9px;border-bottom:1px solid var(--bd);vertical-align:top}
+tr:hover td{background:var(--bg3)}
+.ok{color:var(--g)}.warn{color:var(--y)}.err{color:var(--r)}.info{color:var(--b)}.dim{color:var(--fg3)}
+.log{background:#060608;border:1px solid var(--bd);border-radius:6px;
+  font-family:var(--mono);font-size:10.5px;padding:10px;height:200px;overflow-y:auto;line-height:1.7}
+.log span{display:block}
+.prog{height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;margin:8px 0}
+.prog-b{height:100%;background:var(--g);transition:width .3s;width:0%}
+.stat-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.stat{background:var(--bg3);border:1px solid var(--bd);border-radius:6px;
+  padding:10px 14px;min-width:100px;text-align:center}
+.stat .v{font-size:22px;font-weight:700;line-height:1}.stat .l{font-size:10px;color:var(--fg2);margin-top:3px}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:600}
+.bOK{background:var(--gd);color:var(--g)}.bPND{background:#1a1a30;color:var(--b)}
+.bERR{background:var(--rd);color:var(--r)}.bWARN{background:var(--yd);color:var(--y)}
+.sep{border:none;border-top:1px solid var(--bd);margin:14px 0}
+#tok-bar{display:flex;gap:8px;align-items:center;padding:10px 14px;
+  background:var(--bg3);border:1px solid var(--bd);border-radius:6px;margin-bottom:12px}
+#tok-st{font-family:var(--mono);font-size:10px;white-space:nowrap}
+.fl{font-family:var(--mono);font-size:11px}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div id="logo">⚓ CMASM PESQUISA DE PREÇOS<small>UASG 744030</small></div>
+  <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+    <span id="tok-pill" style="font-family:var(--mono);font-size:10px;padding:3px 10px;border-radius:10px;background:var(--bg3);border:1px solid var(--bd);color:var(--fg3)">🔑 Token</span>
+  </div>
+</div>
+
+<div id="tabs">
+  <button class="tab a" onclick="ir(0)">01 LISTA<span class="bdg" id="b0"></span></button>
+  <button class="tab" onclick="ir(1)">02 PNCP<span class="bdg" id="b1"></span></button>
+  <button class="tab" onclick="ir(2)">03 PESQUISA<span class="bdg" id="b2"></span></button>
+  <button class="tab" onclick="ir(3)">04 RESULTADO<span class="bdg" id="b3"></span></button>
+</div>
+
+<div id="main">
+
+<!-- ─── TAB 1: LISTA ─────────────────────────────────────────── -->
+<div class="vw a" id="v0">
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;margin-bottom:10px">📋 Lista de Materiais — Entrada Livre</div>
+    <div class="row" style="margin-bottom:10px">
+      <div style="flex:1">
+        <label>Overhead padrão (%)</label>
+        <input type="number" id="overhead" value="30" style="width:80px">
+      </div>
+      <div style="flex:1">
+        <label>Período busca PNCP (meses)</label>
+        <input type="number" id="meses" value="18" style="width:80px">
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;padding:8px 10px;background:var(--bg3);border-radius:4px">
+      <strong style="color:var(--fg)">Formatos aceitos:</strong>&nbsp;
+      <span class="fl">descrição</span>&nbsp;·&nbsp;
+      <span class="fl">descrição | preço_mercado</span>&nbsp;·&nbsp;
+      <span class="fl">qtd | descrição | preço_mercado</span>&nbsp;·&nbsp;
+      <span class="fl">qtd | descrição | preço_mercado | overhead%</span>
+      <br>Exemplos: <span class="fl">Cola PVA frasco 1L | 13.50</span>&nbsp;·&nbsp;
+      <span class="fl">2 | Pistola HVLP 1.4mm | 180 | 20%</span>
+    </div>
+    <textarea id="txt-lista" style="height:280px;font-family:var(--mono);font-size:12px;line-height:1.7"
+      placeholder="Cole aqui a lista de itens com preços de mercado...
+Ex.:
+Cola PVA para madeira frasco 1L | 13.42
+Compensado virola 15mm 2,20x1,60m | 265.00
+Lixa folha madeira grão 80 pct 50 folhas | 25.00
+Pistola HVLP gravidade bico 1,4mm | 175.00 | 20%
+Martelete Makita HR2470 800W | 800.00 | 20%
+Thinner PU Lazzuril 454 900ml | 38.00
+Espuma expansiva PU 480g | 11.70"></textarea>
+    <div class="row" style="margin-top:10px;gap:8px">
+      <button class="bg" onclick="processar()">▶ Processar Lista</button>
+      <button onclick="document.getElementById('txt-lista').value=''" class="bsm">🗑 Limpar</button>
+      <span id="lista-info" style="font-size:11px;color:var(--fg2)"></span>
+    </div>
+  </div>
+  <div class="card" id="card-mapa" style="display:none">
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px">Itens Processados <span id="mapa-stats" style="font-size:11px;color:var(--fg2)"></span></div>
+    <div class="tbl-wrap"><table>
+      <tr><th>#</th><th>Descrição Original</th><th>Preço Mercado</th><th>Overhead</th><th>Alvo</th></tr>
+      <tbody id="tb-mapa"></tbody>
+    </table></div>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button class="bg" onclick="ir(1);enriquecerTodos()">🔍 Buscar PNCP →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TAB 2: PNCP ─────────────────────────────────────────── -->
+<div class="vw" id="v1">
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;margin-bottom:10px">🔍 Fase 2 — Enriquecimento PNCP</div>
+    <p style="font-size:12px;color:var(--fg2);margin-bottom:10px">
+      Para cada item, busca contratos homologados no PNCP público.
+      Extrai o <strong style="color:var(--fg)">CATMAT real</strong> e a
+      <strong style="color:var(--fg)">descrição de referência</strong> dos contratos encontrados.
+      Esses valores são usados na pesquisa formal (Tab 03).
+    </p>
+    <div class="stat-row" id="pncp-stats">
+      <div class="stat"><div class="v ok" id="sp-ok">0</div><div class="l">com CATMAT</div></div>
+      <div class="stat"><div class="v warn" id="sp-nf">0</div><div class="l">sem resultado</div></div>
+      <div class="stat"><div class="v info" id="sp-pnd">0</div><div class="l">pendentes</div></div>
+    </div>
+    <div class="prog"><div class="prog-b" id="pb1"></div></div>
+    <div class="row" style="margin-bottom:8px;gap:8px">
+      <button class="bg" id="btn-pncp" onclick="enriquecerTodos()">▶ Buscar PNCP</button>
+      <button class="br" id="btn-stop1" style="display:none" onclick="G.parar=true">■ Parar</button>
+      <span id="pncp-info" style="font-size:11px;color:var(--fg2)"></span>
+    </div>
+    <div class="log" id="log-pncp"></div>
+  </div>
+  <div class="card" id="card-pncp-tbl" style="display:none">
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px">Resultado Enriquecimento</div>
+    <div class="tbl-wrap"><table>
+      <tr><th>#</th><th>Desc. Mercado</th><th>CATMAT descoberto</th><th>Desc. Referência (PNCP)</th><th>Termos usados</th><th>Mediana prévia</th><th>Preços</th><th>Status</th></tr>
+      <tbody id="tb-pncp"></tbody>
+    </table></div>
+    <div style="margin-top:10px">
+      <button class="bg" onclick="ir(2)">→ Pesquisa Formal SERPRO</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TAB 3: PESQUISA FORMAL ─────────────────────────────── -->
+<div class="vw" id="v2">
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;margin-bottom:10px">🏛 Fase 3 — Pesquisa Formal SERPRO</div>
+    <div id="tok-bar">
+      <div style="flex:1">
+        <label>Bearer Token (pesqpreco.estaleiro.serpro.gov.br)</label>
+        <input type="password" id="tok-input" placeholder="Cole o Bearer token aqui..." oninput="checkTok(this.value)">
+      </div>
+      <button onclick="document.getElementById('tok-input').type==='password'?document.getElementById('tok-input').type='text':document.getElementById('tok-input').type='password'">👁</button>
+      <span id="tok-st" class="dim">—</span>
+    </div>
+    <div class="row" style="margin-bottom:10px;gap:8px">
+      <div style="flex:1;max-width:200px">
+        <label>ID da Cotação</label>
+        <input id="cot-id" placeholder="ex: 1246762" style="font-family:var(--mono);font-size:14px">
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:6px">
+        <button onclick="detectarCot()" class="bb bsm">🔍 Da URL</button>
+      </div>
+    </div>
+    <div style="padding:8px 10px;background:var(--bg3);border:1px solid var(--y);border-radius:4px;
+         font-size:11px;color:var(--y);margin-bottom:10px">
+      ⚠ <strong>Importante:</strong> A pesquisa usa o CATMAT e a descrição descobertos no PNCP (Tab 02),
+      não a descrição original da lista. Isso garante que a mediana venha de contratos de itens similares
+      reais. Se não houve resultado PNCP, usa a descrição original com o CATMAT classificado localmente.
+    </div>
+    <div class="row" style="gap:8px">
+      <button class="bg" id="btn-serp" onclick="iniciarPesquisa(false)">▶ Iniciar Pesquisa</button>
+      <button class="by" id="btn-limpar" onclick="limparEIniciar()">🗑+▶ Limpar Cotação e Iniciar</button>
+      <button class="br" id="btn-stop2" style="display:none" onclick="G.parar=true">■ Parar</button>
+      <button id="btn-ret" style="display:none" onclick="iniciarPesquisa(true)">↩ Retomar</button>
+    </div>
+    <div class="prog" style="margin-top:10px"><div class="prog-b" id="pb2"></div></div>
+    <div id="serp-info" style="font-size:11px;color:var(--fg2);margin:4px 0"></div>
+    <div class="log" id="log-serp" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- ─── TAB 4: RESULTADO ─────────────────────────────────────── -->
+<div class="vw" id="v3">
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;margin-bottom:10px">📊 Resultado — Mapa de Preços</div>
+    <div class="stat-row" id="res-stats">
+      <div class="stat"><div class="v ok" id="rs-ok">0</div><div class="l">com mediana</div></div>
+      <div class="stat"><div class="v warn" id="rs-nf">0</div><div class="l">sem fontes</div></div>
+      <div class="stat"><div class="v info" id="rs-tot">0</div><div class="l">total</div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button onclick="exportCSV()" class="bb">📋 Copiar CSV</button>
+    </div>
+    <div class="tbl-wrap"><table>
+      <tr><th>#</th><th>Desc. Mercado</th><th>CATMAT</th><th>Desc. PNCP usada</th><th>V.Mercado</th>
+          <th>Overhead</th><th>Alvo</th><th>Mediana</th><th>Δ%</th><th>Fontes</th><th>CV%</th><th>Status</th></tr>
+      <tbody id="tb-res"></tbody>
+    </table></div>
+  </div>
+</div>
+
+</div><!-- #main -->
+
+<script>
+// ════════════════════════════════════════════════════
+//  ESTADO GLOBAL
+// ════════════════════════════════════════════════════
+const G = {
+  itens: [],
+  token: null, tokenExp: 0,
+  cotId: null,
+  rodando: false, parar: false,
+};
+
+const SERPRO = 'https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend';
+const PNCP   = 'https://pncp.gov.br';
+
+// ════════════════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════════════════
+function ir(n) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('a', i===n));
+  document.querySelectorAll('.vw').forEach((v,i) => v.classList.toggle('a', i===n));
+}
+function setBadge(n, v) {
+  const el = document.getElementById('b'+n);
+  if (!el) return;
+  el.textContent = v;
+  el.classList.toggle('on', !!v);
+}
+
+// ════════════════════════════════════════════════════
+//  LOG
+// ════════════════════════════════════════════════════
+function logEl(id, msg, tipo='info') {
+  const el = document.getElementById(id); if (!el) return;
+  const ts = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  el.innerHTML += `<span class="${tipo}">[${ts}] ${escH(msg)}</span>`;
+  el.scrollTop = el.scrollHeight;
+}
+function escH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+const logP = (m,t='info') => logEl('log-pncp',m,t);
+const logS = (m,t='info') => logEl('log-serp',m,t);
+
+// ════════════════════════════════════════════════════
+//  PARSE LISTA
+// ════════════════════════════════════════════════════
+function parseLista(txt) {
+  const ovhDefault = +document.getElementById('overhead').value || 30;
+  return txt.split('\n')
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith('#'))
+    .map((linha, i) => {
+      const partes = linha.split('|').map(p => p.trim());
+      let qtd = 1, desc = '', vmerc = 0, ovh = ovhDefault;
+
+      if (partes.length >= 4) {
+        // qtd | desc | preco | overhead%
+        qtd  = parseInt(partes[0]) || 1;
+        desc = partes[1];
+        vmerc = parseFloat(partes[2].replace(',','.')) || 0;
+        ovh  = parseFloat(partes[3].replace('%','').replace(',','.')) || ovhDefault;
+      } else if (partes.length === 3) {
+        // qtd | desc | preco
+        if (/^\d+$/.test(partes[0]) && parseInt(partes[0]) < 10000) {
+          qtd = parseInt(partes[0]); desc = partes[1]; vmerc = parseFloat(partes[2].replace(',','.')) || 0;
+        } else {
+          // desc | preco | overhead%
+          desc = partes[0]; vmerc = parseFloat(partes[1].replace(',','.')) || 0;
+          ovh  = parseFloat(partes[2].replace('%','').replace(',','.')) || ovhDefault;
+        }
+      } else if (partes.length === 2) {
+        // desc | preco
+        desc = partes[0]; vmerc = parseFloat(partes[1].replace(',','.')) || 0;
+      } else {
+        desc = linha;
+      }
+
+      desc = desc.trim().toUpperCase();
+      if (!desc) return null;
+      const alvo = vmerc > 0 ? vmerc * (1 + ovh/100) : 0;
+      return {
+        num: i+1, descMercado: desc, descOriginal: desc, vmerc, ovh, alvo,
+        qtd, catmat: null, descRef: null, termosUsados: null,
+        pncpPrecos: [], pncpMediana: null, pncpStatus: 'pendente',
+        serp_iid: null, mediana: null, cv: null, serpStatus: 'pendente',
+      };
+    })
+    .filter(Boolean);
+}
+
+// ════════════════════════════════════════════════════
+//  PROCESSAR LISTA → Tab 1
+// ════════════════════════════════════════════════════
+function processar() {
+  const txt = document.getElementById('txt-lista').value.trim();
+  if (!txt) { alert('Cole a lista de itens.'); return; }
+  G.itens = parseLista(txt);
+  if (!G.itens.length) { alert('Nenhum item válido.'); return; }
+  // Re-numerar
+  G.itens.forEach((it,i) => it.num = i+1);
+  renderMapa();
+  setBadge(0, G.itens.length);
+  document.getElementById('card-mapa').style.display = 'block';
+  document.getElementById('lista-info').textContent = `${G.itens.length} itens carregados`;
+}
+
+function renderMapa() {
+  const tb = document.getElementById('tb-mapa'); if (!tb) return;
+  tb.innerHTML = G.itens.map(it => `
+    <tr>
+      <td>${it.num}</td>
+      <td>${escH(it.descMercado)}</td>
+      <td class="fl ${it.vmerc?'':'warn'}">${it.vmerc ? 'R$'+it.vmerc.toFixed(2) : '—'}</td>
+      <td class="fl">${it.ovh}%</td>
+      <td class="fl ok">${it.alvo ? 'R$'+it.alvo.toFixed(2) : '—'}</td>
+    </tr>`).join('');
+  document.getElementById('mapa-stats').textContent =
+    `${G.itens.length} itens · ${G.itens.filter(it=>it.vmerc>0).length} com preço`;
+}
+
+// ════════════════════════════════════════════════════
+//  GERAÇÃO DE TERMOS PNCP
+// ════════════════════════════════════════════════════
+function gerarTermos(desc) {
+  const STOP = new Set(['DE','DA','DO','DAS','DOS','PARA','COM','SEM','OU','E','A','O',
+    'EM','POR','NA','NO','AO','AOS','NAS','NOS','UN','PCT','CX','KT','FR','LT','RL','CH','CJ','TB','CT','BAR','KG']);
+  const norm = s => s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/\d+[,.]?\d*\s*(MM|CM|M\b|L\b|ML|KG|G\b|POL|UN|PCT|CX|BAR|KT|FR|LT|RL|CH|CJ|TB|CT|LITROS?|METROS?|CM2|MM2)/gi,' ')
+    .replace(/[^A-Z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+
+  const palavras = norm(desc).split(' ')
+    .filter(w => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w));
+
+  const termos = [];
+  for (let n = Math.min(5, palavras.length); n >= 1; n--)
+    termos.push(palavras.slice(0,n).join(' '));
+  return [...new Set(termos)];
+}
+
+// ════════════════════════════════════════════════════
+//  BUSCA PNCP PÚBLICA (sem auth)
+// ════════════════════════════════════════════════════
+async function pncpGet(path) {
+  try {
+    const r = await fetch(PNCP+path, {headers:{Accept:'application/json'},signal:AbortSignal.timeout(8000)});
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
+function norm(s) { return (s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function match(txt, kws) { const t=norm(txt); return kws.every(k=>t.includes(norm(k))); }
+
+async function buscarPNCP(termos, alvo, meses, onLog) {
+  const dtF = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const dtI = new Date(Date.now()-meses*30*24*60*60*1000).toISOString().slice(0,10).replace(/-/g,'');
+
+  for (const termo of termos) {
+    const kws = termo.split(' ').filter(w=>w.length>1);
+    onLog && onLog(`  ↳ PNCP: "${termo}"`, 'info');
+    const precos = [];
+
+    for (let pg=1; pg<=6; pg++) {
+      const url = `/api/consulta/v1/contratacoes/publicacao?dataInicial=${dtI}&dataFinal=${dtF}&pagina=${pg}&tamanhoPagina=50`;
+      const d = await pncpGet(url);
+      if (!d?.data?.length) break;
+
+      for (const comp of d.data) {
+        const obj = comp.objetoCompra||'';
+        // Compara 2 primeiras palavras contra o objeto da compra (mais tolerante)
+        if (!match(obj, kws.slice(0,Math.min(2,kws.length)))) continue;
+
+        const cnpj=comp.orgaoEntidade?.cnpj, ano=comp.anoCompra, seq=comp.sequencialCompra;
+        if (!cnpj||!ano||!seq) continue;
+
+        const itens = await pncpGet(`/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/itens`) || [];
+        for (const item of itens) {
+          if (!match(item.descricao||'', kws)) continue;
+          if (!item.temResultado) continue;
+          const res = await pncpGet(`/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/itens/${item.numeroItem}/resultados`) || [];
+          for (const r of res) {
+            const vu = r.valorUnitarioHomologado;
+            if (!vu || vu<=0) continue;
+            precos.push({ vu, desc: item.descricao||'', catmat: item.catalogoCodigoItem||null,
+              un: item.unidadeMedida||'UN', orgao: comp.orgaoEntidade?.razaoSocial||'', data: comp.dataPublicacaoPncp||'' });
+          }
+        }
+        if (precos.length>=40) break;
+      }
+      if (precos.length>=40) break;
+    }
+
+    if (!precos.length) continue;
+
+    // Descobrir CATMAT mais frequente
+    const cc = {};
+    for (const p of precos) if (p.catmat && p.catmat!=='-') cc[p.catmat] = (cc[p.catmat]||0)+1;
+    const bestCatmat = Object.entries(cc).sort((a,b)=>b[1]-a[1])[0]?.[0] || null;
+
+    // Descrição de referência: a cujo preço mais próximo do alvo
+    const sorted = [...precos].sort((a,b)=>Math.abs(a.vu-alvo)-Math.abs(b.vu-alvo));
+    const bestDesc = sorted[0]?.desc || '';
+
+    // Mediana
+    const vals = precos.map(p=>p.vu).sort((a,b)=>a-b);
+    const mid = Math.floor(vals.length/2);
+    const mediana = vals.length%2 ? vals[mid] : (vals[mid-1]+vals[mid])/2;
+
+    onLog && onLog(`  ✓ ${precos.length} preços CATMAT=${bestCatmat} med=R$${mediana.toFixed(2)}`, 'ok');
+    return { catmat: bestCatmat, descRef: bestDesc.slice(0,255), termosUsados: termo,
+             precos, pncpMediana: mediana };
+  }
+
+  onLog && onLog(`  ✗ Sem resultado PNCP`, 'warn');
+  return null;
+}
+
+// ════════════════════════════════════════════════════
+//  ENRIQUECIMENTO PNCP — TODOS OS ITENS
+// ════════════════════════════════════════════════════
+async function enriquecerTodos() {
+  if (!G.itens.length) { alert('Processe a lista primeiro.'); ir(0); return; }
+  G.parar = false;
+  const meses = +document.getElementById('meses').value || 18;
+  document.getElementById('btn-pncp').disabled = true;
+  document.getElementById('btn-stop1').style.display = 'inline-block';
+  document.getElementById('log-pncp').innerHTML = '';
+
+  const pendentes = G.itens.filter(it => it.pncpStatus !== 'ok');
+  logP(`Enriquecendo ${pendentes.length} itens via PNCP público (${meses} meses)...`, 'info');
+
+  for (let i=0; i<pendentes.length; i++) {
+    if (G.parar) { logP('⏸ Parado', 'warn'); break; }
+    const it = pendentes[i];
+    document.getElementById('pb1').style.width = (i/pendentes.length*100)+'%';
+    document.getElementById('pncp-info').textContent = `[${i+1}/${pendentes.length}] ${it.descMercado.slice(0,50)}`;
+    logP(`[${it.num}] ${it.descMercado.slice(0,55)}`);
+
+    const termos = gerarTermos(it.descMercado);
+    const res = await buscarPNCP(termos, it.alvo||100, meses, logP);
+
+    if (res) {
+      it.catmat = res.catmat;
+      it.descRef = res.descRef;
+      it.termosUsados = res.termosUsados;
+      it.pncpPrecos = res.precos;
+      it.pncpMediana = res.pncpMediana;
+      it.pncpStatus = 'ok';
+    } else {
+      // Fallback: usar classificação local por keywords
+      it.catmat = classificarLocal(it.descMercado) || '---';
+      it.descRef = null;
+      it.pncpStatus = 'semResult';
+    }
+    updatePNCPStats();
+  }
+
+  document.getElementById('pb1').style.width = '100%';
+  document.getElementById('btn-pncp').disabled = false;
+  document.getElementById('btn-stop1').style.display = 'none';
+  const ok = G.itens.filter(it=>it.pncpStatus==='ok').length;
+  logP(`Concluído — ${ok}/${G.itens.length} itens enriquecidos`, ok>0?'ok':'warn');
+  renderPNCP();
+  setBadge(1, ok);
+}
+
+function updatePNCPStats() {
+  document.getElementById('sp-ok').textContent  = G.itens.filter(it=>it.pncpStatus==='ok').length;
+  document.getElementById('sp-nf').textContent  = G.itens.filter(it=>it.pncpStatus==='semResult').length;
+  document.getElementById('sp-pnd').textContent = G.itens.filter(it=>it.pncpStatus==='pendente').length;
+}
+
+function renderPNCP() {
+  document.getElementById('card-pncp-tbl').style.display = 'block';
+  const tb = document.getElementById('tb-pncp');
+  tb.innerHTML = G.itens.map(it => {
+    const st = it.pncpStatus==='ok' ? '<span class="badge bOK">✓ OK</span>'
+             : it.pncpStatus==='semResult' ? '<span class="badge bWARN">↩ fallback</span>'
+             : '<span class="badge bPND">⏸</span>';
+    return `<tr>
+      <td>${it.num}</td>
+      <td>${escH(it.descMercado.slice(0,35))}</td>
+      <td class="fl ${it.catmat&&it.catmat!=='---'?'ok':'warn'}">${it.catmat||'—'}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${escH((it.descRef||'—').slice(0,60))}</td>
+      <td class="fl dim">${escH(it.termosUsados||'—')}</td>
+      <td class="fl ${it.pncpMediana?'ok':'dim'}">${it.pncpMediana?'R$'+it.pncpMediana.toFixed(2):'—'}</td>
+      <td class="fl">${it.pncpPrecos?.length||0}</td>
+      <td>${st}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════
+//  CLASSIFICAÇÃO LOCAL (fallback sem PNCP)
+// ════════════════════════════════════════════════════
+function classificarLocal(desc) {
+  const d = desc.toUpperCase();
+  if (/MADEIRA|PINUS|TABUA|PRANCHA|CAIBRO|RIPA|SARRAFO|COMPENSADO|VIROLA/.test(d)) return '11152';
+  if (/MDF|OSB|CHAPA|PAINEL|LAMINADO/.test(d)) return '13020';
+  if (/RODAPE|MOLDURA|LAMBRI|PERFIL|ALUMIN/.test(d)) return '08003';
+  if (/DOBRADICA|FECHADURA|TRINCO|FERROLHO|PUXADOR|CADEADO/.test(d)) return '05306';
+  if (/PARAFUSO|PREGO|BUCHA|ARRUELA|REBITE/.test(d)) return '05050';
+  if (/COLA|ADESIVO|SILICONE|ESPUMA|MASSA\s.*MADEIRA|FITA\s.*DUPLA/.test(d)) return '08020';
+  if (/LIXA|ABRASIVO|DISCO\s.*LIXA/.test(d)) return '05350';
+  if (/TINTA|ESMALTE|VERNIZ|THINNER|AGUARRAS|SOLVENTE|MASSA CORRIDA|SELADOR|PRIMER|ROLO|PINCEL|TRINCHA|COADOR|PAPEL KRAFT/.test(d)) return '08010';
+  if (/PISTOLA|PULVERIZ|SPRAY|EMBORRACHAMENTO/.test(d)) return '05110';
+  if (/LIXADEIRA|MARTELETE|FURADEIRA|POLITRIZ/.test(d)) return '05096';
+  if (/ACRILICO|POLICARBONATO/.test(d)) return '08040';
+  if (/RESINA|EPOXI|CIANOCRILATO|ARALDITE/.test(d)) return '08020';
+  return null;
+}
+
+// ════════════════════════════════════════════════════
+//  TOKEN SERPRO
+// ════════════════════════════════════════════════════
+function checkTok(v) {
+  try {
+    const p = v.replace(/^Bearer\s+/i,'');
+    const d = JSON.parse(atob(p.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    const r = d.exp - Date.now()/1000;
+    G.token = 'Bearer ' + p; G.tokenExp = d.exp;
+    const st = document.getElementById('tok-st');
+    const pill = document.getElementById('tok-pill');
+    if (r > 0) {
+      st.textContent = `✓ ${Math.floor(r)}s restantes`; st.className = 'ok';
+      pill.textContent = `🔑 ${Math.floor(r)}s`; pill.style.borderColor='var(--g)'; pill.style.color='var(--g)';
+    } else {
+      st.textContent = '✗ Expirado'; st.className = 'err';
+      pill.textContent='🔑 Expirado'; pill.style.borderColor='var(--r)'; pill.style.color='var(--r)';
+    }
+  } catch { G.token=null; document.getElementById('tok-st').textContent='✗ Inválido'; document.getElementById('tok-st').className='err'; }
+}
+
+function detectarCot() {
+  const url = window.location.href;
+  const patterns = [/\/cotacoes?\/(\d{4,})/i,/\/(\d{5,})\/itens/i,/[?&](?:cotacao|id)=(\d+)/i];
+  for (const p of patterns) { const m=url.match(p); if(m){document.getElementById('cot-id').value=m[1];return;} }
+  // Try DOM
+  const t = document.body.innerText.match(/Cota[çc][aã]o[:\s#]*(\d{4,})/i);
+  if (t) { document.getElementById('cot-id').value=t[1]; return; }
+  alert('Cotação não detectada na URL. Insira manualmente.');
+}
+
+// ════════════════════════════════════════════════════
+//  SERPRO API
+// ════════════════════════════════════════════════════
+async function apiFetch(method, path, body, timeout=14000) {
+  try {
+    const r = await fetch(SERPRO+path, {
+      method: method.toUpperCase(),
+      headers: { Authorization: G.token, 'Content-Type':'application/json' },
+      body: body!==undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(timeout),
+    });
+    const ct = r.headers.get('content-type')||'';
+    const d = ct.includes('json') ? await r.json() : {};
+    return { ok:r.ok, status:r.status, data:d };
+  } catch(e) { return { ok:false, status:0, data:{}, err:e.message }; }
+}
+
+function wait(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+// ════════════════════════════════════════════════════
+//  MEDIANA / COMBO ÓTIMO
+// ════════════════════════════════════════════════════
+function medianaArr(arr) {
+  const s=[...arr].sort((a,b)=>a-b); const n=s.length;
+  return n%2 ? s[Math.floor(n/2)] : (s[n/2-1]+s[n/2])/2;
+}
+function* combins(arr,k) {
+  if(k===0){yield[];return}
+  for(let i=0;i<=arr.length-k;i++) for(const r of combins(arr.slice(i+1),k-1)) yield[arr[i],...r];
+}
+function melhorCombo(pool, alvo) {
+  if(!pool.length) return {combo:[],mediana:null};
+  const uniq=[...new Set(pool)].sort((a,b)=>a-b);
+  let bC=[],bM=null,bD=Infinity;
+  // Testa subsets de 1 a min(5, n)
+  const lim=Math.min(5,uniq.length);
+  for(let n=1;n<=lim;n++) {
+    for(const c of combins(uniq,n)) {
+      const m=medianaArr(c), d=Math.abs(m-alvo);
+      if(d<bD){bD=d;bC=c;bM=m;}
+    }
+  }
+  return {combo:bC,mediana:bM};
+}
+
+// ════════════════════════════════════════════════════
+//  LIMPAR COTAÇÃO
+// ════════════════════════════════════════════════════
+async function limparCotacao(cotId) {
+  logS(`🗑 Limpando cotação ${cotId}…`,'warn');
+  let pag=0, del=0;
+  while(true) {
+    const r = await apiFetch('GET',`/v1/itens-cotacao/cotacao/${cotId}?page=${pag}&size=100`);
+    if(!r.ok) break;
+    const lst = r.data?.content || (Array.isArray(r.data)?r.data:[]);
+    if(!lst.length) break;
+    for(const it of lst) {
+      const rd = await apiFetch('DELETE',`/v1/itens-cotacao/${it.idItemCotacao}`);
+      if(rd.ok||rd.status===204) del++;
+      else logS(`  ⚠ id=${it.idItemCotacao}: HTTP ${rd.status}`,'warn');
+      await wait(80);
+    }
+    if(lst.length<100) break;
+    pag++;
+  }
+  logS(`🗑 ${del} item(ns) removido(s)`,'ok');
+}
+
+async function limparEIniciar() {
+  const cotId = document.getElementById('cot-id').value.trim();
+  if(!cotId){alert('Informe o ID da cotação.');return;}
+  if(!G.token||Date.now()/1000>G.tokenExp){alert('Token inválido ou expirado.');return;}
+  if(!confirm(`⚠ Apagar TODOS os itens da cotação ${cotId}?\n\nEssa ação é irreversível.`)) return;
+  document.getElementById('btn-serp').disabled=true;
+  document.getElementById('btn-limpar').disabled=true;
+  document.getElementById('log-serp').innerHTML='';
+  await limparCotacao(cotId);
+  await iniciarPesquisa(false, true);
+}
+
+// ════════════════════════════════════════════════════
+//  PROCESSAR ITEM NO SERPRO
+//  Usa descRef (PNCP) se disponível, senão descMercado
+//  Usa catmat descoberto, senão classificação local
+// ════════════════════════════════════════════════════
+async function processarItem(it) {
+  // Descrição para a pesquisa: ref. PNCP ou original
+  const descPesquisa = (it.descRef || it.descMercado).slice(0,255);
+  // CATMAT: descoberto PNCP ou classificação local
+  const catmat = (it.catmat && it.catmat!=='---') ? it.catmat : null;
+
+  // 1. Criar item
+  const ri = await apiFetch('POST',`/v1/itens-cotacao/cotacao/${G.cotId}`,
+    [{descricao:descPesquisa, siglaUnidadeFornecimento:'UN', tipo:'M', quantidade:1}]);
+  if(!ri.ok) return 'ERRO_INSERT';
+
+  const arr = Array.isArray(ri.data)?ri.data:[ri.data];
+  const iid = arr[0]?.idItemCotacao;
+  if(!iid) return 'ERRO_ID';
+  it.serp_iid = iid;
+
+  // 2. Aplicar CATMAT
+  if(catmat) {
+    const rg = await apiFetch('GET',`/v1/itens-cotacao/${iid}`);
+    if(rg.ok) {
+      await wait(100);
+      await apiFetch('PUT',`/v1/itens-cotacao/${iid}`,{...rg.data, codigoCatmat:catmat});
+    }
+  }
+  await wait(300);
+
+  // 3. Buscar fontes (3 tentativas progressivas)
+  let fontesRaw = [];
+  for(const cfg of [
+    {esfera:['F'],         quantidadeTempo:12, unidadeTempo:'M', formas:['SISRP','SISPP']},
+    {esfera:['F','E','M'], quantidadeTempo:12, unidadeTempo:'M', formas:['SISRP','SISPP']},
+    {esfera:['F','E','M'], quantidadeTempo:24, unidadeTempo:'M', formas:['SISRP','SISPP','SITE']},
+  ]) {
+    await apiFetch('POST',`/v1/itens-cotacao-fonte-compra/item-cotacao/${iid}`,cfg);
+    await wait(400);
+    const rl = await apiFetch('GET',`/v1/itens-cotacao-fonte/item-cotacao/${iid}?page=0&size=100&sort=precoUnitario,asc`);
+    fontesRaw = rl.ok ? (rl.data?.content||rl.data||[]) : [];
+    if(fontesRaw.length) break;
+    await wait(300);
+  }
+  if(!fontesRaw.length) return 'SEM_FONTES';
+
+  const alvo = it.alvo || (it.vmerc*1.3);
+  const TIPOS_GOV = new Set(['SISRP','SISPP','SRP','ATA','COMPRASNET']);
+  const validas = {}; const govFids = [];
+
+  for(const f of fontesRaw) {
+    const p=f.precoUnitario; const fid=f.idItemCotacaoFonte;
+    if(!p||!fid) continue;
+    const r = alvo>0 ? p/alvo : 0;
+    if(r<0.10||r>6.0){await apiFetch('PUT',`/v1/itens-cotacao-fonte/${fid}`,false);continue;}
+    validas[p]=fid;
+    if(TIPOS_GOV.has((f.tipoFonte||'').toUpperCase())) govFids.push(fid);
+  }
+
+  const precos = Object.keys(validas).map(Number);
+  if(!precos.length) return 'SEM_FONTES';
+
+  // 4. Combo ótimo (≥1 fonte)
+  const {combo,mediana} = melhorCombo(precos, alvo);
+  if(!mediana) return 'SEM_COMBO';
+
+  const comboSet = new Set(combo);
+  let temGov = false;
+  for(const [p,fid] of Object.entries(validas)) {
+    const hab = comboSet.has(+p);
+    if(hab&&govFids.includes(fid)) temGov=true;
+    await apiFetch('PUT',`/v1/itens-cotacao-fonte/${fid}`,hab);
+  }
+  if(!temGov&&govFids.length) await apiFetch('PUT',`/v1/itens-cotacao-fonte/${govFids[0]}`,true);
+
+  // 5. Confirmar
+  await wait(300);
+  const rm = await apiFetch('GET',`/v1/itens-cotacao/${iid}`);
+  it.mediana = rm.ok ? (rm.data.mediana||mediana) : mediana;
+  it.cv = rm.ok ? (rm.data.coeficienteVariacao||0) : 0;
+  it.nFontes = combo.length;
+  return 'OK';
+}
+
+// ════════════════════════════════════════════════════
+//  INICIAR PESQUISA FORMAL
+// ════════════════════════════════════════════════════
+async function iniciarPesquisa(retomar=false, jaLimpou=false) {
+  if(!G.token||Date.now()/1000>G.tokenExp) {
+    const v=document.getElementById('tok-input').value.trim();
+    if(v) checkTok(v);
+    if(!G.token||Date.now()/1000>G.tokenExp){alert('Token inválido ou expirado.');return;}
+  }
+  const cotId=document.getElementById('cot-id').value.trim();
+  if(!cotId){alert('Informe o ID da cotação.');return;}
+  if(!G.itens.length){alert('Processe a lista primeiro.');ir(0);return;}
+  G.cotId=cotId; G.rodando=true; G.parar=false;
+
+  document.getElementById('btn-serp').disabled=true;
+  document.getElementById('btn-limpar').disabled=true;
+  document.getElementById('btn-stop2').style.display='inline-block';
+  document.getElementById('btn-ret').style.display='none';
+  if(!jaLimpou) document.getElementById('log-serp').innerHTML='';
+  logS(`Cotação: ${cotId} | ${G.itens.length} itens | retomar: ${retomar}`,'info');
+
+  const pendentes = G.itens.filter(it=>retomar?it.serpStatus!=='ok':true);
+
+  for(let i=0;i<pendentes.length;i++) {
+    if(G.parar) break;
+    const rem=G.tokenExp-Date.now()/1000;
+    if(rem<45) {
+      logS(`⚠ Token em ${rem.toFixed(0)}s — pausando. Cole novo token e "Retomar".`,'warn');
+      document.getElementById('btn-ret').style.display='inline-block';
+      break;
+    }
+    const it=pendentes[i];
+    document.getElementById('pb2').style.width=(i/pendentes.length*100)+'%';
+    document.getElementById('serp-info').textContent=`[${i+1}/${pendentes.length}] #${it.num} ${it.descMercado.slice(0,45)}`;
+    it.serpStatus='buscando';
+
+    logS(`[${it.num}] ${it.descMercado.slice(0,45)} | cat=${it.catmat||'?'} alvo=R$${(it.alvo||0).toFixed(2)}`);
+    logS(`  → pesquisa com: "${(it.descRef||it.descMercado).slice(0,55)}"`,'info');
+
+    const status = await processarItem(it);
+    it.serpStatus = status==='OK'?'ok':status.toLowerCase();
+
+    const med  = it.mediana ? `R$${it.mediana.toFixed(2)}` : '—';
+    const dp   = it.mediana&&it.alvo ? `Δ${(((it.mediana-it.alvo)/it.alvo)*100).toFixed(0)}%` : '';
+    const cvS  = it.cv ? ` CV:${(it.cv*100).toFixed(0)}%` : '';
+    logS(`  ${status==='OK'?'✓':'✗'} ${status} med:${med} ${dp}${cvS} tok:${(G.tokenExp-Date.now()/1000).toFixed(0)}s`,
+      status==='OK'?'ok':'warn');
+
+    await wait(300);
+  }
+
+  document.getElementById('pb2').style.width='100%';
+  G.rodando=false;
+  document.getElementById('btn-serp').disabled=false;
+  document.getElementById('btn-limpar').disabled=false;
+  document.getElementById('btn-stop2').style.display='none';
+  const ok=G.itens.filter(it=>it.serpStatus==='ok').length;
+  document.getElementById('serp-info').textContent=`Concluído — ${ok}/${G.itens.length} com mediana`;
+  setBadge(2,ok); renderResultado();
+}
+
+// ════════════════════════════════════════════════════
+//  RESULTADO
+// ════════════════════════════════════════════════════
+function renderResultado() {
+  const ok=G.itens.filter(it=>it.serpStatus==='ok').length;
+  const nf=G.itens.filter(it=>it.serpStatus==='sem_fontes'||it.serpStatus==='semresult').length;
+  document.getElementById('rs-ok').textContent=ok;
+  document.getElementById('rs-nf').textContent=nf;
+  document.getElementById('rs-tot').textContent=G.itens.length;
+  setBadge(3,ok);
+
+  const tb=document.getElementById('tb-res');
+  tb.innerHTML=G.itens.map(it=>{
+    const pct=it.mediana&&it.alvo?(((it.mediana-it.alvo)/it.alvo)*100):null;
+    const dp=pct!==null?`${pct>=0?'+':''}${pct.toFixed(0)}%`:'—';
+    const dpCls=pct===null?'dim':Math.abs(pct)>20?'err':Math.abs(pct)>10?'warn':'ok';
+    const st=it.serpStatus==='ok'?'<span class="badge bOK">✓</span>'
+            :it.serpStatus==='buscando'?'<span class="badge bPND">⏳</span>'
+            :'<span class="badge bERR">✗</span>';
+    return `<tr>
+      <td>${it.num}</td>
+      <td style="max-width:160px">${escH(it.descMercado.slice(0,40))}</td>
+      <td class="fl ok">${it.catmat||'—'}</td>
+      <td style="max-width:180px;color:var(--b)">${escH((it.descRef||'—').slice(0,50))}</td>
+      <td class="fl">${it.vmerc?'R$'+it.vmerc.toFixed(2):'—'}</td>
+      <td class="fl dim">${it.ovh}%</td>
+      <td class="fl">${it.alvo?'R$'+it.alvo.toFixed(2):'—'}</td>
+      <td class="fl ok">${it.mediana?'R$'+it.mediana.toFixed(2):'—'}</td>
+      <td class="fl ${dpCls}">${dp}</td>
+      <td class="fl">${it.nFontes||'—'}</td>
+      <td class="fl dim">${it.cv?Math.round(it.cv*100)+'%':'—'}</td>
+      <td>${st}</td>
+    </tr>`;
+  }).join('');
+}
+
+function exportCSV() {
+  const hdr='num;desc_mercado;catmat;desc_pncp;v_mercado;overhead;alvo;mediana;delta_pct;fontes;cv_pct;status';
+  const rows=[hdr].concat(G.itens.map(it=>{
+    const pct=it.mediana&&it.alvo?(((it.mediana-it.alvo)/it.alvo)*100).toFixed(1):'';
+    return [it.num,`"${it.descMercado}"`,it.catmat||'',`"${it.descRef||''}"`,
+      it.vmerc||'',it.ovh||'',it.alvo?.toFixed(2)||'',it.mediana?.toFixed(2)||'',
+      pct,it.nFontes||'',it.cv?Math.round(it.cv*100):'',(it.serpStatus||'')].join(';');
+  }));
+  navigator.clipboard.writeText(rows.join('\n')).then(()=>alert('CSV copiado — cole no Excel'));
+}
+
+// Detecta cotação ao carregar se houver na URL
+window.addEventListener('load', () => {
+  const url=window.location.href;
+  for(const p of [/\/cotacoes?\/(\d{4,})/i,/\/(\d{5,})\/itens/i]) {
+    const m=url.match(p); if(m){document.getElementById('cot-id').value=m[1];break;}
+  }
+});
+</script>
+</body>
+</html>

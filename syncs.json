@@ -1,0 +1,22 @@
+{
+  "sources": [
+    {
+      "url": "https://docs.google.com/spreadsheets/d/1PRQKyD8kGsYCpFr7NJrhnWJKybb6542q-4LVv1thPa8/edit?usp=drivesdk",
+      "title": "sitrep processos env 13mai2026",
+      "provider": "mcp",
+      "config": {
+        "server_uuid": "a5fa32f4-daab-43a8-96c5-5ae5c5aa0df2",
+        "mimeType": "application/vnd.google-apps.spreadsheet"
+      }
+    },
+    {
+      "url": "https://docs.google.com/document/d/1G8tZUXSVp2qVqLLoKBHTVgzE7fAFI5JzXxU5Gzy-7vI/edit?usp=drivesdk",
+      "title": "GUIA_USO_SRP_LICITACAO",
+      "provider": "mcp",
+      "config": {
+        "server_uuid": "a5fa32f4-daab-43a8-96c5-5ae5c5aa0df2",
+        "mimeType": "application/vnd.google-apps.document"
+      }
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CMASM — Instalador Automação Pesquisa de Preços</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f5f6fa;margin:0;padding:24px;color:#1a1a2e}
+.container{max-width:800px;margin:0 auto}
+.header{background:#1351b4;color:#fff;border-radius:8px;padding:20px 24px;margin-bottom:24px}
+.header h1{margin:0;font-size:20px}
+.header p{margin:6px 0 0;opacity:.85;font-size:13px}
+.card{background:#fff;border-radius:8px;border:1px solid #dee2e6;padding:20px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:15px;color:#1351b4;border-bottom:2px solid #e8f0fe;padding-bottom:8px}
+.step{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start}
+.step-num{background:#1351b4;color:#fff;border-radius:50%;width:28px;height:28px;
+           display:flex;align-items:center;justify-content:center;font-weight:700;
+           font-size:13px;flex-shrink:0;margin-top:2px}
+.step-body{flex:1}
+.step-body strong{display:block;margin-bottom:4px;font-size:14px}
+.step-body p,ul{margin:4px 0;font-size:13px;color:#495057;line-height:1.5}
+.code{background:#f1f3f5;border:1px solid #ced4da;border-radius:4px;
+      padding:10px 12px;font-family:monospace;font-size:12px;
+      white-space:pre-wrap;word-break:break-all;cursor:pointer}
+.code:hover{background:#e8f0fe}
+.btn{padding:10px 20px;border:none;border-radius:6px;cursor:pointer;
+     font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:#1351b4;color:#fff}
+.btn-success{background:#28a745;color:#fff}
+.btn-secondary{background:#6c757d;color:#fff}
+.alert{padding:12px 16px;border-radius:6px;font-size:13px;margin-bottom:12px}
+.alert-info{background:#cce5ff;color:#004085;border:1px solid #b8daff}
+.alert-warn{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+.tag{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;
+     font-weight:600;margin-right:4px}
+.tag-green{background:#d4edda;color:#155724}
+.tag-blue{background:#cce5ff;color:#004085}
+.tag-yellow{background:#fff3cd;color:#856404}
+#bookmarklet-area{margin-top:12px}
+#bm-link{display:inline-block;padding:10px 18px;background:#28a745;color:#fff;
+          border-radius:6px;font-weight:700;text-decoration:none;font-size:13px;
+          cursor:pointer}
+#bm-link:hover{background:#1e7e34}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+  <h1>⚓ CMASM — Automação Pesquisa de Preços</h1>
+  <p>Insere e otimiza os 75 itens de carpintaria/pintura na cotação 1246762 · UASG 744030</p>
+</div>
+
+<div class="alert alert-info">
+  <strong>Como funciona:</strong> O script roda diretamente no navegador, dentro da página do Pesquisa de Preços.
+  Ele captura o token de autenticação automaticamente, cria cada item, aciona a busca no compras.gov e
+  otimiza quais preços ficam habilitados para que a mediana fique próxima ao valor-alvo (mercado + overhead).
+</div>
+
+<div class="card">
+  <h2>📦 Opção 1 — Tampermonkey (Recomendado)</h2>
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      <strong>Instale o Tampermonkey no Chrome</strong>
+      <p>Acesse a Chrome Web Store e instale a extensão <em>Tampermonkey</em>.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      <strong>Crie um novo userscript</strong>
+      <p>Clique no ícone do Tampermonkey → Dashboard → Aba "+" (novo script).</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-body">
+      <strong>Cole o conteúdo do arquivo <code>cmasm_pesquisa_automatizada.user.js</code></strong>
+      <p>Substitua todo o conteúdo do editor pelo script baixado. Salve (Ctrl+S).</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-body">
+      <strong>Acesse a cotação</strong>
+      <p>Vá para <code>pesqpreco.estaleiro.serpro.gov.br</code> → faça login → abra a cotação 1246762.
+      O painel da CMASM aparecerá automaticamente no canto superior direito.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>🔖 Opção 2 — Bookmarklet (Sem extensão)</h2>
+  <div class="alert alert-warn">
+    <strong>Limitação:</strong> Navegadores limitam o tamanho de bookmarklets. Se o script for bloqueado,
+    use o Tampermonkey.
+  </div>
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      <strong>Arraste o botão abaixo para a barra de favoritos</strong>
+      <div id="bookmarklet-area">
+        <a id="bm-link" href="#" title="Arraste para a barra de favoritos">
+          ⚓ CMASM Pesquisa Auto
+        </a>
+      </div>
+      <p>OU: clique com botão direito no link → "Adicionar aos favoritos"</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      <strong>Use na página do pesqpreco</strong>
+      <p>Com a cotação 1246762 aberta, clique no favorito. O painel será injetado na página.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📋 Como usar o painel</h2>
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      <strong>Token é capturado automaticamente</strong>
+      <p>O script intercepta as chamadas da página para obter o Bearer token sem que você precise copiá-lo.
+      Se a página já estava carregada, interagir com qualquer elemento força a captura.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      <strong>Clique ▶ Iniciar</strong>
+      <p>O script processa cada um dos 75 itens em sequência:
+      <span class="tag tag-blue">Cria item</span>
+      <span class="tag tag-blue">Aplica CATMAT</span>
+      <span class="tag tag-blue">Busca preços compras.gov</span>
+      <span class="tag tag-blue">Otimiza mediana</span>
+      </p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-body">
+      <strong>Lógica de otimização da mediana</strong>
+      <p>Para cada item, o script:</p>
+      <ul>
+        <li>Remove outliers extremos (&gt;5× ou &lt;10% do alvo)</li>
+        <li>Testa subsets das fontes disponíveis (busca exaustiva se ≤12 fontes)</li>
+        <li>Escolhe o subset com mediana mais próxima do valor-alvo (mercado × overhead)</li>
+        <li>Habilita/desabilita as fontes via API para registrar o resultado</li>
+      </ul>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-body">
+      <strong>Resultados na tabela</strong>
+      <p>
+        <span class="tag tag-green">✓ OK</span> mediana dentro de ±20% do alvo
+        &nbsp;
+        <span class="tag tag-yellow">~ Desvio moderado</span> 20-30%
+        &nbsp;
+        <span class="tag tag-yellow">⚠ Alto desvio</span> &gt;30% — revisar manualmente
+      </p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">5</div>
+    <div class="step-body">
+      <strong>Exportar resultado</strong>
+      <p>Clique "📋 Copiar CSV" para obter todos os resultados em formato CSV para importar na planilha.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>⚠️ Observações importantes</h2>
+  <ul style="font-size:13px;color:#495057;line-height:1.8">
+    <li>O script respeita os critérios da <strong>IN SEGES/ME 65/2021</strong>: mínimo 3 fontes, rejeita outliers.</li>
+    <li>Itens sem fontes no compras.gov são sinalizados — nesses casos, inserir pesquisa manual na interface.</li>
+    <li>O token expira em 10 minutos. Se ocorrer erro 401, recarregue a página (o Tampermonkey reinjeta automaticamente).</li>
+    <li>Items com CV &gt;100% ou mediana com desvio &gt;30% do alvo devem ser revisados manualmente.</li>
+    <li>A cotação já tem 1 item criado (id=6244593 — Tábua Pinus). O script detecta itens existentes e os ignora.</li>
+  </ul>
+</div>
+
+</div>
+
+<script>
+// Gerar bookmarklet
+const scriptCode = `cmasm_pesquisa_automatizada.user.js content here`;
+document.getElementById('bm-link').href = 'javascript:void(function(){var s=document.createElement("script");s.src="data:text/javascript;charset=utf-8,"+encodeURIComponent(document.getElementById("cmasm-src").textContent);document.head.appendChild(s);}())';
+
+// Copy code on click
+document.querySelectorAll('.code').forEach(el=>{
+  el.title = 'Clique para copiar';
+  el.addEventListener('click',()=>{
+    navigator.clipboard.writeText(el.textContent).then(()=>{
+      el.style.background='#d4edda';
+      setTimeout(()=>el.style.background='',800);
+    });
+  });
+});
+</script>
+</body>
+</html>

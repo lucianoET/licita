@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SRP Licitação v6 — CMASM UASG 744030</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#f5f7fa;color:#1f2937;font-size:14px}
+:root{--verde:#16a34a;--azul:#1d4ed8;--vermelho:#dc2626;--amarelo:#d97706;--cinza:#6b7280;--borda:#d1d5db;--bg:#fff;--bg2:#f9fafb;--bg3:#f3f4f6;--shadow:0 1px 3px rgba(0,0,0,.08)}
+button{cursor:pointer;font-family:inherit;border:none;border-radius:6px;font-size:13px;font-weight:500;transition:.15s}
+input,textarea,select{font-family:inherit;font-size:13px;border:1px solid var(--borda);border-radius:6px;padding:6px 10px;outline:none;background:var(--bg);width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--azul);box-shadow:0 0 0 2px #1d4ed820}
+label{font-size:11px;font-weight:600;color:var(--cinza);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:4px}
+.btn-prim{background:var(--azul);color:#fff;padding:8px 18px}.btn-prim:hover{background:#1e40af}
+.btn-suc{background:var(--verde);color:#fff;padding:8px 18px}.btn-suc:hover{background:#15803d}
+.btn-sec{background:var(--bg);color:#374151;border:1px solid var(--borda);padding:7px 14px}.btn-sec:hover{background:var(--bg3)}
+.btn-warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:7px 14px}
+.btn-danger{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:7px 14px}
+.btn-sm{padding:4px 10px;font-size:12px}
+.btn-xs{padding:2px 7px;font-size:11px}
+.card{background:var(--bg);border:1px solid var(--borda);border-radius:10px;padding:14px;box-shadow:var(--shadow)}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.tag-verde{background:#dcfce7;color:#166534}
+.tag-azul{background:#dbeafe;color:#1e40af}
+.tag-amarelo{background:#fef9c3;color:#854d0e}
+.tag-vermelho{background:#fee2e2;color:#991b1b}
+.tag-cinza{background:#f3f4f6;color:#374151}
+.tag-roxo{background:#ede9fe;color:#5b21b6}
+#nav{background:#1e293b;display:flex;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px #0004}
+#nav .logo{color:#fff;font-weight:700;font-size:14px;padding:0 16px;white-space:nowrap;border-right:1px solid #334155}
+#nav .logo small{color:#94a3b8;font-weight:400;font-size:11px;display:block}
+.nav-tabs{display:flex;overflow-x:auto;flex:1}
+.nav-tab{color:#94a3b8;padding:14px 14px;font-size:12px;font-weight:600;letter-spacing:.04em;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s;background:none;border-top:none;border-left:none;border-right:none}
+.nav-tab:hover{color:#e2e8f0}
+.nav-tab.ativo{color:#fff;border-bottom-color:#3b82f6}
+.nav-actions{display:flex;gap:6px;padding:8px 12px;border-left:1px solid #334155}
+.view{display:none;padding:18px;max-width:1280px;margin:0 auto}
+.view.ativo{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stat{background:var(--bg);border:1px solid var(--borda);border-radius:8px;padding:10px 14px;text-align:center}
+.stat .v{font-size:22px;font-weight:700;line-height:1}
+.stat .l{font-size:10px;color:var(--cinza);margin-top:3px;letter-spacing:.05em}
+table{width:100%;border-collapse:collapse;font-size:12px;background:var(--bg)}
+th{background:var(--bg2);text-align:left;padding:8px 10px;font-size:10px;font-weight:600;color:var(--cinza);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--borda);position:sticky;top:0;z-index:1}
+td{padding:8px 10px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+tr:hover td{background:#fafbfc}
+.tbl-wrap{border:1px solid var(--borda);border-radius:8px;overflow:auto;max-height:520px;background:var(--bg)}
+.badge-cat{background:#ede9fe;color:#5b21b6;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:600;font-family:monospace}
+.badge-categoria{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;transition:.15s;border:1px solid var(--borda);background:var(--bg)}
+.badge-categoria:hover{background:var(--bg3)}
+.badge-categoria.ativa{background:var(--azul);color:#fff;border-color:var(--azul)}
+.alert-box{border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.alert-info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
+.alert-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+.alert-ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+.alert-err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.sep{border:none;border-top:1px solid var(--borda);margin:14px 0}
+textarea.mono{font-family:'Courier New',monospace;font-size:12px;line-height:1.6}
+details summary{cursor:pointer;color:var(--cinza);font-size:12px;user-select:none;padding:3px 0}
+details summary:hover{color:#374151}
+details[open] summary{color:#1f2937;font-weight:600}
+.col-edit{width:80px;padding:3px 6px;font-size:11px}
+.cell-alerta{color:#92400e;background:#fef9c3}
+.tot-row td{font-weight:700;background:#f0fdf4;color:#166534}
+.item-card{background:var(--bg);border:1px solid var(--borda);border-radius:10px;padding:14px;margin-bottom:10px;transition:.15s}
+.item-card:hover{box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.item-card.selecionado{border-color:var(--azul);background:#eff6ff}
+.variante-row{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--bg2);border-radius:6px;margin-top:6px;font-size:12px}
+.variante-row:hover{background:#eff6ff}
+.modal-bg{position:fixed;top:0;left:0;width:100%;height:100%;background:#0008;z-index:200;display:none;align-items:center;justify-content:center}
+.modal-bg.show{display:flex}
+.modal{background:#fff;border-radius:12px;padding:20px;max-width:700px;width:90%;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px #0006}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 18px;border-radius:8px;font-size:13px;z-index:9999;font-weight:500;box-shadow:0 4px 12px #0004;color:#fff}
+.log-box{background:#0f172a;color:#94a3b8;font-family:monospace;font-size:11px;padding:12px;border-radius:8px;height:240px;overflow-y:auto;line-height:1.7}
+.log-ok{color:#4ade80}.log-warn{color:#fbbf24}.log-err{color:#f87171}.log-info{color:#60a5fa}
+.progress{height:4px;background:#e2e8f0;border-radius:2px;overflow:hidden;margin:8px 0}
+.progress-bar{height:100%;background:var(--azul);transition:width .3s}
+.row-expandable td{padding:0!important}
+.row-detail{background:var(--bg2);padding:14px}
+.icon-btn{background:transparent;color:var(--cinza);padding:4px 6px;font-size:14px;line-height:1}
+.icon-btn:hover{background:var(--bg3);color:#1f2937}
+.kbd{display:inline-block;padding:1px 5px;font-family:monospace;font-size:11px;background:var(--bg3);border:1px solid var(--borda);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ══ NAV ═════════════════════════════════════════════════════════════ -->
+<div id="nav">
+  <div class="logo">SRP Licitação v6<small>CMASM · UASG 744030</small></div>
+  <div class="nav-tabs">
+    <button class="nav-tab ativo" onclick="ir(0)">🗂 BANCO</button>
+    <button class="nav-tab" onclick="ir(1)">📋 PEDIDO</button>
+    <button class="nav-tab" onclick="ir(2)">📊 PROCESSO</button>
+    <button class="nav-tab" onclick="ir(3)">🔍 PNCP</button>
+    <button class="nav-tab" onclick="ir(4)">📄 ETP</button>
+    <button class="nav-tab" onclick="ir(5)">📝 TR</button>
+  </div>
+  <div class="nav-actions">
+    <button class="btn-sec btn-sm" onclick="abrirBackup()" title="Backup/Restaurar">💾</button>
+    <button class="btn-sec btn-sm" onclick="exportarTudo()">↓ TSV</button>
+  </div>
+</div>
+
+<!-- ══ VIEW 0: BANCO DE ITENS ════════════════════════════════════════════ -->
+<div class="view ativo" id="v0">
+
+<div class="flex" style="justify-content:space-between;margin-bottom:14px">
+  <div>
+    <h2 style="font-size:18px;margin-bottom:3px">Banco de Itens</h2>
+    <p style="color:var(--cinza);font-size:12px">
+      Catálogo reutilizável de itens com descrição genérica (vai pra ARP) e variantes detalhadas (pra escolha no pedido).
+      <strong id="bank-stats" style="color:var(--azul)"></strong>
+    </p>
+  </div>
+  <div class="flex">
+    <button class="btn-prim" onclick="novoItem()">+ Novo Item</button>
+    <button class="btn-sec btn-sm" onclick="abrirBackup()">💾 Backup</button>
+    <button class="btn-warn btn-sm" onclick="resetarBanco()">🔄 Restaurar seed</button>
+  </div>
+</div>
+
+<div class="flex" id="categorias-list" style="margin-bottom:14px;gap:6px"></div>
+
+<div style="position:relative;margin-bottom:14px">
+  <input type="text" id="busca-bank" placeholder="🔍 Buscar item por nome, CATMAT ou marca..."
+    oninput="renderBank()" style="padding-left:14px">
+</div>
+
+<div id="bank-list"></div>
+
+</div>
+
+<!-- ══ VIEW 1: PEDIDO ══════════════════════════════════════════════════ -->
+<div class="view" id="v1">
+<h2 style="font-size:18px;margin-bottom:3px">Compor Pedido</h2>
+<p style="color:var(--cinza);font-size:12px;margin-bottom:14px">
+  Duas formas de adicionar itens: <strong>(A)</strong> escolher do banco com variante e quantidade, ou <strong>(B)</strong> colar texto livre que será identificado por padrão.
+</p>
+
+<div class="grid2">
+
+<!-- COLUNA A: BANCO -->
+<div>
+  <div class="card">
+    <label>A) Adicionar do banco de itens</label>
+    <input type="text" id="busca-pedido" placeholder="🔍 buscar..." oninput="renderPickerBanco()" style="margin-bottom:10px">
+    <div id="picker-banco" style="max-height:340px;overflow-y:auto"></div>
+  </div>
+</div>
+
+<!-- COLUNA B: TEXTO LIVRE -->
+<div>
+  <div class="card">
+    <label>B) Colar pedido em texto livre</label>
+    <p style="color:var(--cinza);font-size:11px;margin-bottom:6px">
+      Formato: <span class="kbd">QTD | link/modelo/texto</span>
+    </p>
+    <textarea id="pedido-txt" class="mono" style="height:220px;resize:vertical"
+      placeholder="# Cole aqui itens não cadastrados no banco&#10;4 | https://www.casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-upc-10-metros-c-12pecas/&#10;1 | fita isolante 3m scotch 33+&#10;10 | bucha s8 fischer"></textarea>
+    <div class="flex" style="margin-top:8px">
+      <button class="btn-prim" onclick="adicionarTextoLivre()">+ Adicionar ao processo</button>
+      <button class="btn-warn btn-sm" onclick="salvarTextoNoBanco()">💾 Salvar no banco</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<hr class="sep">
+
+<!-- ITENS NO PROCESSO ATUAL -->
+<div class="flex" style="justify-content:space-between;margin-bottom:10px">
+  <div>
+    <h3 style="font-size:15px">Itens no processo atual</h3>
+    <p style="color:var(--cinza);font-size:11px"><span id="qtd-itens-pedido">0</span> item(ns) adicionado(s)</p>
+  </div>
+  <div class="flex">
+    <div><label style="display:inline">Margem teto (%)</label></div>
+    <input type="number" id="margem-input" value="30" min="10" max="100" style="width:70px">
+    <button class="btn-sec btn-sm" onclick="limparPedido()">🗑 limpar</button>
+    <button class="btn-suc btn-sm" onclick="ir(2)">Ver Processo →</button>
+  </div>
+</div>
+
+<div id="lista-pedido-atual"></div>
+</div>
+
+<!-- ══ VIEW 2: PROCESSO (PLANILHA) ══════════════════════════════════════ -->
+<div class="view" id="v2">
+<div class="flex" style="justify-content:space-between;margin-bottom:14px">
+  <div>
+    <h2 style="font-size:18px">Planilha do Processo</h2>
+    <p style="color:var(--cinza);font-size:12px">CMASM · UASG <span id="uasg-disp">744030</span> · SRP · Pregão Eletrônico</p>
+  </div>
+  <div class="flex">
+    <button class="btn-suc" onclick="exportTSV()">↓ Exportar TSV</button>
+    <button class="btn-sec" onclick="ir(3)">→ PNCP</button>
+  </div>
+</div>
+
+<div class="grid4" style="margin-bottom:14px">
+  <div class="stat"><div class="v" id="st-itens">0</div><div class="l">ITENS</div></div>
+  <div class="stat"><div class="v" id="st-preco" style="color:var(--verde)">0</div><div class="l">COM PREÇO</div></div>
+  <div class="stat"><div class="v" id="st-alerta" style="color:var(--amarelo)">0</div><div class="l">ALERTAS</div></div>
+  <div class="stat"><div class="v" id="st-pncp" style="color:var(--azul)">0</div><div class="l">COM PNCP</div></div>
+</div>
+
+<div class="flex" id="totais-row" style="margin-bottom:14px"></div>
+
+<div class="tbl-wrap">
+<table id="tbl-processo">
+<thead>
+<tr>
+  <th style="width:30px">#</th>
+  <th style="width:90px">CATMAT</th>
+  <th>PRODUTO / VARIANTE</th>
+  <th style="width:50px">UN</th>
+  <th style="width:70px">QTD SOL/OTM/PROC</th>
+  <th style="width:90px">V.MERCADO</th>
+  <th style="width:90px">TETO +%</th>
+  <th style="width:90px">MED.PNCP</th>
+  <th style="width:60px">Δ%</th>
+  <th style="width:90px">V.UNIT.TR</th>
+  <th style="width:30px"></th>
+</tr>
+</thead>
+<tbody id="tbody-processo"></tbody>
+<tfoot id="tfoot-proc"></tfoot>
+</table>
+</div>
+<p style="font-size:11px;color:var(--cinza);margin-top:8px">
+  Clique em <strong>▼</strong> para ver detalhes/trocar variante, ou nas células editáveis (CATMAT, V.Mercado, Med.PNCP).
+</p>
+</div>
+
+<!-- ══ VIEW 3: PNCP ════════════════════════════════════════════════════ -->
+<div class="view" id="v3">
+<h2 style="font-size:18px;margin-bottom:3px">Pesquisa de Preços — PNCP</h2>
+<p style="color:var(--cinza);font-size:12px;margin-bottom:14px">Compras.gov.br · Cotação <span id="nr-pesquisa" style="font-weight:600">—</span></p>
+
+<div id="banner-file" class="alert-warn" style="display:none">
+  <strong>⚠ Arquivo aberto como file://</strong> — Browser bloqueia chamadas à API SERPRO neste modo.<br>
+  Para usar a integração PNCP, sirva via servidor local: <span class="kbd">python3 -m http.server 8080</span><br>
+  Depois acesse: <span class="kbd">http://localhost:8080/SRP_Licitacao_CMASM.html</span>
+</div>
+
+<div class="grid2">
+<div>
+  <div class="card">
+    <div class="alert-info" style="margin-bottom:12px;font-size:12px">
+      <strong>Como obter o token Bearer (10 min):</strong><br>
+      1. Acesse <strong>pesqpreco.estaleiro.serpro.gov.br</strong> e faça login GOV.BR<br>
+      2. <strong>F12 → Network → XHR</strong> → clique em qualquer botão<br>
+      3. Numa requisição: aba Headers → copie campo <strong>Authorization</strong>
+    </div>
+
+    <label>ID da Cotação</label>
+    <input type="text" id="cotacao-id" value="1187422" style="margin-bottom:10px">
+    <label>Token Bearer</label>
+    <div class="flex" style="margin-bottom:10px;gap:6px">
+      <input type="password" id="token-bearer" placeholder="Bearer eyJ..." style="flex:1;font-family:monospace;font-size:11px">
+      <button class="icon-btn" onclick="toggleToken()">👁</button>
+    </div>
+    <div id="token-status" style="font-size:12px;margin-bottom:10px"></div>
+
+    <div class="flex">
+      <button class="btn-prim" id="btn-pncp" onclick="pesquisarTudo()" disabled>
+        🔍 Pesquisar PNCP (<span id="nr-itens-pncp">0</span>)
+      </button>
+      <button class="btn-sec btn-sm" onclick="exportarCSV()">↓ CSV</button>
+    </div>
+
+    <div class="progress" style="margin-top:10px"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+    <div class="log-box" id="log-box"><span class="log-info">[aguardando]</span> Cole o token e clique em Pesquisar.</div>
+  </div>
+</div>
+<div>
+  <div class="card">
+    <label>Cole medianas manualmente</label>
+    <div class="tbl-wrap" style="max-height:380px">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Produto</th><th>CATMAT</th><th>QTD</th><th>V.Merc</th><th>Med.PNCP</th>
+      </tr></thead>
+      <tbody id="tbody-pncp"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- ══ VIEW 4: ETP ══════════════════════════════════════════════════════ -->
+<div class="view" id="v4">
+<div class="flex" style="justify-content:space-between;margin-bottom:14px">
+  <div>
+    <h2 style="font-size:18px">Estudo Técnico Preliminar (ETP)</h2>
+    <p style="color:var(--cinza);font-size:12px">IN SEGES/ME nº 58/2022 · Art. 18, Lei 14.133/2021</p>
+  </div>
+  <div class="flex">
+    <button class="btn-suc" onclick="gerarETP()">⚙ Gerar ETP</button>
+    <button class="btn-sec btn-sm" onclick="copiarTexto('etp-output')">📋 Copiar</button>
+  </div>
+</div>
+
+<div class="grid2" style="margin-bottom:14px">
+  <div>
+    <label>Número do processo</label>
+    <input type="text" id="etp-processo" placeholder="ex: 63900.000XXX/2026-XX">
+    <label style="margin-top:8px">Setor requisitante</label>
+    <input type="text" id="etp-setor" value="Esquadrão de Tecnologia (ET) — CMASM">
+    <label style="margin-top:8px">Responsável</label>
+    <input type="text" id="etp-responsavel" placeholder="Posto/Graduação Nome Completo">
+  </div>
+  <div>
+    <label>Objetivo / justificativa</label>
+    <textarea id="etp-justificativa" style="height:80px" placeholder="Descreva a necessidade operacional..."></textarea>
+    <label style="margin-top:8px">Período do SRP (meses)</label>
+    <input type="number" id="etp-periodo" value="12">
+  </div>
+</div>
+<label>Texto do ETP</label>
+<textarea id="etp-output" class="mono" style="height:380px;background:#fafafa"></textarea>
+</div>
+
+<!-- ══ VIEW 5: TR ═══════════════════════════════════════════════════════ -->
+<div class="view" id="v5">
+<div class="flex" style="justify-content:space-between;margin-bottom:14px">
+  <div>
+    <h2 style="font-size:18px">Termo de Referência (TR)</h2>
+    <p style="color:var(--cinza);font-size:12px">Art. 40, Lei 14.133/2021 · Pregão Eletrônico SRP</p>
+  </div>
+  <div class="flex">
+    <button class="btn-suc" onclick="gerarTR()">⚙ Gerar TR</button>
+    <button class="btn-sec btn-sm" onclick="copiarTexto('tr-output')">📋 Copiar</button>
+  </div>
+</div>
+
+<div class="grid2" style="margin-bottom:14px">
+  <div>
+    <label>Número do TR</label>
+    <input type="text" id="tr-numero" placeholder="ex: TR nº XX/2026">
+    <label style="margin-top:8px">Ordenador de despesas</label>
+    <input type="text" id="tr-ordenador">
+    <label style="margin-top:8px">Prazo entrega (dias úteis)</label>
+    <input type="number" id="tr-prazo" value="30">
+  </div>
+  <div>
+    <label>Local de entrega</label>
+    <input type="text" id="tr-local" value="Ilha do Engenho, s/n° – Porto Velho – CEP 24.426-147 – São Gonçalo/RJ">
+    <label style="margin-top:8px">Horário recebimento</label>
+    <input type="text" id="tr-horario" value="segunda a sexta, das 09h às 15h">
+    <label style="margin-top:8px">Garantia mínima (meses)</label>
+    <input type="number" id="tr-garantia" value="12">
+  </div>
+</div>
+<label>Texto do TR</label>
+<textarea id="tr-output" class="mono" style="height:420px;background:#fafafa"></textarea>
+</div>
+
+<!-- ══ MODAIS ══════════════════════════════════════════════════════════ -->
+<div class="modal-bg" id="modal-item" onclick="if(event.target===this)fecharModal('modal-item')">
+  <div class="modal" id="modal-item-content"></div>
+</div>
+<div class="modal-bg" id="modal-backup" onclick="if(event.target===this)fecharModal('modal-backup')">
+  <div class="modal">
+    <h3 style="margin-bottom:10px">Backup / Restauração</h3>
+    <p style="font-size:12px;color:var(--cinza);margin-bottom:10px">
+      Banco e processo atual ficam no localStorage do browser. Faça backup para preservar entre máquinas.
+    </p>
+    <div class="grid2">
+      <div>
+        <h4 style="font-size:13px;margin-bottom:6px">Exportar</h4>
+        <button class="btn-prim" style="width:100%;margin-bottom:6px" onclick="backupBanco()">↓ Banco de itens (.json)</button>
+        <button class="btn-prim" style="width:100%;margin-bottom:6px" onclick="backupProcesso()">↓ Processo atual (.json)</button>
+        <button class="btn-prim" style="width:100%" onclick="backupTudo()">↓ Tudo (.json)</button>
+      </div>
+      <div>
+        <h4 style="font-size:13px;margin-bottom:6px">Importar</h4>
+        <input type="file" id="file-restore" accept=".json" style="margin-bottom:8px">
+        <button class="btn-suc" style="width:100%" onclick="restaurar()">⬆ Restaurar do arquivo</button>
+        <p style="font-size:11px;color:var(--cinza);margin-top:6px">Selecione o JSON exportado.</p>
+      </div>
+    </div>
+    <button class="btn-sec" style="margin-top:12px" onclick="fecharModal('modal-backup')">Fechar</button>
+  </div>
+</div>
+
+<script>
+// SEED INICIAL — itens pré-cadastrados no banco
+// Cada item tem: identidade (produto, catmat, un) + variantes (tiers de preço com referências)
+window.BANK_SEED = [
+
+// ═══ CATEGORIA: FIBRA ÓPTICA ═══════════════════════════════════════════
+{
+  id: 'pigtail-sm', categoria: 'fibra-otica',
+  produto: 'Pigtail Fibra Óptica Monomodo — Kit 12 peças',
+  catmat: '604215', un: 'KIT', qtd_emb: 12, desc_emb: 'kit com 12 peças',
+  desc_generica: 'PIGTAIL ÓPTICO MONOMODO SIMPLEX, FIBRA SM G.657.A, CABO 0,9 MM LSZH, COMPRIMENTO 1 M, FERROLHO CERÂMICA, KIT COM 12 PEÇAS, CERTIFICAÇÃO ANATEL.',
+  variantes: [
+    {label:'genérico SC/UPC', desc_detalhada:'Conector SC/UPC, IL ≤ 0,40 dB, fabricante genérico nacional', marca:'Genérico', modelo:'-', referencia:'mercadolivre.com.br busca: pigtail sc/upc 12', preco:55},
+    {label:'padrão SC/UPC', desc_detalhada:'Conector SC/UPC, IL típica ≤ 0,30 dB, RL ≥ 55 dB, ferrolho zircônia, fabricante reconhecido', marca:'Fibracem', modelo:'PIG-SCUPC-K12', referencia:'https://www.casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-upc-10-metros-c-12pecas/', preco:82},
+    {label:'padrão SC/APC', desc_detalhada:'Conector SC/APC, IL típica ≤ 0,30 dB, RL ≥ 60 dB', marca:'Fibracem', modelo:'PIG-SCAPC-K12', referencia:'casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-apc', preco:88},
+  ]
+},
+{
+  id: 'cabo-drop-1fo', categoria: 'fibra-otica',
+  produto: 'Cabo Fibra Óptica Drop 1FO — Bobina 1000 m',
+  catmat: '348309', un: 'BOBINA', qtd_emb: 1, desc_emb: 'bobina com 1000 m',
+  desc_generica: 'CABO DE FIBRA ÓPTICA DROP, 1 FIBRA (1FO), MONOMODO SM G.657.A2, FTTH. ELEMENTOS DE TRAÇÃO EM AÇO, BAINHA LSZH. ATENUAÇÃO MÁX. 0,35 DB/KM A 1310 NM. CERTIFICAÇÃO ANATEL. BOBINA COM 1000 M.',
+  variantes: [
+    {label:'drop flat padrão', desc_detalhada:'Cabo drop flat, 1FO SM G.657.A2, vão até 80 m', marca:'Next', modelo:'DROP-FLAT-1FO', referencia:'https://www.casadoprovedor.com.br/produtos/cabo-fibra-optica-drop-flat-ftth-1fo-1000m-next-anatel/', preco:390},
+    {label:'drop redondo CDO', desc_detalhada:'Cabo CDO redondo, 1FO SM G.657.A2, com mensageiro', marca:'Furukawa', modelo:'CDO-1FO', referencia:'genérico', preco:450},
+  ]
+},
+{
+  id: 'cabo-drop-2fo', categoria: 'fibra-otica',
+  produto: 'Cabo Fibra Óptica Drop 2FO — Bobina 1000 m',
+  catmat: '348309', un: 'BOBINA', qtd_emb: 1, desc_emb: 'bobina com 1000 m',
+  desc_generica: 'CABO DE FIBRA ÓPTICA DROP, 2 FIBRAS (2FO), MONOMODO SM G.657.A2. ELEMENTOS DE TRAÇÃO EM AÇO, BAINHA LSZH. CERTIFICAÇÃO ANATEL. BOBINA COM 1000 M.',
+  variantes: [
+    {label:'2FO padrão', desc_detalhada:'Cabo drop 2FO SM G.657.A2', marca:'Next', modelo:'DROP-2FO', referencia:'', preco:575},
+  ]
+},
+{
+  id: 'cdo-mini', categoria: 'fibra-otica',
+  produto: 'Cabo Fibra Óptica Drop Mini (CDO Mini) — Bobina 2000 m',
+  catmat: '348309', un: 'BOBINA', qtd_emb: 1, desc_emb: 'bobina com 2000 m',
+  desc_generica: 'CABO DE FIBRA ÓPTICA DROP MINI (COMPACTO), 1 FIBRA (1FO), MONOMODO SM G.657.A2. SEM MENSAGEIRO, 2 ARAMES DE AÇO INTERNOS. BAINHA LSZH ANTICHAMA, PROTEÇÃO UV. INDOOR/OUTDOOR. BOBINA 2000 M.',
+  variantes: [
+    {label:'CDO Mini 2Flex', desc_detalhada:'CDO Mini 1FO indoor/outdoor 2000m', marca:'2Flex', modelo:'CDO Mini', referencia:'https://2flex.com.br/produto/cdoimini/', preco:450},
+  ]
+},
+{
+  id: 'terminador-6fo', categoria: 'fibra-otica',
+  produto: 'Terminador Óptico 6FO',
+  catmat: '606930', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'TERMINADOR ÓPTICO, CAPACIDADE 6 FIBRAS (6FO). TRANSIÇÃO ENTRE CABO ÓPTICO E EXTENSÕES POR EMENDA A FUSÃO. ENTRADAS DE CABO COM BORRACHAS TAMPÃO, SUPORTE METÁLICO PARA FIXAÇÃO EM PAREDE.',
+  variantes: [
+    {label:'Fibracem 6FO', desc_detalhada:'Terminador óptico 6FO, 2 entradas de cabo, suporte parede', marca:'Fibracem', modelo:'TO-6FO', referencia:'https://www.casadoprovedor.com.br/produtos/terminador-optico-6fo-fibracem/', preco:58},
+  ]
+},
+{
+  id: 'terminador-12fo', categoria: 'fibra-otica',
+  produto: 'Terminador Óptico 12FO',
+  catmat: '606930', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'TERMINADOR ÓPTICO, CAPACIDADE 12 FIBRAS (12FO). TRANSIÇÃO POR FUSÃO. ENTRADAS DE CABO COM BORRACHAS TAMPÃO, SUPORTE METÁLICO PARA PAREDE.',
+  variantes: [
+    {label:'Fibracem 12FO', desc_detalhada:'Terminador óptico 12FO', marca:'Fibracem', modelo:'TO-12FO', referencia:'', preco:72},
+  ]
+},
+{
+  id: 'alca-drop', categoria: 'fibra-otica',
+  produto: 'Alça Preformada Drop-In',
+  catmat: '606930', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'ALÇA PREFORMADA TIPO DROP-IN PARA CABO ÓPTICO. FIXAÇÃO DE CABO DROP FLAT EM POSTE SEM PERFURAÇÃO. LIGA DE ALUMÍNIO OU AÇO PREFORMADO, RESISTENTE UV/INTEMPÉRIES.',
+  variantes: [
+    {label:'Ancora PBI', desc_detalhada:'Alça preformada drop-in, compatível drop flat FTTH', marca:'Ancora', modelo:'PBI', referencia:'https://ancora.com.br/portfolio/pbi-drop-in/', preco:3.50},
+  ]
+},
+{
+  id: 'amortecedor-avp', categoria: 'fibra-otica',
+  produto: 'Amortecedor de Vibração Preformado (AVP)',
+  catmat: '606930', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'AMORTECEDOR DE VIBRAÇÃO PREFORMADO (AVP) PARA CABO ÓPTICO. ABSORÇÃO DE VIBRAÇÕES EÓLICAS EM LONGOS VÃOS. LIGA DE ALUMÍNIO PREFORMADA, INSTALAÇÃO SEM FERRAMENTAS.',
+  variantes: [
+    {label:'Fibracem AVP', desc_detalhada:'Amortecedor de vibração preformado para cabo óptico', marca:'Fibracem', modelo:'AVP', referencia:'https://www.fibracem.com/produtos/amortecedor-de-vibração', preco:22},
+  ]
+},
+{
+  id: 'ceo-fibra', categoria: 'fibra-otica',
+  produto: 'Caixa de Emenda Óptica (CEO)',
+  catmat: '606930', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'CAIXA DE EMENDA ÓPTICA (CEO), IP65, COM BANDEJAS E ACESSÓRIOS DE FIXAÇÃO PARA EMENDAS POR FUSÃO.',
+  variantes: [
+    {label:'CEO 12FO', desc_detalhada:'Caixa emenda 12 fibras, IP65, 2 entradas, bandeja inclusa', marca:'Fibracem', modelo:'CEO-12', referencia:'', preco:85},
+    {label:'CEO 24FO', desc_detalhada:'Caixa emenda 24 fibras, IP65, 4 entradas', marca:'Fibracem', modelo:'CEO-24', referencia:'', preco:140},
+    {label:'CEO 48FO', desc_detalhada:'Caixa emenda 48 fibras, IP65, suporte poste/parede', marca:'Furukawa', modelo:'CEO-48', referencia:'', preco:280},
+  ]
+},
+{
+  id: 'dio-fibra', categoria: 'fibra-otica',
+  produto: 'Distribuidor Interno Óptico (DIO)',
+  catmat: '606930', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'DISTRIBUIDOR INTERNO ÓPTICO (DIO) PARA RACK 19", COM ACESSÓRIOS DE ORGANIZAÇÃO DE CABOS.',
+  variantes: [
+    {label:'DIO 12FO 1U', desc_detalhada:'DIO 12 fibras, rack 19" 1U, adaptadores SC/UPC inclusos', marca:'Fibracem', modelo:'DIO-12', referencia:'', preco:180},
+    {label:'DIO 24FO 1U', desc_detalhada:'DIO 24 fibras, rack 19" 1U', marca:'Fibracem', modelo:'DIO-24', referencia:'', preco:280},
+  ]
+},
+
+// ═══ CATEGORIA: REDES ═══════════════════════════════════════════════════
+{
+  id: 'cabo-utp-cat6', categoria: 'redes',
+  produto: 'Cabo UTP Cat6 — Bobina 305 m',
+  catmat: '467549', un: 'UN', qtd_emb: 1, desc_emb: 'bobina com 305 m',
+  desc_generica: 'CABO UTP CAT 6, CU SÓLIDO 24 AWG, 4 PARES, PVC ANTI-CHAMA, BOBINA COM 305 M. LARGURA DE BANDA 250 MHZ. ATENDE EIA/TIA-568-C.2.',
+  variantes: [
+    {label:'genérico nacional', desc_detalhada:'Cat6 24AWG CMX', marca:'Genérico', modelo:'-', referencia:'', preco:75},
+    {label:'Furukawa', desc_detalhada:'Cat6 24AWG CMX, certificação NBR 14565', marca:'Furukawa', modelo:'GigaLan Cat6', referencia:'', preco:95},
+  ]
+},
+{
+  id: 'cabo-utp-cat6a', categoria: 'redes',
+  produto: 'Cabo UTP Cat6A — Bobina 305 m',
+  catmat: '467549', un: 'UN', qtd_emb: 1, desc_emb: 'bobina com 305 m',
+  desc_generica: 'CABO UTP CAT 6A, CU SÓLIDO 23 AWG, 4 PARES, PVC LSZH, BOBINA COM 305 M. SUPORTA 10GBE. EIA/TIA-568-C.2.',
+  variantes: [
+    {label:'Furukawa Cat6A', desc_detalhada:'Cat6A 23AWG LSZH', marca:'Furukawa', modelo:'GigaLan A', referencia:'', preco:350},
+  ]
+},
+{
+  id: 'cabo-utp-cat5e', categoria: 'redes',
+  produto: 'Cabo UTP Cat5e — Bobina 305 m',
+  catmat: '467548', un: 'UN', qtd_emb: 1, desc_emb: 'bobina com 305 m',
+  desc_generica: 'CABO UTP CAT 5E, CU SÓLIDO 24 AWG, 4 PARES, PVC ANTI-CHAMA, BOBINA COM 305 M. EIA/TIA-568-C.2.',
+  variantes: [
+    {label:'genérico', desc_detalhada:'Cat5e 24AWG', marca:'Genérico', modelo:'-', referencia:'', preco:55},
+    {label:'Furukawa', desc_detalhada:'Cat5e 24AWG, certificação NBR', marca:'Furukawa', modelo:'GigaLan Cat5e', referencia:'', preco:75},
+  ]
+},
+{
+  id: 'switch-8p', categoria: 'redes',
+  produto: 'Switch 8 portas Gigabit',
+  catmat: '320268', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'SWITCH ETHERNET 8 PORTAS RJ-45 10/100/1000 MBPS. PADRÃO IEEE 802.3/802.3U/802.3AB. ALIMENTAÇÃO BIVOLT AUTOMÁTICA. NORMA DE INSTALAÇÃO ABNT NBR.',
+  variantes: [
+    {label:'básico não-gerenciável', desc_detalhada:'8p Gigabit, plug-and-play, mesa', marca:'TP-Link/Intelbras', modelo:'SG-1008D', referencia:'', preco:130},
+    {label:'PoE não-gerenciável', desc_detalhada:'8p Gigabit, 4 portas PoE+ (802.3at), 65W total', marca:'TP-Link', modelo:'TL-SG1008P', referencia:'', preco:280},
+    {label:'gerenciável L2 PoE', desc_detalhada:'8p Gigabit gerenciável L2 SNMP, PoE+, web GUI', marca:'TP-Link', modelo:'TL-SG2210P', referencia:'', preco:450},
+  ]
+},
+{
+  id: 'switch-24p', categoria: 'redes',
+  produto: 'Switch 24 portas Gigabit',
+  catmat: '320268', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'SWITCH ETHERNET 24 PORTAS RJ-45 10/100/1000 MBPS, RACK 19" 1U. PADRÃO IEEE 802.3/802.3U/802.3AB.',
+  variantes: [
+    {label:'não-gerenciável', desc_detalhada:'24p Gigabit, rack 19" 1U', marca:'TP-Link', modelo:'TL-SG1024', referencia:'', preco:380},
+    {label:'gerenciável L2', desc_detalhada:'24p Gigabit + 4 SFP, gerenciável L2 SNMP', marca:'TP-Link', modelo:'TL-SG3428', referencia:'', preco:1200},
+    {label:'gerenciável L2 PoE', desc_detalhada:'24p Gigabit PoE+ + 4 SFP, gerenciável L2', marca:'TP-Link', modelo:'TL-SG3428MP', referencia:'', preco:2800},
+  ]
+},
+{
+  id: 'access-point', categoria: 'redes',
+  produto: 'Access Point Wi-Fi',
+  catmat: '320268', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'ACCESS POINT WI-FI DUAL-BAND, PADRÃO IEEE 802.11AC/AX, PoE.',
+  variantes: [
+    {label:'Wi-Fi 5 AC1200', desc_detalhada:'AC1200 dual-band 2.4+5GHz, PoE 802.3af, montagem teto', marca:'TP-Link/Intelbras', modelo:'EAP225', referencia:'', preco:380},
+    {label:'Wi-Fi 6 AX1800', desc_detalhada:'AX1800 dual-band, PoE 802.3at', marca:'TP-Link', modelo:'EAP610', referencia:'', preco:680},
+  ]
+},
+
+// ═══ CATEGORIA: CFTV ════════════════════════════════════════════════════
+{
+  id: 'camera-ip-dome', categoria: 'cftv',
+  produto: 'Câmera IP Dome',
+  catmat: '322027', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'CÂMERA DE VÍDEO IP, TIPO DOME, PoE IEEE 802.3AF, INFRAVERMELHO, ÍNDICE DE PROTEÇÃO IP67, CODEC H.265/H.264, PROTOCOLO ONVIF, CERTIFICAÇÃO ANATEL. GARANTIA MÍNIMA 12 MESES.',
+  variantes: [
+    {label:'2MP básica', desc_detalhada:'2MP (1080p), lente 2.8mm, IR 20m, IP67, PoE 802.3af, ONVIF', marca:'Intelbras', modelo:'VIP 1230 D', referencia:'', preco:380},
+    {label:'4MP padrão', desc_detalhada:'4MP (2560x1440), lente 2.8mm, IR 30m, IP67, PoE 802.3af, ONVIF, WDR ≥ 120dB', marca:'Intelbras', modelo:'VIP 1430 D G2', referencia:'tudoforte.com.br/...vip-1430-d', preco:610},
+    {label:'8MP premium', desc_detalhada:'8MP (4K), lente varifocal, IR 40m, IP67, PoE+, WDR 140dB, smart IR', marca:'Hikvision/Intelbras', modelo:'XX', referencia:'', preco:1450},
+  ]
+},
+{
+  id: 'camera-ip-bullet', categoria: 'cftv',
+  produto: 'Câmera IP Bullet',
+  catmat: '322027', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'CÂMERA DE VÍDEO IP, TIPO BULLET, PoE 802.3AF, INFRAVERMELHO, IP67, H.265/H.264, ONVIF.',
+  variantes: [
+    {label:'2MP básica', desc_detalhada:'2MP, lente 2.8mm, IR 30m, PoE', marca:'Intelbras', modelo:'VIP 1230 B', referencia:'', preco:420},
+    {label:'4MP padrão', desc_detalhada:'4MP, lente 2.8mm, IR 50m, PoE, WDR', marca:'Intelbras', modelo:'VIP 1430 B G2', referencia:'', preco:680},
+  ]
+},
+{
+  id: 'nvr', categoria: 'cftv',
+  produto: 'NVR Gravador Digital IP',
+  catmat: '322027', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'GRAVADOR DIGITAL DE VÍDEO IP (NVR), COM PORTAS PoE INTEGRADAS, COMPATÍVEL H.265/H.264 E ONVIF. ENTRADA HDMI/VGA, SUPORTE A HDS INTERNOS.',
+  variantes: [
+    {label:'8 canais', desc_detalhada:'8ch, 8 portas PoE, suporta até 8MP, 2 baias HD', marca:'Intelbras', modelo:'NVD 1408', referencia:'', preco:1300},
+    {label:'16 canais', desc_detalhada:'16ch, 16 PoE, suporta até 8MP, 2 baias HD', marca:'Intelbras', modelo:'NVD 1416', referencia:'', preco:2200},
+    {label:'32 canais', desc_detalhada:'32ch, 16 PoE, 4 baias HD', marca:'Intelbras', modelo:'NVD 3132', referencia:'', preco:4500},
+  ]
+},
+
+// ═══ CATEGORIA: ENERGIA ═══════════════════════════════════════════════════
+{
+  id: 'fonte-12v', categoria: 'energia',
+  produto: 'Fonte Chaveada CC 12 V Bivolt',
+  catmat: '322027', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'FONTE DE ALIMENTAÇÃO CHAVEADA CC 12 VDC, BIVOLT AUTOMÁTICO. PROTEÇÃO CONTRA CURTO, SOBRECARGA E SOBRETEMPERATURA. FILTROS EMI/EFI.',
+  variantes: [
+    {label:'12V 3A (36W)', desc_detalhada:'12V/3A/36W, plug P4 5.5×2.1mm', marca:'Genérico/JFA', modelo:'FA-1203', referencia:'mercadolivre.com.br busca fonte 12v 3a', preco:35},
+    {label:'12V 5A (60W)', desc_detalhada:'12V/5A/60W, plug P4', marca:'JFA', modelo:'FA-1205', referencia:'', preco:48},
+    {label:'12V 10A (120W)', desc_detalhada:'12V/10A/120W, terminal parafuso', marca:'JFA/Hikvision', modelo:'FA-1210', referencia:'', preco:75},
+  ]
+},
+{
+  id: 'nobreak', categoria: 'energia',
+  produto: 'Nobreak (Fonte ininterrupta)',
+  catmat: '481103', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'NOBREAK (FONTE DE ALIMENTAÇÃO ININTERRUPTA), BIVOLT AUTOMÁTICO. SAÍDA SENOIDAL OU QUASI-SENOIDAL. BATERIAS VRLA INCLUSAS. TOMADAS NBR 14136. GARANTIA MÍNIMA 12 MESES.',
+  variantes: [
+    {label:'720VA monovolt', desc_detalhada:'720VA bivolt, 6 tomadas, autonomia ~15min', marca:'SMS/APC', modelo:'Station II 720', referencia:'', preco:320},
+    {label:'1.2kVA senoidal', desc_detalhada:'1200VA senoidal, 6 tomadas, USB monitoramento', marca:'SMS', modelo:'Senoidal 1200', referencia:'', preco:780},
+    {label:'2kVA senoidal', desc_detalhada:'2000VA senoidal, rack/torre, baterias externas', marca:'SMS/NHS', modelo:'Net 4+ 2200', referencia:'', preco:1950},
+    {label:'3kVA rack', desc_detalhada:'3000VA senoidal, rack 19" 2U', marca:'NHS', modelo:'Premium PDV 3300', referencia:'', preco:3400},
+  ]
+},
+{
+  id: 'bateria-vrla', categoria: 'energia',
+  produto: 'Bateria VRLA Selada 12V',
+  catmat: '297526', un: 'UN', qtd_emb: 1, desc_emb: 'unidade',
+  desc_generica: 'BATERIA RECARREGÁVEL VRLA CHUMBO-ÁCIDO SELADA, 12V, CICLO FLOAT, VIDA ÚTIL ≥ 3 ANOS, AGM.',
+  variantes: [
+    {label:'7Ah', desc_detalhada:'12V 7Ah AGM', marca:'Unipower/Moura', modelo:'UP1270', referencia:'', preco:45},
+    {label:'12Ah', desc_detalhada:'12V 12Ah AGM', marca:'Unipower', modelo:'UP12120', referencia:'', preco:75},
+    {label:'18Ah', desc_detalhada:'12V 18Ah AGM', marca:'Unipower', modelo:'UP12180', referencia:'', preco:110},
+    {label:'45Ah', desc_detalhada:'12V 45Ah AGM, terminal parafuso', marca:'Moura/Heliar', modelo:'12MF45', referencia:'', preco:380},
+  ]
+},
+
+// ═══ CATEGORIA: CONSUMÍVEIS ═══════════════════════════════════════════════
+{
+  id: 'fita-isolante', categoria: 'consumiveis',
+  produto: 'Fita Isolante PVC Elétrica',
+  catmat: '410467', un: 'ROLO', qtd_emb: 1, desc_emb: 'rolo com 10 m',
+  desc_generica: 'FITA ISOLANTE PVC ELÉTRICA. LARGURA 18-19 MM, COMPRIMENTO MÍNIMO 10 M/ROLO, ESPESSURA MÍNIMA 0,13 MM. TENSÃO ELÉTRICA ≥ 600 V. AUTO-EXTINGUÍVEL.',
+  variantes: [
+    {label:'genérica 10m', desc_detalhada:'Fita isolante PVC 18mm x 10m, anti-chama', marca:'Fame/Eletrocord', modelo:'-', referencia:'', preco:6},
+    {label:'3M Imperial 10m', desc_detalhada:'Fita isolante PVC 18mm x 10m', marca:'3M', modelo:'Imperial 1700', referencia:'', preco:12},
+    {label:'3M Scotch 33+ 20m', desc_detalhada:'Fita isolante alta performance 19mm x 20m, -10°C a +90°C', marca:'3M', modelo:'Scotch 33+', referencia:'', preco:28},
+  ]
+},
+{
+  id: 'fita-autofusao', categoria: 'consumiveis',
+  produto: 'Fita Autofusão',
+  catmat: '410467', un: 'ROLO', qtd_emb: 1, desc_emb: 'rolo com 5 m',
+  desc_generica: 'FITA AUTOFUSÃO ELÉTRICA — VEDAÇÃO E ISOLAÇÃO DE EMENDAS EXPOSTAS. ROLO 5 M.',
+  variantes: [
+    {label:'genérica', desc_detalhada:'Fita autofusão 19mm x 5m', marca:'Fame', modelo:'-', referencia:'', preco:18},
+    {label:'3M Scotch 23', desc_detalhada:'Fita autofusão alta tensão 19mm x 4,5m', marca:'3M', modelo:'Scotch 23', referencia:'', preco:48},
+  ]
+},
+{
+  id: 'abracadeira', categoria: 'consumiveis',
+  produto: 'Abraçadeira de Nylon UV',
+  catmat: '601320', un: 'PCT', qtd_emb: 100, desc_emb: 'pacote com 100 unidades',
+  desc_generica: 'ABRAÇADEIRA DE NYLON 66 RESISTENTE A UV, COR PRETA, PACOTE COM 100 UNIDADES.',
+  variantes: [
+    {label:'200×2.5mm', desc_detalhada:'Abraçadeira 200×2.5mm preta', marca:'Foxlux/Hellermann', modelo:'-', referencia:'', preco:14},
+    {label:'280×3.5mm', desc_detalhada:'Abraçadeira 280×3.5mm preta', marca:'Hellermann', modelo:'-', referencia:'', preco:22},
+    {label:'380×4.8mm', desc_detalhada:'Abraçadeira 380×4.8mm preta UV', marca:'Hellermann', modelo:'-', referencia:'', preco:35},
+  ]
+},
+
+// ═══ CATEGORIA: FERRAGENS ═════════════════════════════════════════════════
+{
+  id: 'parafuso-m6', categoria: 'ferragens',
+  produto: 'Parafuso Sextavado M6 Inox AISI 304',
+  catmat: '150413', un: 'CX', qtd_emb: 100, desc_emb: 'caixa com 100 unidades',
+  desc_generica: 'PARAFUSO SEXTAVADO M6 AÇO INOX AISI 304, ROSCA MA 1,0 MM, DIN 933, ACABAMENTO PASSIVADO. CAIXA COM 100 UNIDADES.',
+  variantes: [
+    {label:'M6×20mm', desc_detalhada:'M6×20mm sext. DIN 933 inox 304', marca:'Ciser/SG', modelo:'-', referencia:'', preco:42},
+    {label:'M6×25mm', desc_detalhada:'M6×25mm sext. DIN 933 inox 304', marca:'Ciser', modelo:'-', referencia:'', preco:50},
+    {label:'M6×30mm', desc_detalhada:'M6×30mm sext. DIN 933 inox 304', marca:'Ciser', modelo:'-', referencia:'', preco:58},
+  ]
+},
+{
+  id: 'parafuso-m8', categoria: 'ferragens',
+  produto: 'Parafuso Sextavado M8 Inox AISI 304',
+  catmat: '150413', un: 'CX', qtd_emb: 50, desc_emb: 'caixa com 50 unidades',
+  desc_generica: 'PARAFUSO SEXTAVADO M8 AÇO INOX AISI 304, DIN 933. CAIXA COM 50 UNIDADES.',
+  variantes: [
+    {label:'M8×25mm', desc_detalhada:'M8×25mm DIN 933 inox', marca:'Ciser', modelo:'-', referencia:'', preco:55},
+    {label:'M8×40mm', desc_detalhada:'M8×40mm DIN 933 inox', marca:'Ciser', modelo:'-', referencia:'', preco:72},
+  ]
+},
+{
+  id: 'bucha-nylon', categoria: 'ferragens',
+  produto: 'Bucha de Nylon',
+  catmat: '150413', un: 'PCT', qtd_emb: 50, desc_emb: 'pacote com 50 unidades',
+  desc_generica: 'BUCHA DE NYLON PARA FIXAÇÃO EM ALVENARIA, PACOTE COM 50 UNIDADES.',
+  variantes: [
+    {label:'S6 (parafuso 4mm)', desc_detalhada:'Bucha S6 para parafuso 4mm', marca:'Fischer', modelo:'S6', referencia:'', preco:9},
+    {label:'S8 (parafuso 6mm)', desc_detalhada:'Bucha S8 para parafuso 6mm', marca:'Fischer', modelo:'S8', referencia:'', preco:14},
+    {label:'S10 (parafuso 8mm)', desc_detalhada:'Bucha S10 para parafuso 8mm', marca:'Fischer', modelo:'S10', referencia:'', preco:18},
+  ]
+},
+
+// ═══ CATEGORIA: QUÍMICOS ═════════════════════════════════════════════════
+{
+  id: 'solda-estanho', categoria: 'quimicos',
+  produto: 'Solda Estanho 60/40 com Fluxo',
+  catmat: '404467', un: 'UN', qtd_emb: 1, desc_emb: 'carretel com 500 g',
+  desc_generica: 'SOLDA ESTANHO 60/40 COM FLUXO RESINA (RMA), CARRETEL 500 G.',
+  variantes: [
+    {label:'fio 1.0mm', desc_detalhada:'Solda 60/40 RMA, fio 1.0mm, carretel 500g', marca:'Cobix', modelo:'-', referencia:'', preco:32},
+    {label:'fio 0.8mm', desc_detalhada:'Solda 60/40 RMA, fio 0.8mm, carretel 500g', marca:'Cobix', modelo:'-', referencia:'', preco:38},
+  ]
+},
+{
+  id: 'alcool-iso', categoria: 'quimicos',
+  produto: 'Álcool Isopropílico 99,8%',
+  catmat: '348273', un: 'UN', qtd_emb: 1, desc_emb: 'galão com 5 L',
+  desc_generica: 'ÁLCOOL ISOPROPÍLICO ≥ 99,8%, GRAU ELETRÔNICO, GALÃO 5 L.',
+  variantes: [
+    {label:'galão 5L', desc_detalhada:'Isopropílico 99,8% galão 5L', marca:'Implastec/Chemtools', modelo:'-', referencia:'', preco:65},
+    {label:'frasco 1L', desc_detalhada:'Isopropílico 99,8% frasco 1L', marca:'Implastec', modelo:'-', referencia:'', preco:22},
+  ]
+},
+
+];
+
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════
+   STORAGE LAYER — localStorage com fallback em memória
+   ═══════════════════════════════════════════════════════════════════════ */
+const Store = {
+  _mem: {},
+  get(k){
+    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }
+    catch { return this._mem[k] || null; }
+  },
+  set(k, v){
+    try { localStorage.setItem(k, JSON.stringify(v)); }
+    catch { this._mem[k] = v; }
+  },
+  remove(k){
+    try { localStorage.removeItem(k); }
+    catch { delete this._mem[k]; }
+  }
+};
+
+/* ═══════════════════════════════════════════════════════════════════════
+   PATTERN MATCHING — para entrada por texto livre (URLs/descrições)
+   ═══════════════════════════════════════════════════════════════════════ */
+const PAT = [
+  [/pigtail.*sc.?upc|sc.?upc.*pigtail/i, 'pigtail-sm', 0],
+  [/pigtail.*sc.?apc|sc.?apc.*pigtail/i, 'pigtail-sm', 2],
+  [/pigtail/i, 'pigtail-sm', 1],
+  [/drop.*flat.*1fo|1fo.*drop.*flat|ftth.*1fo/i, 'cabo-drop-1fo', 0],
+  [/cdoimini|cdo.?mini/i, 'cdo-mini', 0],
+  [/cabo.*drop.*2fo|drop.*2fo/i, 'cabo-drop-2fo', 0],
+  [/cabo.*drop|fibra.*drop/i, 'cabo-drop-1fo', 0],
+  [/terminador.*6fo|6fo.*terminador/i, 'terminador-6fo', 0],
+  [/terminador.*12fo/i, 'terminador-12fo', 0],
+  [/terminador.optico/i, 'terminador-6fo', 0],
+  [/pbi.?drop|ancora.*pbi|drop.?in/i, 'alca-drop', 0],
+  [/amortecedor.*vibra|vibra.*amortecedor/i, 'amortecedor-avp', 0],
+  [/caixa.*emenda|ceo\s|ceo$/i, 'ceo-fibra', 0],
+  [/cabo.*utp.*cat.?6a/i, 'cabo-utp-cat6a', 0],
+  [/cabo.*utp.*cat.?6/i, 'cabo-utp-cat6', 0],
+  [/cabo.*utp.*cat.?5/i, 'cabo-utp-cat5e', 0],
+  [/camera.*ip.*dome|dome.*ip|vip.*\d{4}.*d/i, 'camera-ip-dome', 1],
+  [/camera.*ip.*bullet|bullet.*ip/i, 'camera-ip-bullet', 1],
+  [/nvr.*8|nvr 8/i, 'nvr', 0],
+  [/nvr.*16|nvr 16/i, 'nvr', 1],
+  [/nvr.*32|nvr 32/i, 'nvr', 2],
+  [/nvr/i, 'nvr', 1],
+  [/switch.*8.*portas|switch.*8p|tl.sg.10/i, 'switch-8p', 0],
+  [/switch.*24.*portas|switch.*24p/i, 'switch-24p', 0],
+  [/access.point|ponto.de.acesso/i, 'access-point', 0],
+  [/nobreak.*720/i, 'nobreak', 0],
+  [/nobreak.*1[.,]?2.?kva|nobreak.*1200/i, 'nobreak', 1],
+  [/nobreak.*2.?kva|nobreak.*2000/i, 'nobreak', 2],
+  [/nobreak.*3.?kva|nobreak.*3000/i, 'nobreak', 3],
+  [/nobreak|no.?break/i, 'nobreak', 1],
+  [/fonte.*12v.*3a|fonte.*3a.*12v/i, 'fonte-12v', 0],
+  [/fonte.*12v.*5a|fonte.*5a.*12v/i, 'fonte-12v', 1],
+  [/fonte.*12v.*10a|fonte.*10a.*12v/i, 'fonte-12v', 2],
+  [/fonte.*chaveada|fonte.*alimenta/i, 'fonte-12v', 0],
+  [/bateria.*7ah/i, 'bateria-vrla', 0],
+  [/bateria.*12ah/i, 'bateria-vrla', 1],
+  [/bateria.*18ah/i, 'bateria-vrla', 2],
+  [/bateria.*45ah/i, 'bateria-vrla', 3],
+  [/bateria.*vrla/i, 'bateria-vrla', 1],
+  [/fita.*isolante.*3m.*scotch|scotch.?33/i, 'fita-isolante', 2],
+  [/fita.*isolante.*3m|fita.*isolante.*imperial/i, 'fita-isolante', 1],
+  [/fita.*isolante/i, 'fita-isolante', 0],
+  [/fita.*autofusao.*3m|3m.*autofus|scotch.?23/i, 'fita-autofusao', 1],
+  [/fita.*autofusao|autofusao/i, 'fita-autofusao', 0],
+  [/parafuso.*m6.*inox|parafuso.*inox.*m6/i, 'parafuso-m6', 1],
+  [/parafuso.*m8.*inox/i, 'parafuso-m8', 0],
+  [/bucha.*s10|bucha.*8mm/i, 'bucha-nylon', 2],
+  [/bucha.*s8|bucha.*6mm/i, 'bucha-nylon', 1],
+  [/bucha.*s6|bucha.*4mm/i, 'bucha-nylon', 0],
+  [/bucha.*nylon/i, 'bucha-nylon', 1],
+  [/abraçadeira.*200|abraçadeira.*200/i, 'abracadeira', 0],
+  [/abraçadeira.*280|abraçadeira.*280/i, 'abracadeira', 1],
+  [/abraçadeira.*380|abraçadeira.*380/i, 'abracadeira', 2],
+  [/abraçadeira|abraçadeira/i, 'abracadeira', 1],
+  [/solda.*estanho/i, 'solda-estanho', 0],
+  [/alcool.*isopropilico|isopropilico/i, 'alcool-iso', 0],
+];
+
+function identificarPorTexto(entrada){
+  let txt = entrada;
+  try { txt = decodeURIComponent(entrada); } catch(e){}
+  for(const[re, itemId, varIdx] of PAT){
+    if(re.test(txt)){
+      const item = BANCO.find(i => i.id === itemId);
+      if(item) return { item, varIdx: Math.min(varIdx, item.variantes.length-1) };
+    }
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ESTADO GLOBAL
+   ═══════════════════════════════════════════════════════════════════════ */
+let BANCO = [];        // banco de itens (persistente)
+let PROCESSO = [];     // itens do processo atual (persistente)
+let CATEG_FILTRO = ''; // filtro de categoria no banco
+let UASG = '744030';
+let MARGEM = 30;
+let COTACAO = '1187422';
+
+const SERPRO = 'https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend';
+
+const CATEGORIAS = [
+  {id:'fibra-otica', nome:'Fibra Óptica', cor:'#3b82f6'},
+  {id:'redes', nome:'Redes', cor:'#10b981'},
+  {id:'cftv', nome:'CFTV', cor:'#8b5cf6'},
+  {id:'energia', nome:'Energia', cor:'#f59e0b'},
+  {id:'consumiveis', nome:'Consumíveis', cor:'#ec4899'},
+  {id:'ferragens', nome:'Ferragens', cor:'#6b7280'},
+  {id:'quimicos', nome:'Químicos', cor:'#ef4444'},
+];
+
+const catName = (id) => CATEGORIAS.find(c=>c.id===id)?.nome || id;
+const catCor  = (id) => CATEGORIAS.find(c=>c.id===id)?.cor || '#6b7280';
+const fR = (n) => n != null ? `R$ ${Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+
+/* ═══════════════════════════════════════════════════════════════════════
+   INICIALIZAÇÃO
+   ═══════════════════════════════════════════════════════════════════════ */
+function init(){
+  // Carregar banco
+  const bancoSalvo = Store.get('banco');
+  if(bancoSalvo && Array.isArray(bancoSalvo) && bancoSalvo.length > 0){
+    BANCO = bancoSalvo;
+  } else {
+    BANCO = JSON.parse(JSON.stringify(window.BANK_SEED));
+    Store.set('banco', BANCO);
+  }
+  // Carregar processo
+  PROCESSO = Store.get('processo') || [];
+  // Carregar config
+  const cfg = Store.get('config') || {};
+  UASG = cfg.uasg || '744030';
+  MARGEM = cfg.margem || 30;
+  COTACAO = cfg.cotacao || '1187422';
+  document.getElementById('margem-input').value = MARGEM;
+  document.getElementById('cotacao-id').value = COTACAO;
+  document.getElementById('uasg-disp').textContent = UASG;
+  document.getElementById('nr-pesquisa').textContent = COTACAO;
+
+  // Verificar file://
+  if(location.protocol === 'file:'){
+    document.getElementById('banner-file').style.display = 'block';
+  }
+
+  renderTudo();
+  document.getElementById('margem-input').addEventListener('change', e => {
+    MARGEM = parseInt(e.target.value) || 30;
+    salvarConfig();
+    renderProcesso();
+  });
+  document.getElementById('cotacao-id').addEventListener('change', e => {
+    COTACAO = e.target.value || '1187422';
+    salvarConfig();
+    document.getElementById('nr-pesquisa').textContent = COTACAO;
+  });
+  document.getElementById('token-bearer').addEventListener('input', updateTokenStatus);
+}
+
+function salvarBanco(){ Store.set('banco', BANCO); }
+function salvarProcesso(){ Store.set('processo', PROCESSO); }
+function salvarConfig(){ Store.set('config', {uasg:UASG, margem:MARGEM, cotacao:COTACAO}); }
+
+function renderTudo(){
+  renderCategorias();
+  renderBank();
+  renderPickerBanco();
+  renderPedidoAtual();
+  renderProcesso();
+  renderPncp();
+  atualizarStats();
+}
+
+function atualizarStats(){
+  const totalItens = BANCO.length;
+  const totalVar = BANCO.reduce((s,i) => s + i.variantes.length, 0);
+  document.getElementById('bank-stats').textContent =
+    `${totalItens} itens · ${totalVar} variantes · ${[...new Set(BANCO.map(i=>i.categoria))].length} categorias`;
+  document.getElementById('qtd-itens-pedido').textContent = PROCESSO.length;
+  document.getElementById('nr-itens-pncp').textContent = PROCESSO.length;
+  document.getElementById('btn-pncp').disabled = PROCESSO.length === 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   NAVEGAÇÃO
+   ═══════════════════════════════════════════════════════════════════════ */
+function ir(idx){
+  document.querySelectorAll('.view').forEach((v,i) => v.classList.toggle('ativo', i===idx));
+  document.querySelectorAll('.nav-tab').forEach((t,i) => t.classList.toggle('ativo', i===idx));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   BANCO DE ITENS — UI
+   ═══════════════════════════════════════════════════════════════════════ */
+function renderCategorias(){
+  const cont = document.getElementById('categorias-list');
+  const counts = {};
+  BANCO.forEach(i => counts[i.categoria] = (counts[i.categoria]||0) + 1);
+  cont.innerHTML = `<button class="badge-categoria ${!CATEG_FILTRO?'ativa':''}" onclick="filtrarCateg('')">Todos (${BANCO.length})</button>` +
+    CATEGORIAS.map(c => {
+      const n = counts[c.id] || 0;
+      const ativa = CATEG_FILTRO === c.id ? 'ativa' : '';
+      return `<button class="badge-categoria ${ativa}" onclick="filtrarCateg('${c.id}')" style="${ativa?'':'border-left:3px solid '+c.cor}">${c.nome} (${n})</button>`;
+    }).join('');
+}
+
+function filtrarCateg(id){
+  CATEG_FILTRO = id;
+  renderCategorias();
+  renderBank();
+}
+
+function renderBank(){
+  const busca = (document.getElementById('busca-bank')?.value || '').toLowerCase().trim();
+  const filtrados = BANCO.filter(it => {
+    if(CATEG_FILTRO && it.categoria !== CATEG_FILTRO) return false;
+    if(busca){
+      const txt = `${it.produto} ${it.catmat} ${it.desc_generica} ${it.variantes.map(v=>v.marca+' '+v.modelo+' '+v.label).join(' ')}`.toLowerCase();
+      return txt.includes(busca);
+    }
+    return true;
+  });
+
+  const cont = document.getElementById('bank-list');
+  if(filtrados.length === 0){
+    cont.innerHTML = `<div class="card" style="text-align:center;color:var(--cinza);padding:30px">Nenhum item encontrado.</div>`;
+    return;
+  }
+  cont.innerHTML = filtrados.map((it,idx) => {
+    const realIdx = BANCO.indexOf(it);
+    const precos = it.variantes.map(v => v.preco).filter(p=>p);
+    const minP = Math.min(...precos), maxP = Math.max(...precos);
+    return `<div class="item-card">
+      <div class="flex" style="justify-content:space-between;align-items:flex-start">
+        <div style="flex:1">
+          <div class="flex" style="gap:8px;margin-bottom:5px">
+            <strong style="font-size:14px">${escapeHtml(it.produto)}</strong>
+            <span class="tag tag-roxo">CATMAT ${it.catmat}</span>
+            <span class="tag tag-cinza">${it.un}</span>
+            <span class="badge-categoria" style="border-color:${catCor(it.categoria)};color:${catCor(it.categoria)}">${catName(it.categoria)}</span>
+          </div>
+          <p style="font-size:11px;color:var(--cinza);margin-bottom:6px">${escapeHtml(it.desc_generica.slice(0,140))}${it.desc_generica.length>140?'...':''}</p>
+          <div style="font-size:11px;color:var(--cinza)">
+            ${it.variantes.length} variante(s) · faixa de preço: <strong style="color:var(--verde)">${fR(minP)}</strong>${minP!==maxP?` – <strong style="color:var(--verde)">${fR(maxP)}</strong>`:''}
+          </div>
+        </div>
+        <div class="flex" style="gap:4px">
+          <button class="icon-btn" onclick="editarItem(${realIdx})" title="Editar">✏️</button>
+          <button class="icon-btn" onclick="duplicarItem(${realIdx})" title="Duplicar">📋</button>
+          <button class="icon-btn" onclick="removerItem(${realIdx})" title="Remover" style="color:var(--vermelho)">🗑</button>
+        </div>
+      </div>
+      <details style="margin-top:8px">
+        <summary>Ver ${it.variantes.length} variantes ▾</summary>
+        <div style="margin-top:6px">
+          ${it.variantes.map((v,vi) => `
+            <div class="variante-row">
+              <div style="flex:1">
+                <strong style="font-size:12px">${escapeHtml(v.label||'(sem label)')}</strong>
+                ${v.marca ? `<span style="color:var(--cinza);font-size:11px"> · ${escapeHtml(v.marca)} ${escapeHtml(v.modelo||'')}</span>` : ''}
+                <div style="font-size:11px;color:var(--cinza);margin-top:2px">${escapeHtml(v.desc_detalhada||'')}</div>
+                ${v.referencia ? `<a href="${escapeHtml(v.referencia.startsWith('http')?v.referencia:'#')}" target="_blank" style="font-size:10px;color:var(--azul);text-decoration:none">${escapeHtml(v.referencia.slice(0,60))}${v.referencia.length>60?'…':''}</a>` : ''}
+              </div>
+              <strong style="color:var(--verde);font-size:13px">${fR(v.preco)}</strong>
+            </div>
+          `).join('')}
+        </div>
+      </details>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   CRUD DO BANCO
+   ═══════════════════════════════════════════════════════════════════════ */
+function novoItem(){
+  const novo = {
+    id: 'novo-' + Date.now(),
+    categoria: CATEG_FILTRO || 'fibra-otica',
+    produto: '',
+    catmat: '',
+    un: 'UN',
+    qtd_emb: 1,
+    desc_emb: 'unidade',
+    desc_generica: '',
+    variantes: [{label:'padrão', desc_detalhada:'', marca:'', modelo:'', referencia:'', preco:null}]
+  };
+  abrirEditorItem(novo, -1);
+}
+
+function editarItem(idx){
+  abrirEditorItem(JSON.parse(JSON.stringify(BANCO[idx])), idx);
+}
+
+function duplicarItem(idx){
+  const dup = JSON.parse(JSON.stringify(BANCO[idx]));
+  dup.id = dup.id + '-copia-' + Date.now();
+  dup.produto = dup.produto + ' (cópia)';
+  BANCO.push(dup);
+  salvarBanco();
+  renderTudo();
+  toast('Item duplicado!', 'ok');
+}
+
+function removerItem(idx){
+  if(!confirm(`Remover "${BANCO[idx].produto}" do banco?`)) return;
+  BANCO.splice(idx, 1);
+  salvarBanco();
+  renderTudo();
+  toast('Item removido', 'ok');
+}
+
+function abrirEditorItem(item, idx){
+  const html = `
+    <h3 style="margin-bottom:10px">${idx>=0?'Editar item':'Novo item'}</h3>
+    <div class="grid2">
+      <div>
+        <label>Categoria</label>
+        <select id="ed-categoria">${CATEGORIAS.map(c=>`<option value="${c.id}" ${c.id===item.categoria?'selected':''}>${c.nome}</option>`).join('')}</select>
+      </div>
+      <div>
+        <label>CATMAT</label>
+        <input id="ed-catmat" value="${escapeHtml(item.catmat)}" style="font-family:monospace">
+      </div>
+    </div>
+    <label style="margin-top:8px">Produto (nome curto)</label>
+    <input id="ed-produto" value="${escapeHtml(item.produto)}" placeholder="ex: Pigtail Fibra Óptica SM">
+    <div class="grid3" style="margin-top:8px">
+      <div><label>UN</label><input id="ed-un" value="${escapeHtml(item.un)}"></div>
+      <div><label>Qtd p/ embalagem</label><input type="number" id="ed-qtdemb" value="${item.qtd_emb}"></div>
+      <div><label>Descrição embalagem</label><input id="ed-descemb" value="${escapeHtml(item.desc_emb)}"></div>
+    </div>
+    <label style="margin-top:8px">Descrição genérica (vai para o Anexo I do TR)</label>
+    <textarea id="ed-desc-gen" class="mono" style="height:80px">${escapeHtml(item.desc_generica)}</textarea>
+
+    <h4 style="margin-top:14px;font-size:13px">Variantes / Tiers de preço</h4>
+    <div id="ed-variantes">
+      ${item.variantes.map((v,vi) => htmlVariante(v, vi)).join('')}
+    </div>
+    <button class="btn-sec btn-sm" onclick="addVarianteEditor()" style="margin-top:8px">+ Adicionar variante</button>
+
+    <div class="flex" style="margin-top:14px;justify-content:flex-end">
+      <button class="btn-sec" onclick="fecharModal('modal-item')">Cancelar</button>
+      <button class="btn-suc" onclick="salvarItemEditor(${idx})">💾 Salvar</button>
+    </div>
+  `;
+  document.getElementById('modal-item-content').innerHTML = html;
+  document.getElementById('modal-item').classList.add('show');
+}
+
+function htmlVariante(v, vi){
+  return `<div style="border:1px solid var(--borda);border-radius:6px;padding:10px;margin-top:6px" class="ed-var">
+    <div class="flex" style="justify-content:space-between;margin-bottom:6px">
+      <strong style="font-size:12px">Variante ${vi+1}</strong>
+      <button class="icon-btn" style="color:var(--vermelho)" onclick="this.closest('.ed-var').remove()">🗑</button>
+    </div>
+    <div class="grid3">
+      <div><label>Label</label><input class="ev-label" value="${escapeHtml(v.label||'')}" placeholder="ex: padrão SC/UPC"></div>
+      <div><label>Marca</label><input class="ev-marca" value="${escapeHtml(v.marca||'')}"></div>
+      <div><label>Modelo</label><input class="ev-modelo" value="${escapeHtml(v.modelo||'')}"></div>
+    </div>
+    <label style="margin-top:6px">Descrição detalhada</label>
+    <input class="ev-desc" value="${escapeHtml(v.desc_detalhada||'')}">
+    <div class="grid2" style="margin-top:6px">
+      <div><label>Referência (URL ou texto)</label><input class="ev-ref" value="${escapeHtml(v.referencia||'')}"></div>
+      <div><label>Preço de mercado (R$)</label><input type="number" step="0.01" class="ev-preco" value="${v.preco||''}"></div>
+    </div>
+  </div>`;
+}
+
+function addVarianteEditor(){
+  const div = document.createElement('div');
+  div.innerHTML = htmlVariante({label:'',desc_detalhada:'',marca:'',modelo:'',referencia:'',preco:null}, document.querySelectorAll('.ed-var').length);
+  document.getElementById('ed-variantes').appendChild(div.firstChild);
+}
+
+function salvarItemEditor(idx){
+  const variantes = [...document.querySelectorAll('.ed-var')].map(d => ({
+    label: d.querySelector('.ev-label').value.trim(),
+    desc_detalhada: d.querySelector('.ev-desc').value.trim(),
+    marca: d.querySelector('.ev-marca').value.trim(),
+    modelo: d.querySelector('.ev-modelo').value.trim(),
+    referencia: d.querySelector('.ev-ref').value.trim(),
+    preco: parseFloat(d.querySelector('.ev-preco').value) || null,
+  }));
+
+  if(variantes.length === 0){
+    toast('Adicione pelo menos uma variante', 'err'); return;
+  }
+
+  const item = {
+    id: idx >= 0 ? BANCO[idx].id : ('novo-' + Date.now()),
+    categoria: document.getElementById('ed-categoria').value,
+    catmat: document.getElementById('ed-catmat').value.trim(),
+    produto: document.getElementById('ed-produto').value.trim(),
+    un: document.getElementById('ed-un').value.trim() || 'UN',
+    qtd_emb: parseInt(document.getElementById('ed-qtdemb').value) || 1,
+    desc_emb: document.getElementById('ed-descemb').value.trim(),
+    desc_generica: document.getElementById('ed-desc-gen').value.trim(),
+    variantes,
+  };
+
+  if(!item.produto || !item.catmat){ toast('Preencha produto e CATMAT', 'err'); return; }
+
+  if(idx >= 0) BANCO[idx] = item; else BANCO.push(item);
+  salvarBanco();
+  fecharModal('modal-item');
+  renderTudo();
+  toast(idx >= 0 ? 'Item atualizado!' : 'Item adicionado!', 'ok');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   PEDIDO (composição)
+   ═══════════════════════════════════════════════════════════════════════ */
+function renderPickerBanco(){
+  const busca = (document.getElementById('busca-pedido')?.value || '').toLowerCase().trim();
+  const cont = document.getElementById('picker-banco');
+  let filtrados = BANCO;
+  if(busca){
+    filtrados = BANCO.filter(it => {
+      const txt = `${it.produto} ${it.catmat} ${catName(it.categoria)} ${it.variantes.map(v=>v.marca+' '+v.modelo+' '+v.label).join(' ')}`.toLowerCase();
+      return txt.includes(busca);
+    });
+  }
+  if(filtrados.length === 0){
+    cont.innerHTML = `<p style="text-align:center;color:var(--cinza);padding:20px">Nenhum item</p>`;
+    return;
+  }
+  cont.innerHTML = filtrados.slice(0, 50).map(it => {
+    const minP = Math.min(...it.variantes.map(v=>v.preco).filter(p=>p));
+    return `<div class="variante-row" style="cursor:pointer;flex-direction:column;align-items:flex-start" onclick="adicionarAoPedido('${it.id}')">
+      <div class="flex" style="width:100%;justify-content:space-between">
+        <strong style="font-size:12px">${escapeHtml(it.produto)}</strong>
+        <span style="color:var(--verde);font-size:11px">a partir de ${fR(minP)}</span>
+      </div>
+      <div class="flex" style="font-size:10px;color:var(--cinza);gap:6px">
+        <span>CATMAT ${it.catmat}</span>
+        <span>·</span>
+        <span>${catName(it.categoria)}</span>
+        <span>·</span>
+        <span>${it.variantes.length} variante(s)</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function adicionarAoPedido(itemId){
+  const item = BANCO.find(i => i.id === itemId);
+  if(!item){ toast('Item não encontrado','err'); return; }
+  const qtdSol = parseInt(prompt(`Quantos "${item.produto}"?\n\n(quantidade solicitada pelo setor, em ${item.un === 'CX' || item.un === 'BOBINA' || item.un === 'KIT' || item.un === 'PCT' || item.un === 'ROLO' ? 'unidades soltas, será otimizada' : 'unidades'})`, '1')) || 1;
+  const variIdx = item.variantes.length > 1
+    ? selecionarVariantePrompt(item)
+    : 0;
+  if(variIdx === null) return;
+  adicionarItemProcesso(item, variIdx, qtdSol);
+  toast(`+ ${item.produto} adicionado`, 'ok');
+}
+
+function selecionarVariantePrompt(item){
+  const opts = item.variantes.map((v,i) => `${i+1}. ${v.label} — ${v.marca||'-'} ${v.modelo||''} — ${fR(v.preco)}`).join('\n');
+  const r = prompt(`Escolha a variante para "${item.produto}":\n\n${opts}\n\nDigite o número (1 a ${item.variantes.length}):`, '1');
+  if(r === null) return null;
+  const n = parseInt(r) - 1;
+  if(n < 0 || n >= item.variantes.length) return 0;
+  return n;
+}
+
+function adicionarItemProcesso(item, varIdx, qtdSol){
+  let qtdOtm = qtdSol, qtdProc = qtdSol;
+  let conversao = `1 ${item.un} = 1 ${item.desc_emb}.`;
+  if(item.qtd_emb > 1){
+    qtdOtm = Math.ceil(qtdSol / item.qtd_emb);
+    qtdProc = qtdOtm;
+    conversao = `Setor: ${qtdSol} un. Mercado vende em ${item.desc_emb}. Otimizado: ${qtdOtm} ${item.un} (${qtdOtm*item.qtd_emb} un).`;
+  }
+  PROCESSO.push({
+    num: PROCESSO.length + 1,
+    item_id: item.id,
+    var_idx: varIdx,
+    qtd_sol: qtdSol,
+    qtd_otm: qtdOtm,
+    qtd: qtdProc,
+    un_override: null,
+    catmat_override: null,
+    vmerc_override: null,
+    desc_detalhada_override: null,
+    referencia_override: null,
+    conversao,
+    mediana_pncp: null,
+    n_fontes: null,
+    obs: ''
+  });
+  renumerar();
+  salvarProcesso();
+  renderTudo();
+}
+
+function adicionarTextoLivre(){
+  const txt = document.getElementById('pedido-txt').value;
+  if(!txt.trim()) return;
+  let novos = 0, naoIdent = [];
+  for(const linha of txt.split('\n')){
+    const l = linha.trim();
+    if(!l || l[0]==='#') continue;
+    let qtd = 1, entrada = l;
+    if(l.includes('|')){
+      const idx = l.indexOf('|');
+      qtd = parseInt(l.slice(0, idx)) || 1;
+      entrada = l.slice(idx+1).trim();
+    } else {
+      const m = l.match(/^(\d+)\s+(.+)/);
+      if(m){ qtd = parseInt(m[1]); entrada = m[2].trim(); }
+    }
+    const match = identificarPorTexto(entrada);
+    if(match){
+      adicionarItemProcesso(match.item, match.varIdx, qtd);
+      novos++;
+    } else {
+      naoIdent.push(entrada);
+    }
+  }
+  document.getElementById('pedido-txt').value = '';
+  if(novos > 0) toast(`${novos} item(ns) adicionado(s)`, 'ok');
+  if(naoIdent.length > 0){
+    alert(`Itens não identificados (${naoIdent.length}):\n\n${naoIdent.join('\n')}\n\nUse a aba BANCO para cadastrar e depois adicionar pelo banco.`);
+  }
+}
+
+function salvarTextoNoBanco(){
+  const txt = document.getElementById('pedido-txt').value.trim();
+  if(!txt){ toast('Cole o texto primeiro','err'); return; }
+  // Criar item rascunho no banco com a primeira linha
+  const primeira = txt.split('\n').find(l => l.trim() && !l.trim().startsWith('#')) || '';
+  const m = primeira.match(/^\d+\s*\|?\s*(.+)/);
+  const desc = m ? m[1].trim() : primeira.trim();
+  const novo = {
+    id: 'manual-' + Date.now(),
+    categoria: CATEG_FILTRO || 'fibra-otica',
+    produto: desc.slice(0, 60),
+    catmat: '322027',
+    un: 'UN',
+    qtd_emb: 1,
+    desc_emb: 'unidade',
+    desc_generica: desc.toUpperCase(),
+    variantes: [{label:'padrão', desc_detalhada:desc, marca:'', modelo:'', referencia: /^https?:/.test(desc) ? desc : '', preco:null}]
+  };
+  abrirEditorItem(novo, -1);
+}
+
+function removerDoProcesso(idx){
+  PROCESSO.splice(idx, 1);
+  renumerar();
+  salvarProcesso();
+  renderTudo();
+  toast('Item removido', 'ok');
+}
+
+function limparPedido(){
+  if(!confirm('Limpar todo o processo atual?')) return;
+  PROCESSO = [];
+  salvarProcesso();
+  renderTudo();
+  toast('Processo limpo', 'ok');
+}
+
+function renumerar(){ PROCESSO.forEach((it,i) => it.num = i+1); }
+
+function renderPedidoAtual(){
+  const cont = document.getElementById('lista-pedido-atual');
+  if(PROCESSO.length === 0){
+    cont.innerHTML = `<div class="card" style="text-align:center;color:var(--cinza);padding:30px">Nenhum item no processo. Adicione do banco ou cole texto livre acima.</div>`;
+    return;
+  }
+  cont.innerHTML = PROCESSO.map((p, idx) => {
+    const item = BANCO.find(i => i.id === p.item_id);
+    if(!item) return '';
+    const v = item.variantes[p.var_idx];
+    return `<div class="item-card">
+      <div class="flex" style="justify-content:space-between">
+        <div style="flex:1">
+          <div class="flex">
+            <strong style="font-size:13px">#${p.num}. ${escapeHtml(item.produto)}</strong>
+            <span class="tag tag-roxo">${item.catmat}</span>
+            <span class="tag tag-azul">${escapeHtml(v.label)}</span>
+          </div>
+          <div style="font-size:11px;color:var(--cinza);margin-top:4px">
+            QTD SOL: <strong>${p.qtd_sol}</strong> → QTD OTM: <strong>${p.qtd_otm}</strong> → QTD: <strong style="color:#1f2937">${p.qtd} ${item.un}</strong>
+            · ${fR(v.preco)} (${escapeHtml(v.marca||'-')})
+          </div>
+        </div>
+        <button class="icon-btn" style="color:var(--vermelho)" onclick="removerDoProcesso(${idx})">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   PROCESSO (PLANILHA)
+   ═══════════════════════════════════════════════════════════════════════ */
+function getEffective(p){
+  const item = BANCO.find(i => i.id === p.item_id) || null;
+  const v = item?.variantes[p.var_idx] || null;
+  return {
+    item, v,
+    catmat: p.catmat_override || item?.catmat || '',
+    un: p.un_override || item?.un || 'UN',
+    produto: item?.produto || '',
+    desc_generica: item?.desc_generica || '',
+    desc_detalhada: p.desc_detalhada_override || v?.desc_detalhada || '',
+    referencia: p.referencia_override || v?.referencia || '',
+    vmerc: p.vmerc_override ?? v?.preco ?? null,
+  };
+}
+
+function renderProcesso(){
+  const nA = PROCESSO.filter(p => getEffective(p).vmerc == null).length;
+  const nP = PROCESSO.filter(p => getEffective(p).vmerc != null).length;
+  const nPncp = PROCESSO.filter(p => p.mediana_pncp).length;
+
+  document.getElementById('st-itens').textContent = PROCESSO.length;
+  document.getElementById('st-preco').textContent = nP;
+  document.getElementById('st-alerta').textContent = nA;
+  document.getElementById('st-pncp').textContent = nPncp;
+
+  let totM = 0, totTR = 0;
+  PROCESSO.forEach(p => {
+    const e = getEffective(p);
+    totM += (e.vmerc || 0) * p.qtd;
+    const vtr = p.mediana_pncp ?? (e.vmerc ? e.vmerc*(1+MARGEM/100) : 0);
+    totTR += vtr * p.qtd;
+  });
+
+  document.getElementById('totais-row').innerHTML = `
+    <div class="card" style="padding:10px 16px;flex:0 0 auto">
+      <div style="font-size:10px;color:var(--cinza)">TOTAL MERCADO</div>
+      <div style="font-size:17px;font-weight:700;color:var(--verde)">${fR(totM)}</div>
+    </div>
+    <div class="card" style="padding:10px 16px;flex:0 0 auto">
+      <div style="font-size:10px;color:var(--cinza)">TOTAL TR (QTD × V.UNIT.TR)</div>
+      <div style="font-size:17px;font-weight:700;color:var(--azul)">${fR(totTR)}</div>
+    </div>
+  `;
+
+  const tb = document.getElementById('tbody-processo');
+  if(PROCESSO.length === 0){
+    tb.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--cinza);padding:30px">Sem itens. Use a aba PEDIDO.</td></tr>`;
+    document.getElementById('tfoot-proc').innerHTML = '';
+    return;
+  }
+
+  tb.innerHTML = PROCESSO.map((p, idx) => {
+    const e = getEffective(p);
+    if(!e.item){
+      return `<tr><td colspan="11" style="background:#fef2f2;color:var(--vermelho)">Item #${p.num} removido do banco — <button class="btn-xs" onclick="removerDoProcesso(${idx})">remover</button></td></tr>`;
+    }
+    const teto = e.vmerc ? (e.vmerc*(1+MARGEM/100)) : null;
+    const delta = p.mediana_pncp && e.vmerc ? ((p.mediana_pncp/e.vmerc-1)*100).toFixed(1)+'%' : '';
+    const vtr = p.mediana_pncp ?? teto;
+    const tagAlerta = !e.vmerc ? '⚠' : '';
+    return `<tr id="row-${idx}">
+      <td>${p.num}</td>
+      <td><input class="col-edit" data-i="${idx}" data-f="catmat_override" value="${escapeHtml(e.catmat)}" style="font-family:monospace"></td>
+      <td>
+        <strong style="font-size:12px;color:${!e.vmerc?'#92400e':'#1f2937'}">${tagAlerta} ${escapeHtml(e.item.produto)}</strong>
+        <div style="font-size:11px;color:var(--azul);margin-top:2px">↳ ${escapeHtml(e.v?.label||'')} ${e.v?.marca ? `(${escapeHtml(e.v.marca)} ${escapeHtml(e.v.modelo||'')})` : ''}</div>
+        ${p.qtd_sol !== p.qtd_otm ? `<div style="font-size:10px;color:var(--cinza);margin-top:2px">↳ ${escapeHtml(p.conversao)}</div>` : ''}
+      </td>
+      <td>${e.un}</td>
+      <td style="text-align:center;font-size:11px">${p.qtd_sol}/${p.qtd_otm}/<strong>${p.qtd}</strong></td>
+      <td><input type="number" step="0.01" class="col-edit" data-i="${idx}" data-f="vmerc_override" value="${e.vmerc||''}" placeholder="—"></td>
+      <td style="color:#92400e;font-weight:600">${teto ? fR(teto) : '—'}</td>
+      <td><input type="number" step="0.01" class="col-edit" data-i="${idx}" data-f="mediana_pncp" value="${p.mediana_pncp||''}" placeholder="PNCP"></td>
+      <td style="color:${parseFloat(delta)>0?'#92400e':'#166534'};font-weight:600">${delta}</td>
+      <td style="font-weight:700;color:var(--azul)">${vtr ? fR(vtr) : '—'}</td>
+      <td>
+        <button class="icon-btn" onclick="expandRow(${idx})" title="Detalhes">▼</button>
+      </td>
+    </tr>
+    <tr class="row-expandable" id="rd-${idx}" style="display:none">
+      <td colspan="11">
+        <div class="row-detail">${renderDetalheItem(p, idx, e)}</div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Listeners para edição inline
+  document.querySelectorAll('#tbody-processo .col-edit').forEach(inp => {
+    inp.addEventListener('change', e => {
+      const i = +e.target.getAttribute('data-i');
+      const f = e.target.getAttribute('data-f');
+      if(f === 'catmat_override') PROCESSO[i].catmat_override = e.target.value || null;
+      else if(f === 'vmerc_override') PROCESSO[i].vmerc_override = parseFloat(e.target.value) || null;
+      else if(f === 'mediana_pncp'){
+        PROCESSO[i].mediana_pncp = parseFloat(e.target.value) || null;
+        if(PROCESSO[i].mediana_pncp && !PROCESSO[i].n_fontes) PROCESSO[i].n_fontes = 2;
+      }
+      salvarProcesso();
+      renderProcesso();
+      renderPncp();
+    });
+  });
+
+  // Footer
+  document.getElementById('tfoot-proc').innerHTML = `
+    <tr class="tot-row">
+      <td colspan="5" style="text-align:right">TOTAL GERAL</td>
+      <td>${fR(totM)}</td>
+      <td colspan="3"></td>
+      <td>${fR(totTR)}</td>
+      <td></td>
+    </tr>`;
+}
+
+function renderDetalheItem(p, idx, e){
+  if(!e.item) return '';
+  const variantesOpts = e.item.variantes.map((v,vi) =>
+    `<option value="${vi}" ${vi===p.var_idx?'selected':''}>${escapeHtml(v.label)} — ${escapeHtml(v.marca||'')} ${escapeHtml(v.modelo||'')} — ${fR(v.preco)}</option>`
+  ).join('');
+  return `
+    <div class="grid2">
+      <div>
+        <label>Descrição genérica (do Anexo I do TR)</label>
+        <textarea class="mono" readonly style="height:80px;background:#f9fafb">${escapeHtml(e.desc_generica)}</textarea>
+        <label style="margin-top:8px">Variante escolhida</label>
+        <select onchange="trocarVariante(${idx}, this.value)">${variantesOpts}</select>
+      </div>
+      <div>
+        <label>Descrição detalhada (auxiliar — escolha do pedido ao fornecedor)</label>
+        <textarea class="mono" style="height:60px" onchange="PROCESSO[${idx}].desc_detalhada_override=this.value;salvarProcesso()">${escapeHtml(e.desc_detalhada)}</textarea>
+        <label style="margin-top:8px">Referência (URL ou descrição)</label>
+        <input value="${escapeHtml(e.referencia)}" onchange="PROCESSO[${idx}].referencia_override=this.value;salvarProcesso()">
+        <div class="flex" style="margin-top:8px;gap:6px">
+          <button class="btn-warn btn-sm" onclick="alterarQtd(${idx})">Alterar qtd</button>
+          <button class="btn-danger btn-sm" onclick="removerDoProcesso(${idx})">🗑 Remover</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function expandRow(idx){
+  const rd = document.getElementById(`rd-${idx}`);
+  rd.style.display = rd.style.display === 'none' ? 'table-row' : 'none';
+}
+
+function trocarVariante(idx, newVarIdx){
+  PROCESSO[idx].var_idx = parseInt(newVarIdx);
+  // Limpar overrides quando troca de variante
+  PROCESSO[idx].desc_detalhada_override = null;
+  PROCESSO[idx].referencia_override = null;
+  PROCESSO[idx].vmerc_override = null;
+  salvarProcesso();
+  renderProcesso();
+}
+
+function alterarQtd(idx){
+  const novo = parseInt(prompt('Nova quantidade solicitada (QTD SOL):', PROCESSO[idx].qtd_sol));
+  if(!novo || novo <= 0) return;
+  const item = BANCO.find(i => i.id === PROCESSO[idx].item_id);
+  PROCESSO[idx].qtd_sol = novo;
+  if(item && item.qtd_emb > 1){
+    PROCESSO[idx].qtd_otm = Math.ceil(novo / item.qtd_emb);
+    PROCESSO[idx].qtd = PROCESSO[idx].qtd_otm;
+    PROCESSO[idx].conversao = `Setor: ${novo} un. Mercado vende em ${item.desc_emb}. Otimizado: ${PROCESSO[idx].qtd_otm} ${item.un}.`;
+  } else {
+    PROCESSO[idx].qtd_otm = novo;
+    PROCESSO[idx].qtd = novo;
+  }
+  salvarProcesso();
+  renderProcesso();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   PNCP
+   ═══════════════════════════════════════════════════════════════════════ */
+function renderPncp(){
+  const tb = document.getElementById('tbody-pncp');
+  if(PROCESSO.length === 0){
+    tb.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--cinza);padding:20px">Sem itens.</td></tr>`;
+    return;
+  }
+  tb.innerHTML = PROCESSO.map((p, idx) => {
+    const e = getEffective(p);
+    return `<tr>
+      <td>${p.num}</td>
+      <td style="font-size:11px">${escapeHtml((e.item?.produto||'').slice(0,42))}</td>
+      <td><span class="badge-cat">${e.catmat}</span></td>
+      <td>${p.qtd} ${e.un}</td>
+      <td style="color:${e.vmerc?'#166534':'#dc2626'}">${fR(e.vmerc)}</td>
+      <td><input type="number" step="0.01" value="${p.mediana_pncp||''}" placeholder="—" data-i="${idx}" class="mp-inp"
+        style="width:80px;padding:3px 6px;font-size:11px;border:1px solid #d1d5db;border-radius:4px"></td>
+    </tr>`;
+  }).join('');
+  document.querySelectorAll('.mp-inp').forEach(inp => {
+    inp.addEventListener('change', e => {
+      const i = +e.target.getAttribute('data-i');
+      PROCESSO[i].mediana_pncp = parseFloat(e.target.value) || null;
+      if(PROCESSO[i].mediana_pncp && !PROCESSO[i].n_fontes) PROCESSO[i].n_fontes = 2;
+      salvarProcesso();
+      renderProcesso();
+    });
+  });
+}
+
+function getTok(){
+  const t = document.getElementById('token-bearer').value.trim();
+  return t.startsWith('Bearer') ? t : 'Bearer ' + t;
+}
+
+function decJWT(tok){
+  try { const p = tok.replace(/^Bearer\s+/,'').split('.')[1];
+    return JSON.parse(atob(p.replace(/-/g,'+').replace(/_/g,'/')));
+  } catch { return null; }
+}
+
+function updateTokenStatus(){
+  const tok = getTok(), d = decJWT(tok);
+  const el = document.getElementById('token-status');
+  if(!d){ el.textContent = ''; return; }
+  const r = d.exp - Date.now()/1000;
+  el.textContent = r > 0 ? `✓ Token válido — ${Math.floor(r)}s restantes` : '✗ Token expirado';
+  el.style.color = r > 60 ? '#166534' : r > 0 ? '#92400e' : '#dc2626';
+}
+
+function toggleToken(){
+  const i = document.getElementById('token-bearer');
+  i.type = i.type === 'password' ? 'text' : 'password';
+}
+
+function log(msg, cls='log-info'){
+  const b = document.getElementById('log-box');
+  const ts = new Date().toLocaleTimeString('pt-BR');
+  b.innerHTML += `\n<span class="${cls}">[${ts}]</span> ${msg}`;
+  b.scrollTop = b.scrollHeight;
+}
+
+async function apiS(method, path, body){
+  if(location.protocol === 'file:') throw new Error('Requer servidor local (python3 -m http.server 8080)');
+  const tok = getTok();
+  const opts = { method, headers:{Authorization:tok,'Content-Type':'application/json',Accept:'application/json'} };
+  if(body !== undefined) opts.body = typeof body === 'boolean' ? String(body) : JSON.stringify(body);
+  const r = await fetch(SERPRO+path, opts);
+  if(!r.ok) return {_err:r.status, _msg: await r.text().then(t=>t.slice(0,200))};
+  const txt = await r.text();
+  try { return JSON.parse(txt); } catch { return txt; }
+}
+
+let _stop = false;
+async function pesquisarTudo(){
+  const cotacao = document.getElementById('cotacao-id').value || COTACAO;
+  const tok = getTok(), d = decJWT(tok);
+  if(!d || d.exp - Date.now()/1000 < 10){ toast('Token inválido/expirado','err'); return; }
+  _stop = false;
+  document.getElementById('btn-pncp').textContent = '■ parar';
+  document.getElementById('btn-pncp').onclick = () => { _stop = true; };
+  document.getElementById('log-box').innerHTML = '';
+  log(`Iniciando pesquisa para ${PROCESSO.length} itens — cotação ${cotacao}`, 'log-ok');
+
+  for(let i = 0; i < PROCESSO.length; i++){
+    if(_stop){ log('Interrompido.','log-warn'); break; }
+    document.getElementById('pbar').style.width = ((i+1)/PROCESSO.length*100) + '%';
+    const p = PROCESSO[i];
+    const e = getEffective(p);
+    log(`[${i+1}/${PROCESSO.length}] ${e.item?.produto?.slice(0,45)||'?'}`);
+    if(i > 0 && i % 4 === 0){
+      const r2 = decJWT(tok);
+      if(r2 && r2.exp - Date.now()/1000 < 90) log('⚠ Token com <90s. Renove em breve!','log-warn');
+    }
+    try {
+      await apiS('POST', `/v1/itens-cotacao/cotacao/${cotacao}`, [{
+        codigo: parseInt(e.catmat), descricao: e.item?.produto?.slice(0,200) || '',
+        siglaUnidadeFornecimento: e.un.slice(0,3), nomeUnidadeFornecimento: e.un,
+        tipo:'M', quantidade: 1
+      }]);
+      await delay(600);
+      const lst = await apiS('GET', `/v1/itens-cotacao/cotacao/${cotacao}?page=0&size=100`);
+      const content = lst?.content ?? [];
+      const idItem = content.at(-1)?.idItemCotacao;
+      if(!idItem){ log('  ⚠ ID não obtido','log-warn'); continue; }
+      await apiS('PUT', `/v1/itens-cotacao/${idItem}/${e.catmat}/M`);
+      await apiS('POST', `/v1/itens-cotacao-fonte-compra/item-cotacao/${idItem}`,
+        {esfera:['F'], quantidadeTempo:12, unidadeTempo:'M', formas:['SISRP','SISPP']});
+      await delay(1200);
+      const fR2 = await apiS('GET', `/v1/itens-cotacao-fonte/item-cotacao/${idItem}?page=0&size=20&sort=precoUnitario,asc`);
+      const fontes = fR2?.content ?? [];
+      log(`  ${fontes.length} fonte(s)`);
+      if(!fontes.length) continue;
+      const vm = e.vmerc;
+      const val = fontes.filter(f => f.precoUnitario > 0 && (!vm || (f.precoUnitario >= vm*0.4 && f.precoUnitario <= vm*3.5)));
+      const usar = val.length ? val : fontes;
+      const vals = usar.map(f => f.precoUnitario).sort((a,b)=>a-b);
+      const med = vals[Math.floor(vals.length/2)];
+      const sel = usar.sort((a,b)=>Math.abs(a.precoUnitario-med)-Math.abs(b.precoUnitario-med)).slice(0,3).map(f=>f.idItemCotacaoFonte);
+      for(const f of fontes) await apiS('PUT', `/v1/itens-cotacao-fonte/${f.idItemCotacaoFonte}`, sel.includes(f.idItemCotacaoFonte));
+      await delay(500);
+      const c = await apiS('GET', `/v1/itens-cotacao/${idItem}/consolidacoes`);
+      const medP = Array.isArray(c) ? c[0]?.mediana : c?.mediana;
+      if(medP){
+        PROCESSO[i].mediana_pncp = medP;
+        PROCESSO[i].n_fontes = sel.length;
+        log(`  ✓ Mediana: R$ ${medP.toFixed(2)} (${sel.length} fontes)`,'log-ok');
+        salvarProcesso();
+        renderProcesso();
+        renderPncp();
+      } else log('  ⚠ Sem mediana','log-warn');
+    } catch(err) { log(`  Erro: ${String(err).slice(0,80)}`,'log-err'); }
+    await delay(400);
+  }
+  document.getElementById('btn-pncp').textContent = '🔍 Pesquisar PNCP';
+  document.getElementById('btn-pncp').onclick = pesquisarTudo;
+  const com = PROCESSO.filter(p => p.mediana_pncp).length;
+  log(`\nConcluído. ${com}/${PROCESSO.length} com mediana.`, 'log-ok');
+}
+
+async function exportarCSV(){
+  const cotacao = document.getElementById('cotacao-id').value || COTACAO;
+  try {
+    const r = await fetch(SERPRO + `/v1/cotacoes/${cotacao}/relatorio/csv`,
+      {headers:{Authorization: getTok(), Accept:'*/*'}});
+    if(!r.ok){ toast('Erro: '+r.status, 'err'); return; }
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `relatorio_pncp_${cotacao}.csv`;
+    a.click();
+  } catch(e){ toast('Erro: '+e.message,'err'); }
+}
+
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+/* ═══════════════════════════════════════════════════════════════════════
+   EXPORTAÇÃO TSV
+   ═══════════════════════════════════════════════════════════════════════ */
+function exportTSV(){
+  if(PROCESSO.length === 0){ toast('Processo vazio','err'); return; }
+  const h = ['Nº','CATMAT','PRODUTO','DESC.GENÉRICA','VARIANTE','DESC.DETALHADA','REFERÊNCIA','MARCA','MODELO',
+    'UN','QTD SOL','QTD OTM','QTD','EMBALAGEM/CONV.','V.MERCADO','TETO +'+MARGEM+'%','MED.PNCP','Δ%','V.UNIT.TR','OBS'];
+  const rows = PROCESSO.map(p => {
+    const e = getEffective(p);
+    const vm = e.vmerc || 0, teto = vm ? (vm*(1+MARGEM/100)).toFixed(2) : '';
+    const d = p.mediana_pncp && vm ? ((p.mediana_pncp/vm-1)*100).toFixed(1)+'%' : '';
+    const vtr = p.mediana_pncp ?? (vm ? vm*(1+MARGEM/100) : '');
+    return [p.num, e.catmat, e.item?.produto||'',
+      e.desc_generica.replace(/[\t\n]/g,' '),
+      e.v?.label||'', e.desc_detalhada.replace(/[\t\n]/g,' '), e.referencia,
+      e.v?.marca||'', e.v?.modelo||'',
+      e.un, p.qtd_sol, p.qtd_otm, p.qtd, p.conversao.replace(/[\t\n]/g,' '),
+      vm?vm.toFixed(2):'', teto,
+      p.mediana_pncp?p.mediana_pncp.toFixed(2):'', d,
+      typeof vtr === 'number' ? vtr.toFixed(2) : '',
+      !vm ? '⚠ confirmar' : ''
+    ].join('\t');
+  });
+  dl('\ufeff'+h.join('\t')+'\n'+rows.join('\n'),
+    `processo_srp_${new Date().toISOString().slice(0,10)}.tsv`,
+    'text/tab-separated-values;charset=utf-8');
+}
+
+function exportarTudo(){ exportTSV(); }
+
+function dl(content, name, type){
+  try {
+    const a = document.createElement('a');
+    const blob = new Blob([content], {type});
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 200);
+    toast(`"${name}" baixado!`, 'ok');
+  } catch(e){ toast('Erro: '+e.message,'err'); }
+}
+
+function copiarTexto(id){
+  const el = document.getElementById(id);
+  el.select();
+  document.execCommand('copy');
+  toast('Texto copiado!', 'ok');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ETP / TR
+   ═══════════════════════════════════════════════════════════════════════ */
+function gerarETP(){
+  const proc = document.getElementById('etp-processo').value || '[NÚMERO]';
+  const setor = document.getElementById('etp-setor').value;
+  const resp = document.getElementById('etp-responsavel').value || '[RESPONSÁVEL]';
+  const just = document.getElementById('etp-justificativa').value || '[DESCREVER]';
+  const periodo = document.getElementById('etp-periodo').value || '12';
+  const data = new Date().toLocaleDateString('pt-BR');
+
+  let totM = 0, totTR = 0;
+  PROCESSO.forEach(p => {
+    const e = getEffective(p);
+    totM += (e.vmerc || 0) * p.qtd;
+    const vtr = p.mediana_pncp ?? (e.vmerc ? e.vmerc*(1+MARGEM/100) : 0);
+    totTR += vtr * p.qtd;
+  });
+
+  const itensTxt = PROCESSO.map(p => {
+    const e = getEffective(p);
+    const vtr = p.mediana_pncp ?? (e.vmerc ? e.vmerc*(1+MARGEM/100) : null);
+    return `Item ${p.num}: ${e.item?.produto||''}. CATMAT ${e.catmat}. Quantidade: ${p.qtd} ${e.un}.${vtr?` Valor unitário estimado: R$ ${Number(vtr).toFixed(2).replace('.',',')}.`:''}`;
+  }).join('\n');
+
+  const etp = `ESTUDO TÉCNICO PRELIMINAR
+
+Processo nº: ${proc}
+Data: ${data}
+Órgão: Centro de Mísseis e Armas Submarinas Almirante Luiz Antonio Pinto de Neves (CMASM)
+UASG: ${UASG}
+Setor Requisitante: ${setor}
+Responsável: ${resp}
+
+1. DESCRIÇÃO DA NECESSIDADE
+${just}
+A contratação tem por objeto a aquisição dos materiais listados no Anexo I, necessários à manutenção e operação dos sistemas de comunicação, segurança eletrônica e infraestrutura de redes do CMASM.
+
+2. REQUISITOS DA CONTRATAÇÃO
+Os materiais deverão atender às especificações técnicas descritas no Termo de Referência (Anexo I), observando: características técnicas mínimas conforme descrição de cada item; certificações (ANATEL, INMETRO quando aplicável); garantia mínima de 12 meses; conformidade com normas ABNT/EIA-TIA/ITU-T pertinentes.
+
+3. LEVANTAMENTO DE MERCADO
+A pesquisa de preços foi realizada com base em consulta ao Portal Nacional de Contratações Públicas (PNCP) — Pesquisa de Preços nº ${COTACAO}, conforme IN SEGES/ME nº 65/2021, e em preços de fornecedores especializados.
+
+Valor de referência de mercado: R$ ${totM.toFixed(2).replace('.',',')}
+Valor estimado total (com margem de ${MARGEM}%): R$ ${totTR.toFixed(2).replace('.',',')}
+
+4. DESCRIÇÃO DA SOLUÇÃO
+Contratação mediante Sistema de Registro de Preços (SRP), com validade de ${periodo} meses, por meio de Pregão Eletrônico, conforme art. 82, IV, Lei 14.133/2021.
+
+5. JUSTIFICATIVA DO PARCELAMENTO
+Solução parcelada por itens, visando ampliar competitividade e atendimento a microempresas e empresas de pequeno porte, conforme art. 40, §1º, Lei 14.133/2021.
+
+6. RESULTADOS PRETENDIDOS
+Manutenção da operacionalidade dos sistemas do CMASM, garantindo continuidade das atividades operacionais.
+
+7. DECLARAÇÃO DE VIABILIDADE
+A contratação é viável técnica, econômica e administrativamente, sendo necessária para o cumprimento das atividades finalísticas do CMASM.
+
+São Gonçalo (RJ), ${data}.
+
+${resp}
+${setor}
+
+ANEXO I — RELAÇÃO DE ITENS
+
+${itensTxt}`;
+
+  document.getElementById('etp-output').value = etp;
+  toast('ETP gerado!', 'ok');
+}
+
+function gerarTR(){
+  const nr = document.getElementById('tr-numero').value || '[Nº TR]';
+  const ord = document.getElementById('tr-ordenador').value || '[ORDENADOR]';
+  const prazo = document.getElementById('tr-prazo').value || '30';
+  const local = document.getElementById('tr-local').value;
+  const horario = document.getElementById('tr-horario').value;
+  const garantia = document.getElementById('tr-garantia').value || '12';
+  const data = new Date().toLocaleDateString('pt-BR');
+  let totTR = 0;
+  PROCESSO.forEach(p => {
+    const e = getEffective(p);
+    const vtr = p.mediana_pncp ?? (e.vmerc ? e.vmerc*(1+MARGEM/100) : 0);
+    totTR += vtr * p.qtd;
+  });
+
+  // Anexo I usa a descrição GENÉRICA do item; descrição DETALHADA fica como nota auxiliar para pedido ao fornecedor
+  const itensTxt = PROCESSO.map(p => {
+    const e = getEffective(p);
+    const vtr = p.mediana_pncp ?? (e.vmerc ? e.vmerc*(1+MARGEM/100) : null);
+    const vtrStr = vtr ? `R$ ${Number(vtr).toFixed(2).replace('.',',')}` : ' [A DEFINIR]';
+    return `${p.num}. ${e.desc_generica || (e.item?.produto||'')}
+   CATMAT: ${e.catmat} | UN: ${e.un} | Quantidade: ${p.qtd} | Valor unitário estimado: ${vtrStr}
+   ${e.desc_detalhada ? `[Sugestão técnica para pedido: ${e.desc_detalhada}${e.v?.marca?` — ref. ${e.v.marca} ${e.v.modelo||''}`:''}]` : ''}`;
+  }).join('\n\n');
+
+  const tr = `TERMO DE REFERÊNCIA — ${nr}
+
+OBJETO: Registro de Preços para eventual aquisição de materiais de manutenção, redes, CFTV e infraestrutura óptica.
+
+MODALIDADE: Pregão Eletrônico — Sistema de Registro de Preços (SRP)
+UASG: ${UASG} — Centro de Mísseis e Armas Submarinas (CMASM)
+DATA: ${data}
+ORDENADOR DE DESPESAS: ${ord}
+
+1. OBJETO
+1.1 Registro de Preços para eventual e futura aquisição dos materiais relacionados no Anexo I, destinados à manutenção dos sistemas do CMASM.
+1.2 Valor global estimado: R$ ${totTR.toFixed(2).replace('.',',')}.
+
+2. JUSTIFICATIVA
+2.1 Aquisição se justifica pela necessidade de manutenção da operacionalidade dos sistemas de comunicação e vigilância eletrônica do CMASM.
+2.2 Adoção do SRP justifica-se pela natureza dos bens (padronizados), pelo histórico de aquisições parceladas e pela economia gerada.
+
+3. ESPECIFICAÇÃO DO OBJETO E QUANTITATIVOS
+3.1 Os materiais, com especificações técnicas e quantidades estimadas para 12 meses, constam no ANEXO I.
+3.2 As especificações são requisitos mínimos. Aceitam-se produtos com especificações iguais ou superiores, mediante comprovação técnica.
+3.3 Referências a marcas/modelos têm caráter indicativo, com expressão "ou equivalente/superior".
+
+4. CONDIÇÕES DE FORNECIMENTO
+4.1 Fornecimento parcelado, mediante Autorização de Fornecimento (AF).
+4.2 Prazo de entrega: até ${prazo} dias úteis a partir da AF.
+4.3 Local de entrega: ${local}.
+4.4 Horário de recebimento: ${horario}.
+
+5. GARANTIA
+5.1 Garantia mínima de ${garantia} meses a contar do recebimento definitivo.
+
+6. RECEBIMENTO
+6.1 Recebimento provisório no ato da entrega; recebimento definitivo em até 5 dias úteis.
+
+7. OBRIGAÇÕES DO CONTRATADO
+7.1 Fornecer nas condições, quantidades, prazos e especificações estabelecidas.
+7.2 Apresentar notas fiscais com CNPJ correspondente ao da ARP.
+7.3 Manter condições de habilitação durante a vigência.
+
+8. OBRIGAÇÕES DA CONTRATANTE
+8.1 Efetuar pagamento conforme edital.
+8.2 Designar servidor para fiscalização (art. 117, Lei 14.133/2021).
+
+9. PAGAMENTO
+9.1 Pagamento em até 30 dias após recebimento definitivo, mediante NF e crédito em conta.
+
+10. PESQUISA DE PREÇOS
+10.1 Realizada em conformidade com IN SEGES/ME nº 65/2021, base PNCP — Pesquisa de Preços nº ${COTACAO}.
+
+11. CRITÉRIO DE JULGAMENTO
+11.1 Menor Preço por item.
+
+12. FORO
+12.1 Justiça Federal — Seção Judiciária do Estado do Rio de Janeiro.
+
+São Gonçalo (RJ), ${data}.
+
+${ord}
+Ordenador de Despesas — CMASM
+UASG ${UASG}
+
+---
+
+ANEXO I — ESPECIFICAÇÕES TÉCNICAS E QUANTITATIVOS
+
+${itensTxt}
+
+---
+Valor Global Estimado: R$ ${totTR.toFixed(2).replace('.',',')}
+Vigência do SRP: 12 (doze) meses`;
+
+  document.getElementById('tr-output').value = tr;
+  toast('TR gerado!', 'ok');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   BACKUP / RESTAURAÇÃO
+   ═══════════════════════════════════════════════════════════════════════ */
+function abrirBackup(){ document.getElementById('modal-backup').classList.add('show'); }
+function fecharModal(id){ document.getElementById(id).classList.remove('show'); }
+
+function backupBanco(){
+  const json = JSON.stringify({tipo:'banco',data:BANCO,exported:new Date().toISOString()}, null, 2);
+  dl(json, `srp_banco_${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+}
+function backupProcesso(){
+  const json = JSON.stringify({tipo:'processo',data:PROCESSO,exported:new Date().toISOString()}, null, 2);
+  dl(json, `srp_processo_${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+}
+function backupTudo(){
+  const json = JSON.stringify({tipo:'tudo',banco:BANCO,processo:PROCESSO,config:{uasg:UASG,margem:MARGEM,cotacao:COTACAO},exported:new Date().toISOString()}, null, 2);
+  dl(json, `srp_backup_completo_${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+}
+
+function restaurar(){
+  const file = document.getElementById('file-restore').files[0];
+  if(!file){ toast('Selecione um arquivo','err'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const d = JSON.parse(e.target.result);
+      if(d.tipo === 'banco'){ BANCO = d.data; salvarBanco(); toast(`Banco restaurado: ${BANCO.length} itens`,'ok'); }
+      else if(d.tipo === 'processo'){ PROCESSO = d.data; salvarProcesso(); toast(`Processo restaurado: ${PROCESSO.length} itens`,'ok'); }
+      else if(d.tipo === 'tudo'){
+        BANCO = d.banco; PROCESSO = d.processo;
+        if(d.config){ UASG = d.config.uasg||UASG; MARGEM = d.config.margem||MARGEM; COTACAO = d.config.cotacao||COTACAO; }
+        salvarBanco(); salvarProcesso(); salvarConfig();
+        toast(`Tudo restaurado!`,'ok');
+      } else throw new Error('Tipo desconhecido');
+      fecharModal('modal-backup');
+      renderTudo();
+    } catch(err){ toast('Erro: '+err.message,'err'); }
+  };
+  reader.readAsText(file);
+}
+
+function resetarBanco(){
+  if(!confirm('Restaurar o banco para a configuração inicial (seed)?\n\nIsso vai APAGAR todas as suas customizações no banco.')) return;
+  BANCO = JSON.parse(JSON.stringify(window.BANK_SEED));
+  salvarBanco();
+  renderTudo();
+  toast('Banco resetado para seed inicial','ok');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TOAST
+   ═══════════════════════════════════════════════════════════════════════ */
+function toast(msg, tipo='info'){
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  t.style.background = tipo === 'ok' ? '#16a34a' : tipo === 'err' ? '#dc2626' : '#1d4ed8';
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = '.3s'; setTimeout(()=>t.remove(),300); }, 3000);
+}
+
+// Inicializar
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

@@ -1,0 +1,1021 @@
+{
+  "tipo": "tudo",
+  "banco": [
+    {
+      "id": "pigtail-sm",
+      "categoria": "fibra-otica",
+      "produto": "Pigtail Fibra Óptica Monomodo — Kit 12 peças",
+      "catmat": "604215",
+      "un": "KIT",
+      "qtd_emb": 12,
+      "desc_emb": "kit com 12 peças",
+      "desc_generica": "PIGTAIL ÓPTICO MONOMODO SIMPLEX, FIBRA SM G.657.A, CABO 0,9 MM LSZH, COMPRIMENTO 1 M, FERROLHO CERÂMICA, KIT COM 12 PEÇAS, CERTIFICAÇÃO ANATEL.",
+      "variantes": [
+        {
+          "label": "genérico SC/UPC",
+          "desc_detalhada": "Conector SC/UPC, IL ≤ 0,40 dB, fabricante genérico nacional",
+          "marca": "Genérico",
+          "modelo": "-",
+          "referencia": "mercadolivre.com.br busca: pigtail sc/upc 12",
+          "preco": 55
+        },
+        {
+          "label": "padrão SC/UPC",
+          "desc_detalhada": "Conector SC/UPC, IL típica ≤ 0,30 dB, RL ≥ 55 dB, ferrolho zircônia, fabricante reconhecido",
+          "marca": "Fibracem",
+          "modelo": "PIG-SCUPC-K12",
+          "referencia": "https://www.casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-upc-10-metros-c-12pecas/",
+          "preco": 82
+        },
+        {
+          "label": "padrão SC/APC",
+          "desc_detalhada": "Conector SC/APC, IL típica ≤ 0,30 dB, RL ≥ 60 dB",
+          "marca": "Fibracem",
+          "modelo": "PIG-SCAPC-K12",
+          "referencia": "casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-apc",
+          "preco": 88
+        }
+      ]
+    },
+    {
+      "id": "cabo-drop-1fo",
+      "categoria": "fibra-otica",
+      "produto": "Cabo Fibra Óptica Drop 1FO — Bobina 1000 m",
+      "catmat": "348309",
+      "un": "BOBINA",
+      "qtd_emb": 1,
+      "desc_emb": "bobina com 1000 m",
+      "desc_generica": "CABO DE FIBRA ÓPTICA DROP, 1 FIBRA (1FO), MONOMODO SM G.657.A2, FTTH. ELEMENTOS DE TRAÇÃO EM AÇO, BAINHA LSZH. ATENUAÇÃO MÁX. 0,35 DB/KM A 1310 NM. CERTIFICAÇÃO ANATEL. BOBINA COM 1000 M.",
+      "variantes": [
+        {
+          "label": "drop flat padrão",
+          "desc_detalhada": "Cabo drop flat, 1FO SM G.657.A2, vão até 80 m",
+          "marca": "Next",
+          "modelo": "DROP-FLAT-1FO",
+          "referencia": "https://www.casadoprovedor.com.br/produtos/cabo-fibra-optica-drop-flat-ftth-1fo-1000m-next-anatel/",
+          "preco": 390
+        },
+        {
+          "label": "drop redondo CDO",
+          "desc_detalhada": "Cabo CDO redondo, 1FO SM G.657.A2, com mensageiro",
+          "marca": "Furukawa",
+          "modelo": "CDO-1FO",
+          "referencia": "genérico",
+          "preco": 450
+        }
+      ]
+    },
+    {
+      "id": "cabo-drop-2fo",
+      "categoria": "fibra-otica",
+      "produto": "Cabo Fibra Óptica Drop 2FO — Bobina 1000 m",
+      "catmat": "348309",
+      "un": "BOBINA",
+      "qtd_emb": 1,
+      "desc_emb": "bobina com 1000 m",
+      "desc_generica": "CABO DE FIBRA ÓPTICA DROP, 2 FIBRAS (2FO), MONOMODO SM G.657.A2. ELEMENTOS DE TRAÇÃO EM AÇO, BAINHA LSZH. CERTIFICAÇÃO ANATEL. BOBINA COM 1000 M.",
+      "variantes": [
+        {
+          "label": "2FO padrão",
+          "desc_detalhada": "Cabo drop 2FO SM G.657.A2",
+          "marca": "Next",
+          "modelo": "DROP-2FO",
+          "referencia": "",
+          "preco": 575
+        }
+      ]
+    },
+    {
+      "id": "cdo-mini",
+      "categoria": "fibra-otica",
+      "produto": "Cabo Fibra Óptica Drop Mini (CDO Mini) — Bobina 2000 m",
+      "catmat": "348309",
+      "un": "BOBINA",
+      "qtd_emb": 1,
+      "desc_emb": "bobina com 2000 m",
+      "desc_generica": "CABO DE FIBRA ÓPTICA DROP MINI (COMPACTO), 1 FIBRA (1FO), MONOMODO SM G.657.A2. SEM MENSAGEIRO, 2 ARAMES DE AÇO INTERNOS. BAINHA LSZH ANTICHAMA, PROTEÇÃO UV. INDOOR/OUTDOOR. BOBINA 2000 M.",
+      "variantes": [
+        {
+          "label": "CDO Mini 2Flex",
+          "desc_detalhada": "CDO Mini 1FO indoor/outdoor 2000m",
+          "marca": "2Flex",
+          "modelo": "CDO Mini",
+          "referencia": "https://2flex.com.br/produto/cdoimini/",
+          "preco": 450
+        }
+      ]
+    },
+    {
+      "id": "terminador-6fo",
+      "categoria": "fibra-otica",
+      "produto": "Terminador Óptico 6FO",
+      "catmat": "606930",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "TERMINADOR ÓPTICO, CAPACIDADE 6 FIBRAS (6FO). TRANSIÇÃO ENTRE CABO ÓPTICO E EXTENSÕES POR EMENDA A FUSÃO. ENTRADAS DE CABO COM BORRACHAS TAMPÃO, SUPORTE METÁLICO PARA FIXAÇÃO EM PAREDE.",
+      "variantes": [
+        {
+          "label": "Fibracem 6FO",
+          "desc_detalhada": "Terminador óptico 6FO, 2 entradas de cabo, suporte parede",
+          "marca": "Fibracem",
+          "modelo": "TO-6FO",
+          "referencia": "https://www.casadoprovedor.com.br/produtos/terminador-optico-6fo-fibracem/",
+          "preco": 58
+        }
+      ]
+    },
+    {
+      "id": "terminador-12fo",
+      "categoria": "fibra-otica",
+      "produto": "Terminador Óptico 12FO",
+      "catmat": "606930",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "TERMINADOR ÓPTICO, CAPACIDADE 12 FIBRAS (12FO). TRANSIÇÃO POR FUSÃO. ENTRADAS DE CABO COM BORRACHAS TAMPÃO, SUPORTE METÁLICO PARA PAREDE.",
+      "variantes": [
+        {
+          "label": "Fibracem 12FO",
+          "desc_detalhada": "Terminador óptico 12FO",
+          "marca": "Fibracem",
+          "modelo": "TO-12FO",
+          "referencia": "",
+          "preco": 72
+        }
+      ]
+    },
+    {
+      "id": "alca-drop",
+      "categoria": "fibra-otica",
+      "produto": "Alça Preformada Drop-In",
+      "catmat": "606930",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "ALÇA PREFORMADA TIPO DROP-IN PARA CABO ÓPTICO. FIXAÇÃO DE CABO DROP FLAT EM POSTE SEM PERFURAÇÃO. LIGA DE ALUMÍNIO OU AÇO PREFORMADO, RESISTENTE UV/INTEMPÉRIES.",
+      "variantes": [
+        {
+          "label": "Ancora PBI",
+          "desc_detalhada": "Alça preformada drop-in, compatível drop flat FTTH",
+          "marca": "Ancora",
+          "modelo": "PBI",
+          "referencia": "https://ancora.com.br/portfolio/pbi-drop-in/",
+          "preco": 3.5
+        }
+      ]
+    },
+    {
+      "id": "amortecedor-avp",
+      "categoria": "fibra-otica",
+      "produto": "Amortecedor de Vibração Preformado (AVP)",
+      "catmat": "606930",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "AMORTECEDOR DE VIBRAÇÃO PREFORMADO (AVP) PARA CABO ÓPTICO. ABSORÇÃO DE VIBRAÇÕES EÓLICAS EM LONGOS VÃOS. LIGA DE ALUMÍNIO PREFORMADA, INSTALAÇÃO SEM FERRAMENTAS.",
+      "variantes": [
+        {
+          "label": "Fibracem AVP",
+          "desc_detalhada": "Amortecedor de vibração preformado para cabo óptico",
+          "marca": "Fibracem",
+          "modelo": "AVP",
+          "referencia": "https://www.fibracem.com/produtos/amortecedor-de-vibração",
+          "preco": 22
+        }
+      ]
+    },
+    {
+      "id": "ceo-fibra",
+      "categoria": "fibra-otica",
+      "produto": "Caixa de Emenda Óptica (CEO)",
+      "catmat": "606930",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "CAIXA DE EMENDA ÓPTICA (CEO), IP65, COM BANDEJAS E ACESSÓRIOS DE FIXAÇÃO PARA EMENDAS POR FUSÃO.",
+      "variantes": [
+        {
+          "label": "CEO 12FO",
+          "desc_detalhada": "Caixa emenda 12 fibras, IP65, 2 entradas, bandeja inclusa",
+          "marca": "Fibracem",
+          "modelo": "CEO-12",
+          "referencia": "",
+          "preco": 85
+        },
+        {
+          "label": "CEO 24FO",
+          "desc_detalhada": "Caixa emenda 24 fibras, IP65, 4 entradas",
+          "marca": "Fibracem",
+          "modelo": "CEO-24",
+          "referencia": "",
+          "preco": 140
+        },
+        {
+          "label": "CEO 48FO",
+          "desc_detalhada": "Caixa emenda 48 fibras, IP65, suporte poste/parede",
+          "marca": "Furukawa",
+          "modelo": "CEO-48",
+          "referencia": "",
+          "preco": 280
+        }
+      ]
+    },
+    {
+      "id": "dio-fibra",
+      "categoria": "fibra-otica",
+      "produto": "Distribuidor Interno Óptico (DIO)",
+      "catmat": "606930",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "DISTRIBUIDOR INTERNO ÓPTICO (DIO) PARA RACK 19\", COM ACESSÓRIOS DE ORGANIZAÇÃO DE CABOS.",
+      "variantes": [
+        {
+          "label": "DIO 12FO 1U",
+          "desc_detalhada": "DIO 12 fibras, rack 19\" 1U, adaptadores SC/UPC inclusos",
+          "marca": "Fibracem",
+          "modelo": "DIO-12",
+          "referencia": "",
+          "preco": 180
+        },
+        {
+          "label": "DIO 24FO 1U",
+          "desc_detalhada": "DIO 24 fibras, rack 19\" 1U",
+          "marca": "Fibracem",
+          "modelo": "DIO-24",
+          "referencia": "",
+          "preco": 280
+        }
+      ]
+    },
+    {
+      "id": "cabo-utp-cat6",
+      "categoria": "redes",
+      "produto": "Cabo UTP Cat6 — Bobina 305 m",
+      "catmat": "467549",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "bobina com 305 m",
+      "desc_generica": "CABO UTP CAT 6, CU SÓLIDO 24 AWG, 4 PARES, PVC ANTI-CHAMA, BOBINA COM 305 M. LARGURA DE BANDA 250 MHZ. ATENDE EIA/TIA-568-C.2.",
+      "variantes": [
+        {
+          "label": "genérico nacional",
+          "desc_detalhada": "Cat6 24AWG CMX",
+          "marca": "Genérico",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 75
+        },
+        {
+          "label": "Furukawa",
+          "desc_detalhada": "Cat6 24AWG CMX, certificação NBR 14565",
+          "marca": "Furukawa",
+          "modelo": "GigaLan Cat6",
+          "referencia": "",
+          "preco": 95
+        }
+      ]
+    },
+    {
+      "id": "cabo-utp-cat6a",
+      "categoria": "redes",
+      "produto": "Cabo UTP Cat6A — Bobina 305 m",
+      "catmat": "467549",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "bobina com 305 m",
+      "desc_generica": "CABO UTP CAT 6A, CU SÓLIDO 23 AWG, 4 PARES, PVC LSZH, BOBINA COM 305 M. SUPORTA 10GBE. EIA/TIA-568-C.2.",
+      "variantes": [
+        {
+          "label": "Furukawa Cat6A",
+          "desc_detalhada": "Cat6A 23AWG LSZH",
+          "marca": "Furukawa",
+          "modelo": "GigaLan A",
+          "referencia": "",
+          "preco": 350
+        }
+      ]
+    },
+    {
+      "id": "cabo-utp-cat5e",
+      "categoria": "redes",
+      "produto": "Cabo UTP Cat5e — Bobina 305 m",
+      "catmat": "467548",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "bobina com 305 m",
+      "desc_generica": "CABO UTP CAT 5E, CU SÓLIDO 24 AWG, 4 PARES, PVC ANTI-CHAMA, BOBINA COM 305 M. EIA/TIA-568-C.2.",
+      "variantes": [
+        {
+          "label": "genérico",
+          "desc_detalhada": "Cat5e 24AWG",
+          "marca": "Genérico",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 55
+        },
+        {
+          "label": "Furukawa",
+          "desc_detalhada": "Cat5e 24AWG, certificação NBR",
+          "marca": "Furukawa",
+          "modelo": "GigaLan Cat5e",
+          "referencia": "",
+          "preco": 75
+        }
+      ]
+    },
+    {
+      "id": "switch-8p",
+      "categoria": "redes",
+      "produto": "Switch 8 portas Gigabit",
+      "catmat": "320268",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "SWITCH ETHERNET 8 PORTAS RJ-45 10/100/1000 MBPS. PADRÃO IEEE 802.3/802.3U/802.3AB. ALIMENTAÇÃO BIVOLT AUTOMÁTICA. NORMA DE INSTALAÇÃO ABNT NBR.",
+      "variantes": [
+        {
+          "label": "básico não-gerenciável",
+          "desc_detalhada": "8p Gigabit, plug-and-play, mesa",
+          "marca": "TP-Link/Intelbras",
+          "modelo": "SG-1008D",
+          "referencia": "",
+          "preco": 130
+        },
+        {
+          "label": "PoE não-gerenciável",
+          "desc_detalhada": "8p Gigabit, 4 portas PoE+ (802.3at), 65W total",
+          "marca": "TP-Link",
+          "modelo": "TL-SG1008P",
+          "referencia": "",
+          "preco": 280
+        },
+        {
+          "label": "gerenciável L2 PoE",
+          "desc_detalhada": "8p Gigabit gerenciável L2 SNMP, PoE+, web GUI",
+          "marca": "TP-Link",
+          "modelo": "TL-SG2210P",
+          "referencia": "",
+          "preco": 450
+        }
+      ]
+    },
+    {
+      "id": "switch-24p",
+      "categoria": "redes",
+      "produto": "Switch 24 portas Gigabit",
+      "catmat": "320268",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "SWITCH ETHERNET 24 PORTAS RJ-45 10/100/1000 MBPS, RACK 19\" 1U. PADRÃO IEEE 802.3/802.3U/802.3AB.",
+      "variantes": [
+        {
+          "label": "não-gerenciável",
+          "desc_detalhada": "24p Gigabit, rack 19\" 1U",
+          "marca": "TP-Link",
+          "modelo": "TL-SG1024",
+          "referencia": "",
+          "preco": 380
+        },
+        {
+          "label": "gerenciável L2",
+          "desc_detalhada": "24p Gigabit + 4 SFP, gerenciável L2 SNMP",
+          "marca": "TP-Link",
+          "modelo": "TL-SG3428",
+          "referencia": "",
+          "preco": 1200
+        },
+        {
+          "label": "gerenciável L2 PoE",
+          "desc_detalhada": "24p Gigabit PoE+ + 4 SFP, gerenciável L2",
+          "marca": "TP-Link",
+          "modelo": "TL-SG3428MP",
+          "referencia": "",
+          "preco": 2800
+        }
+      ]
+    },
+    {
+      "id": "access-point",
+      "categoria": "redes",
+      "produto": "Access Point Wi-Fi",
+      "catmat": "320268",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "ACCESS POINT WI-FI DUAL-BAND, PADRÃO IEEE 802.11AC/AX, PoE.",
+      "variantes": [
+        {
+          "label": "Wi-Fi 5 AC1200",
+          "desc_detalhada": "AC1200 dual-band 2.4+5GHz, PoE 802.3af, montagem teto",
+          "marca": "TP-Link/Intelbras",
+          "modelo": "EAP225",
+          "referencia": "",
+          "preco": 380
+        },
+        {
+          "label": "Wi-Fi 6 AX1800",
+          "desc_detalhada": "AX1800 dual-band, PoE 802.3at",
+          "marca": "TP-Link",
+          "modelo": "EAP610",
+          "referencia": "",
+          "preco": 680
+        }
+      ]
+    },
+    {
+      "id": "camera-ip-dome",
+      "categoria": "cftv",
+      "produto": "Câmera IP Dome",
+      "catmat": "322027",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "CÂMERA DE VÍDEO IP, TIPO DOME, PoE IEEE 802.3AF, INFRAVERMELHO, ÍNDICE DE PROTEÇÃO IP67, CODEC H.265/H.264, PROTOCOLO ONVIF, CERTIFICAÇÃO ANATEL. GARANTIA MÍNIMA 12 MESES.",
+      "variantes": [
+        {
+          "label": "2MP básica",
+          "desc_detalhada": "2MP (1080p), lente 2.8mm, IR 20m, IP67, PoE 802.3af, ONVIF",
+          "marca": "Intelbras",
+          "modelo": "VIP 1230 D",
+          "referencia": "",
+          "preco": 380
+        },
+        {
+          "label": "4MP padrão",
+          "desc_detalhada": "4MP (2560x1440), lente 2.8mm, IR 30m, IP67, PoE 802.3af, ONVIF, WDR ≥ 120dB",
+          "marca": "Intelbras",
+          "modelo": "VIP 1430 D G2",
+          "referencia": "tudoforte.com.br/...vip-1430-d",
+          "preco": 610
+        },
+        {
+          "label": "8MP premium",
+          "desc_detalhada": "8MP (4K), lente varifocal, IR 40m, IP67, PoE+, WDR 140dB, smart IR",
+          "marca": "Hikvision/Intelbras",
+          "modelo": "XX",
+          "referencia": "",
+          "preco": 1450
+        }
+      ]
+    },
+    {
+      "id": "camera-ip-bullet",
+      "categoria": "cftv",
+      "produto": "Câmera IP Bullet",
+      "catmat": "322027",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "CÂMERA DE VÍDEO IP, TIPO BULLET, PoE 802.3AF, INFRAVERMELHO, IP67, H.265/H.264, ONVIF.",
+      "variantes": [
+        {
+          "label": "2MP básica",
+          "desc_detalhada": "2MP, lente 2.8mm, IR 30m, PoE",
+          "marca": "Intelbras",
+          "modelo": "VIP 1230 B",
+          "referencia": "",
+          "preco": 420
+        },
+        {
+          "label": "4MP padrão",
+          "desc_detalhada": "4MP, lente 2.8mm, IR 50m, PoE, WDR",
+          "marca": "Intelbras",
+          "modelo": "VIP 1430 B G2",
+          "referencia": "",
+          "preco": 680
+        }
+      ]
+    },
+    {
+      "id": "nvr",
+      "categoria": "cftv",
+      "produto": "NVR Gravador Digital IP",
+      "catmat": "322027",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "GRAVADOR DIGITAL DE VÍDEO IP (NVR), COM PORTAS PoE INTEGRADAS, COMPATÍVEL H.265/H.264 E ONVIF. ENTRADA HDMI/VGA, SUPORTE A HDS INTERNOS.",
+      "variantes": [
+        {
+          "label": "8 canais",
+          "desc_detalhada": "8ch, 8 portas PoE, suporta até 8MP, 2 baias HD",
+          "marca": "Intelbras",
+          "modelo": "NVD 1408",
+          "referencia": "",
+          "preco": 1300
+        },
+        {
+          "label": "16 canais",
+          "desc_detalhada": "16ch, 16 PoE, suporta até 8MP, 2 baias HD",
+          "marca": "Intelbras",
+          "modelo": "NVD 1416",
+          "referencia": "",
+          "preco": 2200
+        },
+        {
+          "label": "32 canais",
+          "desc_detalhada": "32ch, 16 PoE, 4 baias HD",
+          "marca": "Intelbras",
+          "modelo": "NVD 3132",
+          "referencia": "",
+          "preco": 4500
+        }
+      ]
+    },
+    {
+      "id": "fonte-12v",
+      "categoria": "energia",
+      "produto": "Fonte Chaveada CC 12 V Bivolt",
+      "catmat": "322027",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "FONTE DE ALIMENTAÇÃO CHAVEADA CC 12 VDC, BIVOLT AUTOMÁTICO. PROTEÇÃO CONTRA CURTO, SOBRECARGA E SOBRETEMPERATURA. FILTROS EMI/EFI.",
+      "variantes": [
+        {
+          "label": "12V 3A (36W)",
+          "desc_detalhada": "12V/3A/36W, plug P4 5.5×2.1mm",
+          "marca": "Genérico/JFA",
+          "modelo": "FA-1203",
+          "referencia": "mercadolivre.com.br busca fonte 12v 3a",
+          "preco": 35
+        },
+        {
+          "label": "12V 5A (60W)",
+          "desc_detalhada": "12V/5A/60W, plug P4",
+          "marca": "JFA",
+          "modelo": "FA-1205",
+          "referencia": "",
+          "preco": 48
+        },
+        {
+          "label": "12V 10A (120W)",
+          "desc_detalhada": "12V/10A/120W, terminal parafuso",
+          "marca": "JFA/Hikvision",
+          "modelo": "FA-1210",
+          "referencia": "",
+          "preco": 75
+        }
+      ]
+    },
+    {
+      "id": "nobreak",
+      "categoria": "energia",
+      "produto": "Nobreak (Fonte ininterrupta)",
+      "catmat": "481103",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "NOBREAK (FONTE DE ALIMENTAÇÃO ININTERRUPTA), BIVOLT AUTOMÁTICO. SAÍDA SENOIDAL OU QUASI-SENOIDAL. BATERIAS VRLA INCLUSAS. TOMADAS NBR 14136. GARANTIA MÍNIMA 12 MESES.",
+      "variantes": [
+        {
+          "label": "720VA monovolt",
+          "desc_detalhada": "720VA bivolt, 6 tomadas, autonomia ~15min",
+          "marca": "SMS/APC",
+          "modelo": "Station II 720",
+          "referencia": "",
+          "preco": 320
+        },
+        {
+          "label": "1.2kVA senoidal",
+          "desc_detalhada": "1200VA senoidal, 6 tomadas, USB monitoramento",
+          "marca": "SMS",
+          "modelo": "Senoidal 1200",
+          "referencia": "",
+          "preco": 780
+        },
+        {
+          "label": "2kVA senoidal",
+          "desc_detalhada": "2000VA senoidal, rack/torre, baterias externas",
+          "marca": "SMS/NHS",
+          "modelo": "Net 4+ 2200",
+          "referencia": "",
+          "preco": 1950
+        },
+        {
+          "label": "3kVA rack",
+          "desc_detalhada": "3000VA senoidal, rack 19\" 2U",
+          "marca": "NHS",
+          "modelo": "Premium PDV 3300",
+          "referencia": "",
+          "preco": 3400
+        }
+      ]
+    },
+    {
+      "id": "bateria-vrla",
+      "categoria": "energia",
+      "produto": "Bateria VRLA Selada 12V",
+      "catmat": "297526",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "unidade",
+      "desc_generica": "BATERIA RECARREGÁVEL VRLA CHUMBO-ÁCIDO SELADA, 12V, CICLO FLOAT, VIDA ÚTIL ≥ 3 ANOS, AGM.",
+      "variantes": [
+        {
+          "label": "7Ah",
+          "desc_detalhada": "12V 7Ah AGM",
+          "marca": "Unipower/Moura",
+          "modelo": "UP1270",
+          "referencia": "",
+          "preco": 45
+        },
+        {
+          "label": "12Ah",
+          "desc_detalhada": "12V 12Ah AGM",
+          "marca": "Unipower",
+          "modelo": "UP12120",
+          "referencia": "",
+          "preco": 75
+        },
+        {
+          "label": "18Ah",
+          "desc_detalhada": "12V 18Ah AGM",
+          "marca": "Unipower",
+          "modelo": "UP12180",
+          "referencia": "",
+          "preco": 110
+        },
+        {
+          "label": "45Ah",
+          "desc_detalhada": "12V 45Ah AGM, terminal parafuso",
+          "marca": "Moura/Heliar",
+          "modelo": "12MF45",
+          "referencia": "",
+          "preco": 380
+        }
+      ]
+    },
+    {
+      "id": "fita-isolante",
+      "categoria": "consumiveis",
+      "produto": "Fita Isolante PVC Elétrica",
+      "catmat": "410467",
+      "un": "ROLO",
+      "qtd_emb": 1,
+      "desc_emb": "rolo com 10 m",
+      "desc_generica": "FITA ISOLANTE PVC ELÉTRICA. LARGURA 18-19 MM, COMPRIMENTO MÍNIMO 10 M/ROLO, ESPESSURA MÍNIMA 0,13 MM. TENSÃO ELÉTRICA ≥ 600 V. AUTO-EXTINGUÍVEL.",
+      "variantes": [
+        {
+          "label": "genérica 10m",
+          "desc_detalhada": "Fita isolante PVC 18mm x 10m, anti-chama",
+          "marca": "Fame/Eletrocord",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 6
+        },
+        {
+          "label": "3M Imperial 10m",
+          "desc_detalhada": "Fita isolante PVC 18mm x 10m",
+          "marca": "3M",
+          "modelo": "Imperial 1700",
+          "referencia": "",
+          "preco": 12
+        },
+        {
+          "label": "3M Scotch 33+ 20m",
+          "desc_detalhada": "Fita isolante alta performance 19mm x 20m, -10°C a +90°C",
+          "marca": "3M",
+          "modelo": "Scotch 33+",
+          "referencia": "",
+          "preco": 28
+        }
+      ]
+    },
+    {
+      "id": "fita-autofusao",
+      "categoria": "consumiveis",
+      "produto": "Fita Autofusão",
+      "catmat": "410467",
+      "un": "ROLO",
+      "qtd_emb": 1,
+      "desc_emb": "rolo com 5 m",
+      "desc_generica": "FITA AUTOFUSÃO ELÉTRICA — VEDAÇÃO E ISOLAÇÃO DE EMENDAS EXPOSTAS. ROLO 5 M.",
+      "variantes": [
+        {
+          "label": "genérica",
+          "desc_detalhada": "Fita autofusão 19mm x 5m",
+          "marca": "Fame",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 18
+        },
+        {
+          "label": "3M Scotch 23",
+          "desc_detalhada": "Fita autofusão alta tensão 19mm x 4,5m",
+          "marca": "3M",
+          "modelo": "Scotch 23",
+          "referencia": "",
+          "preco": 48
+        }
+      ]
+    },
+    {
+      "id": "abracadeira",
+      "categoria": "consumiveis",
+      "produto": "Abraçadeira de Nylon UV",
+      "catmat": "601320",
+      "un": "PCT",
+      "qtd_emb": 100,
+      "desc_emb": "pacote com 100 unidades",
+      "desc_generica": "ABRAÇADEIRA DE NYLON 66 RESISTENTE A UV, COR PRETA, PACOTE COM 100 UNIDADES.",
+      "variantes": [
+        {
+          "label": "200×2.5mm",
+          "desc_detalhada": "Abraçadeira 200×2.5mm preta",
+          "marca": "Foxlux/Hellermann",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 14
+        },
+        {
+          "label": "280×3.5mm",
+          "desc_detalhada": "Abraçadeira 280×3.5mm preta",
+          "marca": "Hellermann",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 22
+        },
+        {
+          "label": "380×4.8mm",
+          "desc_detalhada": "Abraçadeira 380×4.8mm preta UV",
+          "marca": "Hellermann",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 35
+        }
+      ]
+    },
+    {
+      "id": "parafuso-m6",
+      "categoria": "ferragens",
+      "produto": "Parafuso Sextavado M6 Inox AISI 304",
+      "catmat": "150413",
+      "un": "CX",
+      "qtd_emb": 100,
+      "desc_emb": "caixa com 100 unidades",
+      "desc_generica": "PARAFUSO SEXTAVADO M6 AÇO INOX AISI 304, ROSCA MA 1,0 MM, DIN 933, ACABAMENTO PASSIVADO. CAIXA COM 100 UNIDADES.",
+      "variantes": [
+        {
+          "label": "M6×20mm",
+          "desc_detalhada": "M6×20mm sext. DIN 933 inox 304",
+          "marca": "Ciser/SG",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 42
+        },
+        {
+          "label": "M6×25mm",
+          "desc_detalhada": "M6×25mm sext. DIN 933 inox 304",
+          "marca": "Ciser",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 50
+        },
+        {
+          "label": "M6×30mm",
+          "desc_detalhada": "M6×30mm sext. DIN 933 inox 304",
+          "marca": "Ciser",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 58
+        }
+      ]
+    },
+    {
+      "id": "parafuso-m8",
+      "categoria": "ferragens",
+      "produto": "Parafuso Sextavado M8 Inox AISI 304",
+      "catmat": "150413",
+      "un": "CX",
+      "qtd_emb": 50,
+      "desc_emb": "caixa com 50 unidades",
+      "desc_generica": "PARAFUSO SEXTAVADO M8 AÇO INOX AISI 304, DIN 933. CAIXA COM 50 UNIDADES.",
+      "variantes": [
+        {
+          "label": "M8×25mm",
+          "desc_detalhada": "M8×25mm DIN 933 inox",
+          "marca": "Ciser",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 55
+        },
+        {
+          "label": "M8×40mm",
+          "desc_detalhada": "M8×40mm DIN 933 inox",
+          "marca": "Ciser",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 72
+        }
+      ]
+    },
+    {
+      "id": "bucha-nylon",
+      "categoria": "ferragens",
+      "produto": "Bucha de Nylon",
+      "catmat": "150413",
+      "un": "PCT",
+      "qtd_emb": 50,
+      "desc_emb": "pacote com 50 unidades",
+      "desc_generica": "BUCHA DE NYLON PARA FIXAÇÃO EM ALVENARIA, PACOTE COM 50 UNIDADES.",
+      "variantes": [
+        {
+          "label": "S6 (parafuso 4mm)",
+          "desc_detalhada": "Bucha S6 para parafuso 4mm",
+          "marca": "Fischer",
+          "modelo": "S6",
+          "referencia": "",
+          "preco": 9
+        },
+        {
+          "label": "S8 (parafuso 6mm)",
+          "desc_detalhada": "Bucha S8 para parafuso 6mm",
+          "marca": "Fischer",
+          "modelo": "S8",
+          "referencia": "",
+          "preco": 14
+        },
+        {
+          "label": "S10 (parafuso 8mm)",
+          "desc_detalhada": "Bucha S10 para parafuso 8mm",
+          "marca": "Fischer",
+          "modelo": "S10",
+          "referencia": "",
+          "preco": 18
+        }
+      ]
+    },
+    {
+      "id": "solda-estanho",
+      "categoria": "quimicos",
+      "produto": "Solda Estanho 60/40 com Fluxo",
+      "catmat": "404467",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "carretel com 500 g",
+      "desc_generica": "SOLDA ESTANHO 60/40 COM FLUXO RESINA (RMA), CARRETEL 500 G.",
+      "variantes": [
+        {
+          "label": "fio 1.0mm",
+          "desc_detalhada": "Solda 60/40 RMA, fio 1.0mm, carretel 500g",
+          "marca": "Cobix",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 32
+        },
+        {
+          "label": "fio 0.8mm",
+          "desc_detalhada": "Solda 60/40 RMA, fio 0.8mm, carretel 500g",
+          "marca": "Cobix",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 38
+        }
+      ]
+    },
+    {
+      "id": "alcool-iso",
+      "categoria": "quimicos",
+      "produto": "Álcool Isopropílico 99,8%",
+      "catmat": "348273",
+      "un": "UN",
+      "qtd_emb": 1,
+      "desc_emb": "galão com 5 L",
+      "desc_generica": "ÁLCOOL ISOPROPÍLICO ≥ 99,8%, GRAU ELETRÔNICO, GALÃO 5 L.",
+      "variantes": [
+        {
+          "label": "galão 5L",
+          "desc_detalhada": "Isopropílico 99,8% galão 5L",
+          "marca": "Implastec/Chemtools",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 65
+        },
+        {
+          "label": "frasco 1L",
+          "desc_detalhada": "Isopropílico 99,8% frasco 1L",
+          "marca": "Implastec",
+          "modelo": "-",
+          "referencia": "",
+          "preco": 22
+        }
+      ]
+    },
+    {
+      "id": "pigtail-sm-copia-1779753507331",
+      "categoria": "fibra-otica",
+      "produto": "Pigtail Fibra Óptica Monomodo — Kit 12 peças (cópia)",
+      "catmat": "604215",
+      "un": "KIT",
+      "qtd_emb": 12,
+      "desc_emb": "kit com 12 peças",
+      "desc_generica": "PIGTAIL ÓPTICO MONOMODO SIMPLEX, FIBRA SM G.657.A, CABO 0,9 MM LSZH, COMPRIMENTO 1 M, FERROLHO CERÂMICA, KIT COM 12 PEÇAS, CERTIFICAÇÃO ANATEL.",
+      "variantes": [
+        {
+          "label": "genérico SC/UPC",
+          "desc_detalhada": "Conector SC/UPC, IL ≤ 0,40 dB, fabricante genérico nacional",
+          "marca": "Genérico",
+          "modelo": "-",
+          "referencia": "mercadolivre.com.br busca: pigtail sc/upc 12",
+          "preco": 55
+        },
+        {
+          "label": "padrão SC/UPC",
+          "desc_detalhada": "Conector SC/UPC, IL típica ≤ 0,30 dB, RL ≥ 55 dB, ferrolho zircônia, fabricante reconhecido",
+          "marca": "Fibracem",
+          "modelo": "PIG-SCUPC-K12",
+          "referencia": "https://www.casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-upc-10-metros-c-12pecas/",
+          "preco": 82
+        },
+        {
+          "label": "padrão SC/APC",
+          "desc_detalhada": "Conector SC/APC, IL típica ≤ 0,30 dB, RL ≥ 60 dB",
+          "marca": "Fibracem",
+          "modelo": "PIG-SCAPC-K12",
+          "referencia": "casadoprovedor.com.br/produtos/extensao-pigtail-fibra-optico-sm-sc-apc",
+          "preco": 88
+        }
+      ]
+    }
+  ],
+  "processo": [
+    {
+      "num": 1,
+      "item_id": "alcool-iso",
+      "var_idx": 0,
+      "qtd_sol": 10,
+      "qtd_otm": 10,
+      "qtd": 10,
+      "un_override": null,
+      "catmat_override": null,
+      "vmerc_override": null,
+      "desc_detalhada_override": null,
+      "referencia_override": null,
+      "conversao": "1 UN = 1 galão com 5 L.",
+      "mediana_pncp": null,
+      "n_fontes": 2,
+      "obs": ""
+    },
+    {
+      "num": 2,
+      "item_id": "access-point",
+      "var_idx": 0,
+      "qtd_sol": 14,
+      "qtd_otm": 14,
+      "qtd": 14,
+      "un_override": null,
+      "catmat_override": null,
+      "vmerc_override": null,
+      "desc_detalhada_override": null,
+      "referencia_override": null,
+      "conversao": "1 UN = 1 unidade.",
+      "mediana_pncp": null,
+      "n_fontes": null,
+      "obs": ""
+    },
+    {
+      "num": 3,
+      "item_id": "switch-8p",
+      "var_idx": 0,
+      "qtd_sol": 32,
+      "qtd_otm": 32,
+      "qtd": 32,
+      "un_override": null,
+      "catmat_override": null,
+      "vmerc_override": null,
+      "desc_detalhada_override": null,
+      "referencia_override": null,
+      "conversao": "1 UN = 1 unidade.",
+      "mediana_pncp": null,
+      "n_fontes": null,
+      "obs": ""
+    },
+    {
+      "num": 4,
+      "item_id": "nvr",
+      "var_idx": 2,
+      "qtd_sol": 1,
+      "qtd_otm": 1,
+      "qtd": 1,
+      "un_override": null,
+      "catmat_override": null,
+      "vmerc_override": null,
+      "desc_detalhada_override": null,
+      "referencia_override": null,
+      "conversao": "1 UN = 1 unidade.",
+      "mediana_pncp": null,
+      "n_fontes": null,
+      "obs": ""
+    }
+  ],
+  "config": {
+    "uasg": "744030",
+    "margem": 30,
+    "cotacao": "1187422"
+  },
+  "exported": "2026-05-26T01:57:41.511Z"
+}

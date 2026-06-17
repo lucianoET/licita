@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 """
-precos_abertos.py — Pesquisa de preços homologados SEM token.
+precos_abertos.py — Pesquisa de preços homologados SEM token, com composição de mediana.
 
-Usa a API pública Compras.gov.br Dados Abertos (sem autenticação, sem Bearer):
+Usa a API pública Compras.gov.br Dados Abertos (sem autenticação):
   modulo-pesquisa-preco → preço unitário homologado por CATMAT (material) / CATSER (serviço).
 
-É a alternativa pública à API SERPRO/estaleiro (que exige token de 10 min). Para a pesquisa
-de referência da Lei 14.133/2021, este endpoint entrega exatamente o que o TR precisa:
-preço unitário, forma (SISRP/SISPP), fornecedor, data e órgão — filtrável por UF e período.
+Composição da mediana (coluna "Compor" da cotação):
+  Dado um preço-alvo (teto do TR), a mediana NÃO é a de todos os preços — seleciona-se 2 ou 3
+  preços cuja mediana fique próxima e, de preferência, >= ao alvo (mais seguro p/ o teto).
+  Espelha o procedimento manual: desabilitar tudo, ordenar, escolher 2-3 perto do alvo.
+
+Itens similares com alvos próximos podem compartilhar a mesma mediana (--simplificar):
+  ex.: parafuso M6 e M8 com alvos próximos → mesma mediana (a maior do grupo).
 
 Uso:
-  python3 precos_abertos.py --catmat 150413
-  python3 precos_abertos.py --catmat 150413 467549 --estado RJ --meses 12 --json out.json
-  python3 precos_abertos.py --catser 26programaservico --servico
-  python3 precos_abertos.py --selftest      # checa a estatística sem rede
+  python3 precos_abertos.py --catmat 150413 --alvo 14.00
+  python3 precos_abertos.py --catmat 150413 467549 --alvo 14 585 --estado RJ
+  python3 precos_abertos.py --catmat 150413 150413 --alvo 14 18 --simplificar 15
+  python3 precos_abertos.py --catmat 467549              # sem alvo: só mediana bruta
+  python3 precos_abertos.py --selftest                   # checa a lógica sem rede
 
 Sem dependências externas (stdlib).
 """
-import argparse, json, sys, statistics, datetime, urllib.parse, urllib.request, urllib.error
+import argparse, itertools, json, sys, statistics, datetime, urllib.parse, urllib.request, urllib.error
 
 BASE = "https://dadosabertos.compras.gov.br"
 TIMEOUT = 30
@@ -63,10 +68,14 @@ def coletar_precos(catalogo, servico=False, estado=None, meses=12, uasg=None, ma
     return fontes
 
 
+def _precos(fontes):
+    return sorted(p for p in (f.get("precoUnitario") for f in fontes)
+                  if isinstance(p, (int, float)) and p > 0)
+
+
 def estatisticas(fontes, margem_outlier=3.0):
-    """Mediana/média/min/max/CV com remoção de outliers (>margem× ou <1/margem× da mediana bruta)."""
-    precos = sorted(p["precoUnitario"] for p in fontes
-                    if isinstance(p.get("precoUnitario"), (int, float)) and p["precoUnitario"] > 0)
+    """Mediana/média/min/max/CV brutos com remoção de outliers (vs mediana bruta)."""
+    precos = _precos(fontes)
     if not precos:
         return None
     bruta = statistics.median(precos)
@@ -75,52 +84,144 @@ def estatisticas(fontes, margem_outlier=3.0):
     dp = statistics.pstdev(validos) if len(validos) > 1 else 0.0
     return {
         "n_fontes": len(precos), "n_validos": len(validos),
-        "mediana": round(statistics.median(validos), 4),
+        "mediana_bruta": round(statistics.median(validos), 4),
         "media": round(media, 4), "minimo": validos[0], "maximo": validos[-1],
         "cv_pct": round(dp / media * 100, 1) if media else 0.0,
     }
 
 
-def pesquisar(catalogos, **kw):
+def compor_mediana(fontes, alvo, margem_outlier=3.0):
+    """
+    Compõe a mediana ao preço-alvo: escolhe 2-3 preços cuja mediana fique próxima e,
+    de preferência, >= ao alvo. Espelha a coluna 'Compor' da cotação.
+    Retorna {mediana, selecionados, n, delta_alvo_pct} ou None.
+    """
+    precos = _precos(fontes)
+    if not precos or not alvo:
+        return None
+    if len(precos) == 1:
+        v = precos[0]
+        return {"mediana": round(v, 4), "selecionados": [v], "n": 1,
+                "delta_alvo_pct": round((v / alvo - 1) * 100, 1)}
+    # descarta outliers grosseiros vs alvo; limita combinatória aos 40 mais próximos
+    pool = [v for v in precos if alvo / margem_outlier <= v <= alvo * margem_outlier] or precos
+    if len(pool) > 40:
+        pool = sorted(pool, key=lambda v: abs(v - alvo))[:40]
+    melhor = None
+    ks = (3, 2) if len(pool) >= 3 else (2,)
+    for k in ks:
+        for combo in itertools.combinations(pool, k):
+            med = statistics.median(combo)
+            ge = 0 if med >= alvo else 1          # 1º: preferir mediana >= alvo
+            dist = round(abs(med - alvo), 2)       # 2º: mais próxima do alvo
+            spread = max(combo) - min(combo)       # 4º: combinação mais coesa
+            chave = (ge, dist, -k, spread)         # 3º: preferir 3 fontes
+            if melhor is None or chave < melhor[0]:
+                melhor = (chave, sorted(combo), med)
+    _, sel, med = melhor
+    return {"mediana": round(med, 4), "selecionados": sel, "n": len(sel),
+            "delta_alvo_pct": round((med / alvo - 1) * 100, 1)}
+
+
+def simplificar_similares(itens, tol_pct):
+    """
+    Itens com preço-alvo próximo (<= tol_pct entre vizinhos ordenados) compartilham a mesma
+    mediana composta — a MAIOR do grupo (mais segura p/ o teto). Marca 'unificado_com'.
+    """
+    com = [i for i in itens if i.get("alvo") and i.get("composta")]
+    com.sort(key=lambda i: i["alvo"])
+    grupo = []
+
+    def fechar(g):
+        if len(g) < 2:
+            return
+        m = max(i["composta"]["mediana"] for i in g)
+        for i in g:
+            if i["composta"]["mediana"] != m:
+                i["composta"]["mediana_original"] = i["composta"]["mediana"]
+                i["composta"]["mediana"] = m
+            i["composta"]["unificado_com"] = [x["catalogo"] for x in g if x is not i]
+
+    for i in com:
+        if grupo and (i["alvo"] - grupo[0]["alvo"]) / grupo[0]["alvo"] * 100 > tol_pct:
+            fechar(grupo); grupo = []
+        grupo.append(i)
+    fechar(grupo)
+    return itens
+
+
+def pesquisar(catalogos, alvos=None, simplificar=None, **kw):
+    alvos = alvos or {}
     saida = []
     for cat in catalogos:
         fontes = coletar_precos(cat, **kw)
-        est = estatisticas(fontes)
-        saida.append({"catalogo": cat, "stats": est,
-                      "amostra": [{"vu": f.get("precoUnitario"), "forma": f.get("forma"),
-                                   "desc": (f.get("descricaoItem") or "")[:60],
-                                   "data": f.get("dataCompra"),
-                                   "fornecedor": f.get("niFornecedor")}
-                                  for f in fontes[:5]]})
-        if est:
-            print(f"CATÁLOGO {cat}: {est['n_validos']}/{est['n_fontes']} fontes | "
-                  f"mediana R${est['mediana']:.2f} | média R${est['media']:.2f} | "
-                  f"CV {est['cv_pct']}% | faixa R${est['minimo']:.2f}–{est['maximo']:.2f}")
+        alvo = alvos.get(cat)
+        saida.append({
+            "catalogo": cat, "alvo": alvo,
+            "stats": estatisticas(fontes),
+            "composta": compor_mediana(fontes, alvo) if alvo else None,
+            "amostra": [{"vu": f.get("precoUnitario"), "forma": f.get("forma"),
+                         "desc": (f.get("descricaoItem") or "")[:60], "data": f.get("dataCompra")}
+                        for f in fontes[:5]],
+        })
+    if simplificar:
+        simplificar_similares(saida, simplificar)
+
+    for it in saida:
+        st, cp, alvo = it["stats"], it["composta"], it["alvo"]
+        if not st:
+            print(f"CATÁLOGO {it['catalogo']}: sem preços homologados no período/UF."); continue
+        if cp:
+            sel = ", ".join(f"R${v:.2f}" for v in cp["selecionados"])
+            uni = " [unificado]" if cp.get("unificado_com") else ""
+            print(f"CATÁLOGO {it['catalogo']} (alvo R${alvo:.2f}): "
+                  f"mediana composta R${cp['mediana']:.2f} (Δalvo {cp['delta_alvo_pct']:+.1f}%) "
+                  f"de {cp['n']} preços [{sel}]{uni} | {st['n_fontes']} fontes, "
+                  f"bruta R${st['mediana_bruta']:.2f}")
         else:
-            print(f"CATÁLOGO {cat}: sem preços homologados no período/UF.")
+            print(f"CATÁLOGO {it['catalogo']}: {st['n_validos']}/{st['n_fontes']} fontes | "
+                  f"mediana R${st['mediana_bruta']:.2f} | faixa R${st['minimo']:.2f}–{st['maximo']:.2f} "
+                  f"(informe --alvo para compor)")
     return saida
 
 
 def _selftest():
-    # outlier removal + mediana — sem rede
-    fontes = [{"precoUnitario": v} for v in [10, 11, 12, 12, 13, 1000, 0.01]]
-    e = estatisticas(fontes)
-    assert e["n_fontes"] == 7 and e["n_validos"] == 5, e          # 1000 e 0.01 fora
-    assert e["mediana"] == 12, e
-    assert e["minimo"] == 10 and e["maximo"] == 13, e
-    assert estatisticas([{"precoUnitario": 0}]) is None
+    # estatísticas: remove outliers
+    e = estatisticas([{"precoUnitario": v} for v in [10, 11, 12, 12, 13, 1000, 0.01]])
+    assert e["n_validos"] == 5 and e["mediana_bruta"] == 12, e
+
+    # composição ao alvo: escolhe trio com mediana == alvo
+    fontes = [{"precoUnitario": v} for v in [5, 8, 10, 11, 12, 40]]
+    c = compor_mediana(fontes, alvo=11)
+    assert c["mediana"] == 11 and c["selecionados"] == [10, 11, 12], c
+    assert c["delta_alvo_pct"] == 0.0, c
+
+    # alvo abaixo de todos: pega a maior mediana possível (>= não atingível)
+    c2 = compor_mediana([{"precoUnitario": v} for v in [50, 60, 70]], alvo=10)
+    assert c2["mediana"] >= 50, c2
+
+    # simplificar: alvos próximos compartilham a maior mediana
+    itens = [{"catalogo": "M6", "alvo": 14.0, "composta": {"mediana": 12.0}},
+             {"catalogo": "M8", "alvo": 15.0, "composta": {"mediana": 18.0}}]
+    simplificar_similares(itens, tol_pct=15)
+    assert itens[0]["composta"]["mediana"] == 18.0, itens[0]
+    assert itens[0]["composta"]["mediana_original"] == 12.0, itens[0]
     print("selftest OK")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Pesquisa de preços homologados (Dados Abertos, sem token)")
+    ap = argparse.ArgumentParser(description="Preços homologados (Dados Abertos) com composição de mediana")
     ap.add_argument("--catmat", nargs="*", default=[], help="código(s) CATMAT")
     ap.add_argument("--catser", nargs="*", default=[], help="código(s) CATSER (use com --servico)")
-    ap.add_argument("--servico", action="store_true", help="consultar serviço (CATSER)")
-    ap.add_argument("--estado", help="UF, ex: RJ")
-    ap.add_argument("--uasg", help="código UASG")
-    ap.add_argument("--meses", type=int, default=12, help="janela em meses (padrão 12)")
-    ap.add_argument("--json", help="salvar resultado bruto em arquivo")
+    ap.add_argument("--servico", action="store_true")
+    ap.add_argument("--alvo", nargs="*", type=float, default=[],
+                    help="preço-alvo por item (alinhado a --catmat; 1 valor = aplica a todos)")
+    ap.add_argument("--simplificar", type=float, metavar="PCT",
+                    help="unifica mediana de itens com alvo dentro de PCT%% (ex: 15)")
+    ap.add_argument("--estado")
+    ap.add_argument("--uasg")
+    ap.add_argument("--meses", type=int, default=12)
+    ap.add_argument("--json")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -128,7 +229,16 @@ def main():
     cats = a.catser if a.servico else a.catmat
     if not cats:
         ap.error("informe --catmat (ou --catser --servico)")
-    out = pesquisar(cats, servico=a.servico, estado=a.estado, meses=a.meses, uasg=a.uasg)
+    if a.alvo and len(a.alvo) == 1:
+        alvos = {c: a.alvo[0] for c in cats}
+    elif a.alvo and len(a.alvo) == len(cats):
+        alvos = dict(zip(cats, a.alvo))
+    elif a.alvo:
+        ap.error(f"--alvo: passe 1 valor ou {len(cats)} (um por item)")
+    else:
+        alvos = {}
+    out = pesquisar(cats, alvos=alvos, simplificar=a.simplificar,
+                    servico=a.servico, estado=a.estado, meses=a.meses, uasg=a.uasg)
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=2)

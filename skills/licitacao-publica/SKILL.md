@@ -116,10 +116,13 @@ Dois caminhos:
 **4a. Sem token (preferencial p/ referência) — Compras Dados Abertos.**
 Preço homologado por CATMAT, API pública, sem Bearer:
 ```bash
-python3 scripts/precos_abertos.py --catmat 467549 150413 --estado RJ --meses 12
+python3 scripts/precos_abertos.py --catmat 467549 150413 --alvo 585 14 --estado RJ
+python3 scripts/precos_abertos.py --catmat 150413 150413 --alvo 14 18 --simplificar 15
 ```
-Retorna mediana/média/CV/faixa por CATMAT (remoção de outliers). Preenche V.MERCADO e MED.PNCP
-da planilha sem depender de token. Ver `docs/apis_governo.md`.
+**Composição da mediana** (coluna "Compor"): com `--alvo`, seleciona 2-3 preços cuja mediana
+fique próxima e, de preferência, >= ao alvo (teto do TR) — em vez da mediana bruta de todos.
+`--simplificar PCT` faz itens com alvos próximos compartilharem a mesma mediana (a maior do
+grupo) — ex.: parafuso M6/M8. Sem `--alvo`, só devolve a mediana bruta. Ver `docs/apis_governo.md`.
 
 **4b. Com token Bearer (API SERPRO) — para montar a cotação oficial no Compras.gov.br.**
 

@@ -253,41 +253,94 @@ def _parse_preco_br(s):
         return None
 
 _PRECO_CACHE = {}
+_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+       "Chrome/120 Safari/537.36")
+
+def _fetch_txt(url, timeout=12):
+    req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept-Language": "pt-BR,pt;q=0.9"})
+    return urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "ignore")
+
+def _precos_jsonld(data):
+    """Anda recursivamente no JSON-LD (inclui @graph) coletando price/lowPrice/highPrice."""
+    out = []
+    def walk(o):
+        if isinstance(o, dict):
+            for k in ("price", "lowPrice", "highPrice"):
+                if k in o:
+                    v = _parse_preco_br(o[k])
+                    if v:
+                        out.append(v)
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(data)
+    return out
+
+def _precos_de_html(html):
+    out = []
+    # 1) JSON-LD (schema.org Product/Offer, inclui @graph)
+    for m in re.finditer(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html, re.S | re.I):
+        try:
+            out += _precos_jsonld(json.loads(m.group(1).strip()))
+        except Exception:
+            pass
+    # 2) microdata itemprop="price" content="..."
+    out += [_parse_preco_br(x) for x in re.findall(
+        r'itemprop=["\']price["\'][^>]*content=["\']([\d.,]+)', html, re.I)]
+    out += [_parse_preco_br(x) for x in re.findall(
+        r'content=["\']([\d.,]+)["\'][^>]*itemprop=["\']price["\']', html, re.I)]
+    # 3) meta og/product price
+    out += [_parse_preco_br(x) for x in re.findall(
+        r'(?:product:price:amount|og:price:amount)["\']?\s+content=["\']([\d.,]+)', html, re.I)]
+    # 4) "price": em blobs JS (__NEXT_DATA__, dataLayer, etc.)
+    out += [_parse_preco_br(x) for x in re.findall(r'"price"\s*:\s*"?([\d.,]+)"?', html)]
+    return [v for v in out if v and 1 < v < 1_000_000]
+
+def _preco_woocommerce(url, timeout):
+    """WooCommerce Store API pública: /wp-json/wc/store/products?slug=… → prices.price (centavos)."""
+    m = re.search(r'/produtos?/([^/?#]+)', url)
+    base = re.match(r'(https?://[^/]+)', url)
+    if not (m and base):
+        return None
+    try:
+        j = json.loads(_fetch_txt(f"{base.group(1)}/wp-json/wc/store/products?slug={m.group(1)}", timeout))
+        if isinstance(j, list) and j:
+            pr = j[0].get("prices", {})
+            p, mu = pr.get("price"), int(pr.get("currency_minor_unit", 2))
+            if p and str(p) != "0":
+                return int(p) / (10 ** mu)
+    except Exception:
+        pass
+    return None
 
 def extrair_preco_link(url, timeout=12):
     """
     Extrai o preço do produto na página do link (preço-alvo de mercado).
-    Prioridade: JSON-LD/meta (schema.org "price") → texto 'R$ x.xxx,xx'.
-    Retorna o menor preço plausível das fontes confiáveis (preço base, sem juros de parcela).
+    Ordem: JSON-LD/microdata/meta/blob → WooCommerce Store API → texto 'R$ x.xxx,xx'.
+    Retorna o menor preço plausível (preço base, sem juros de parcela) ou None.
+    Limites conhecidos: sites 100% JS (preço via AJAX) ou anti-bot (ML) não são extraíveis;
+    sites B2B sem preço público retornam None.
     """
     if url in _PRECO_CACHE:
         return _PRECO_CACHE[url]
     preco = None
     try:
-        req = urllib.request.Request(url, headers={
-            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
-            "Accept-Language": "pt-BR,pt;q=0.9",
-        })
-        html = urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "ignore")
-
-        # 1) schema.org / JSON-LD / meta — preço canônico do produto
-        conf = []
-        for m in re.finditer(r'"price"\s*:\s*"?([\d.,]+)"?', html):
-            v = _parse_preco_br(m.group(1));  conf.append(v) if v else None
-        for m in re.finditer(r'(?:product:price:amount|og:price:amount)["\']?\s+content=["\']([\d.,]+)', html):
-            v = _parse_preco_br(m.group(1));  conf.append(v) if v else None
-        conf = [v for v in conf if v and 1 < v < 1_000_000]
-
-        # 2) fallback: 'R$ 1.234,56' no texto (pega o mais frequente)
-        if not conf:
+        html = _fetch_txt(url, timeout)
+        conf = _precos_de_html(html)
+        if not conf and ("woocommerce" in html.lower() or "wp-json" in html.lower()):
+            w = _preco_woocommerce(url, timeout)
+            if w:
+                conf = [w]
+        if not conf:  # fallback: 'R$ 1.234,56' no texto (mais frequente)
+            from collections import Counter
             txt = [_parse_preco_br(x) for x in re.findall(r'R\$\s*([\d.]{1,3}(?:\.\d{3})*,\d{2})', html)]
             txt = [v for v in txt if v and 1 < v < 1_000_000]
             if txt:
-                from collections import Counter
                 conf = [Counter(txt).most_common(1)[0][0]]
-
         if conf:
-            preco = min(conf)   # preço base (evita variantes/acessórios mais caros)
+            preco = min(conf)
     except Exception:
         preco = None
     _PRECO_CACHE[url] = preco
@@ -1131,6 +1184,12 @@ def main():
         assert _parse_preco_br("1234.56") == 1234.56
         assert _parse_preco_br("89") == 89.0
         assert _parse_preco_br("R$") is None
+        # extração de HTML: JSON-LD @graph + microdata
+        html = ('<script type="application/ld+json">{"@graph":[{"@type":"Product",'
+                '"offers":{"@type":"Offer","price":"159.90"}}]}</script>'
+                '<span itemprop="price" content="159.90">R$ 159,90</span>')
+        assert 159.9 in _precos_de_html(html), _precos_de_html(html)
+        assert _precos_jsonld({"offers": {"price": "12.00"}}) == [12.0]
         print("selftest OK"); return
 
     CONFIG["precos_link"] = args.precos_link

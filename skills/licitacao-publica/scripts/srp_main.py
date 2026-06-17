@@ -43,6 +43,7 @@ CONFIG = {
     "output_dir": Path("output"),
     "timeout": 20,
     "margem_teto_pct": 30,    # % acima do valor de mercado para teto TR
+    "precos_link": False,     # extrair preço-alvo da página de cada link (--precos-link)
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -239,6 +240,59 @@ def buscar_preco_web(query):
         pass
     return None
 
+def _parse_preco_br(s):
+    """Converte string de preço para float, lidando com formato BR (1.234,56) e JSON-LD (1234.56)."""
+    s = str(s).strip()
+    if "," in s and "." in s:          # 1.234,56 → milhar '.' decimal ','
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:                     # 1234,56 → decimal ','
+        s = s.replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+_PRECO_CACHE = {}
+
+def extrair_preco_link(url, timeout=12):
+    """
+    Extrai o preço do produto na página do link (preço-alvo de mercado).
+    Prioridade: JSON-LD/meta (schema.org "price") → texto 'R$ x.xxx,xx'.
+    Retorna o menor preço plausível das fontes confiáveis (preço base, sem juros de parcela).
+    """
+    if url in _PRECO_CACHE:
+        return _PRECO_CACHE[url]
+    preco = None
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
+            "Accept-Language": "pt-BR,pt;q=0.9",
+        })
+        html = urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "ignore")
+
+        # 1) schema.org / JSON-LD / meta — preço canônico do produto
+        conf = []
+        for m in re.finditer(r'"price"\s*:\s*"?([\d.,]+)"?', html):
+            v = _parse_preco_br(m.group(1));  conf.append(v) if v else None
+        for m in re.finditer(r'(?:product:price:amount|og:price:amount)["\']?\s+content=["\']([\d.,]+)', html):
+            v = _parse_preco_br(m.group(1));  conf.append(v) if v else None
+        conf = [v for v in conf if v and 1 < v < 1_000_000]
+
+        # 2) fallback: 'R$ 1.234,56' no texto (pega o mais frequente)
+        if not conf:
+            txt = [_parse_preco_br(x) for x in re.findall(r'R\$\s*([\d.]{1,3}(?:\.\d{3})*,\d{2})', html)]
+            txt = [v for v in txt if v and 1 < v < 1_000_000]
+            if txt:
+                from collections import Counter
+                conf = [Counter(txt).most_common(1)[0][0]]
+
+        if conf:
+            preco = min(conf)   # preço base (evita variantes/acessórios mais caros)
+    except Exception:
+        preco = None
+    _PRECO_CACHE[url] = preco
+    return preco
+
 def identificar_item(entrada_raw):
     """
     Dado uma entrada (link, descrição, modelo ou texto livre),
@@ -297,6 +351,14 @@ def identificar_item(entrada_raw):
         if norm(kw) in entrada_norm:
             resultado["vmerc"] = preco
             break
+
+    # Preço-alvo do LINK do produto (mais específico que o catálogo) — vira o alvo da mediana
+    if CONFIG.get("precos_link") and re.match(r"https?://", entrada) \
+            and resultado["tipo_entrada"] != "BUSCA GENÉRICA":
+        v = extrair_preco_link(entrada)
+        if v:
+            resultado["vmerc"] = v
+            resultado["obs"] = (resultado["obs"] + f" Preço-alvo do link: R${v:.2f}.").strip()
 
     # Gerar descrição técnica básica
     resultado["desc_tecnica"] = gerar_desc_tecnica(entrada, resultado)
@@ -964,17 +1026,14 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         if not cm.isdigit():
             log(f"  [{p['num']}] sem CATMAT numérico ({cm!r}) — pulado", "WARN"); continue
         if cm not in cache:
-            # cascata: UF/período → nacional/período → nacional/24m (amplia quando esparso)
-            tentativas = [(estado, meses)]
-            if estado:
-                tentativas.append((None, meses))
-            if meses < 24:
-                tentativas.append((None, 24))
-            f = []
-            for uf, ms in tentativas:
-                f = pa.coletar_precos(cm, estado=uf, meses=ms)
-                if f:
-                    break
+            # usa a UF só se tiver amostra suficiente (>=8); senão nacional com MAIS dados
+            # (pool pequeno e enviesado quebra a composição da mediana — ex.: RJ/12m com 2 preços).
+            MIN = 8
+            f = pa.coletar_precos(cm, estado=estado, meses=meses) if estado else []
+            if len(f) < MIN:
+                f12 = pa.coletar_precos(cm, estado=None, meses=meses)
+                f24 = pa.coletar_precos(cm, estado=None, meses=24) if meses < 24 else f12
+                f = max([f, f12, f24], key=len)
             cache[cm] = f
         fontes = cache[cm]
         vmerc = p.get("vmerc")
@@ -1061,7 +1120,20 @@ def main():
     parser.add_argument("--estado", help="UF para filtrar preços no modo --abertos (ex: RJ)")
     parser.add_argument("--simplificar", type=float, metavar="PCT",
                         help="--abertos: unifica a mediana de itens com alvo dentro de PCT%% (ex: 15)")
+    parser.add_argument("--precos-link", dest="precos_link", action="store_true",
+                        help="extrai o preço-alvo da página de cada link do pedido (alimenta a composição)")
+    parser.add_argument("--selftest", action="store_true", help="testa o parser de preço e sai")
     args = parser.parse_args()
+
+    if args.selftest:
+        assert _parse_preco_br("1.234,56") == 1234.56
+        assert _parse_preco_br("1234,56") == 1234.56
+        assert _parse_preco_br("1234.56") == 1234.56
+        assert _parse_preco_br("89") == 89.0
+        assert _parse_preco_br("R$") is None
+        print("selftest OK"); return
+
+    CONFIG["precos_link"] = args.precos_link
 
     CONFIG["output_dir"].mkdir(exist_ok=True)
     CONFIG["margem_teto_pct"] = args.margem

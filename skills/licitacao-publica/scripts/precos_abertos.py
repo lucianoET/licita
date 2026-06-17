@@ -131,7 +131,8 @@ def simplificar_similares(itens, tol_pct):
     mediana composta — a MAIOR do grupo (mais segura p/ o teto). Marca 'unificado_com'.
     """
     com = [i for i in itens if i.get("alvo") and i.get("composta")]
-    com.sort(key=lambda i: i["alvo"])
+    # agrupa só itens SIMILARES: mesmo CATMAT e alvo próximo (ex.: parafuso M6/M8).
+    com.sort(key=lambda i: (str(i["catalogo"]), i["alvo"]))
     grupo = []
 
     def fechar(g):
@@ -145,7 +146,9 @@ def simplificar_similares(itens, tol_pct):
             i["composta"]["unificado_com"] = [x["catalogo"] for x in g if x is not i]
 
     for i in com:
-        if grupo and (i["alvo"] - grupo[0]["alvo"]) / grupo[0]["alvo"] * 100 > tol_pct:
+        mesmo = grupo and str(i["catalogo"]) == str(grupo[0]["catalogo"])
+        perto = grupo and (i["alvo"] - grupo[0]["alvo"]) / grupo[0]["alvo"] * 100 <= tol_pct
+        if grupo and not (mesmo and perto):
             fechar(grupo); grupo = []
         grupo.append(i)
     fechar(grupo)
@@ -206,12 +209,17 @@ def _selftest():
     c3 = compor_mediana([{"precoUnitario": v} for v in [5, 6, 100]], alvo=100)
     assert c3 and c3["mediana"] > 0, c3
 
-    # simplificar: alvos próximos compartilham a maior mediana
-    itens = [{"catalogo": "M6", "alvo": 14.0, "composta": {"mediana": 12.0}},
-             {"catalogo": "M8", "alvo": 15.0, "composta": {"mediana": 18.0}}]
+    # simplificar: MESMO catmat + alvos próximos (parafuso M6/M8 = CATMAT 150413) → unifica
+    itens = [{"catalogo": "150413", "alvo": 14.0, "composta": {"mediana": 12.0}},
+             {"catalogo": "150413", "alvo": 15.0, "composta": {"mediana": 18.0}}]
     simplificar_similares(itens, tol_pct=15)
     assert itens[0]["composta"]["mediana"] == 18.0, itens[0]
     assert itens[0]["composta"]["mediana_original"] == 12.0, itens[0]
+    # catmats diferentes com alvo próximo NÃO se misturam (evita contaminação)
+    itens2 = [{"catalogo": "AAA", "alvo": 100.0, "composta": {"mediana": 95.0}},
+              {"catalogo": "BBB", "alvo": 105.0, "composta": {"mediana": 9000.0}}]
+    simplificar_similares(itens2, tol_pct=15)
+    assert itens2[0]["composta"]["mediana"] == 95.0, itens2[0]
     print("selftest OK")
 
 

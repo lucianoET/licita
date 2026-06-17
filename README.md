@@ -33,8 +33,9 @@ python skills/licitacao-publica/scripts/srp_main.py examples/pedido_exemplo.txt
 # pesquisa de preços SEM token — preço homologado por CATMAT, compõe mediana ao alvo
 python skills/licitacao-publica/scripts/precos_abertos.py --catmat 467549 --alvo 585 --estado RJ
 
-# pedido → planilha já com mediana composta, sem token (usa precos_abertos por dentro)
-python skills/licitacao-publica/scripts/srp_main.py examples/pedido_exemplo.txt --abertos --estado RJ --simplificar 15
+# pedido → planilha com mediana composta ao preço-alvo extraído de cada link, sem token
+python skills/licitacao-publica/scripts/srp_main.py examples/pedido_rede_fibra_SRP_2026.txt \
+    --abertos --precos-link --estado RJ --simplificar 15
 
 # pedido → planilha + cotação oficial PNCP (token Bearer do Compras.gov.br, ~10 min)
 python skills/licitacao-publica/scripts/srp_main.py examples/pedido_exemplo.txt --cotacao 1187422 --token "Bearer eyJ..."

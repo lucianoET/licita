@@ -7,15 +7,19 @@ gera planilha do processo → pesquisa preços no PNCP (API SERPRO)
 → atualiza planilha com medianas.
 
 Uso:
-    python srp_main.py pedido.xlsx          # lê planilha de pedido
-    python srp_main.py pedido.txt           # lê lista de texto simples
-    python srp_main.py --cotacao 1187422    # só pesquisa PNCP (planilha já existe)
-    python srp_main.py --relatorio 1187422  # baixa CSV do PNCP e atualiza planilha
+    python srp_main.py pedido.txt --abertos       # pesquisa preços SEM token (Dados Abertos), compõe mediana ao teto
+    python srp_main.py pedido.xlsx                 # só processa (planilha sem preços)
+    python srp_main.py pedido.txt --cotacao 1187422 --token "Bearer ..."  # cotação oficial SERPRO
+    python srp_main.py --relatorio 1187422        # baixa CSV do PNCP e atualiza planilha
 """
 
 import os, sys, re, json, time, base64, datetime, argparse, unicodedata
 import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
+
+# pesquisa de preços token-free (Dados Abertos) — mesmo diretório
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import precos_abertos as pa
 
 try:
     from openpyxl import Workbook, load_workbook
@@ -926,6 +930,60 @@ def pesquisar_todos_itens(processados, cotacao_id, planilha_path=None):
     return processados
 
 # ─────────────────────────────────────────────────────────────────────────────
+# PESQUISA DE PREÇOS — DADOS ABERTOS (sem token), com composição ao teto
+# ─────────────────────────────────────────────────────────────────────────────
+
+def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplificar=None):
+    """
+    Preenche mediana_pncp via Compras Dados Abertos (sem token), compondo a mediana
+    ao teto (V.MERCADO × (1+margem)). Itens similares (alvos próximos) podem compartilhar
+    a mesma mediana com `simplificar` (% de tolerância). Cacheia por CATMAT.
+    """
+    cache = {}
+    comp_itens = []  # itens com alvo, p/ eventual unificação
+    hoje = datetime.date.today().strftime("%d/%m/%Y")
+
+    for p in processados:
+        cm = str(p.get("catmat", "")).strip()
+        if not cm.isdigit():
+            log(f"  [{p['num']}] sem CATMAT numérico ({cm!r}) — pulado", "WARN"); continue
+        if cm not in cache:
+            cache[cm] = pa.coletar_precos(cm, estado=estado, meses=meses)
+        fontes = cache[cm]
+        vmerc = p.get("vmerc")
+        alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None
+
+        comp = pa.compor_mediana(fontes, alvo) if alvo else None
+        if comp:
+            p["_comp"] = comp
+            comp_itens.append({"catalogo": cm, "alvo": alvo, "composta": comp, "_p": p})
+            log(f"  [{p['num']}] {cm} alvo R${alvo:.2f} → "
+                f"mediana composta R${comp['mediana']:.2f} ({comp['n']} de {len(fontes)} fontes)")
+        else:
+            st = pa.estatisticas(fontes)
+            if st:
+                p["mediana_pncp"] = st["mediana_bruta"]; p["n_fontes"] = st["n_validos"]
+                p["data_pesq"] = hoje
+                log(f"  [{p['num']}] {cm} sem alvo → mediana bruta R${st['mediana_bruta']:.2f}")
+            else:
+                log(f"  [{p['num']}] {cm} sem preços homologados", "WARN")
+
+    if simplificar and comp_itens:
+        pa.simplificar_similares(comp_itens, simplificar)
+
+    for ic in comp_itens:
+        p, comp = ic["_p"], ic["composta"]
+        p["mediana_pncp"] = comp["mediana"]; p["n_fontes"] = comp["n"]; p["data_pesq"] = hoje
+        if comp.get("unificado_com"):
+            log(f"  [{p['num']}] mediana unificada R${comp['mediana']:.2f} "
+                f"com {comp['unificado_com']}")
+
+    n = sum(1 for p in processados if p.get("mediana_pncp"))
+    log(f"Dados Abertos: {n}/{len(processados)} itens com mediana.")
+    return processados
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # DOWNLOAD DO RELATÓRIO CSV DO PNCP
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -970,7 +1028,12 @@ def main():
     parser.add_argument("--token", help="Bearer token (opcional — solicitado interativamente se não informado)")
     parser.add_argument("--relatorio", help="Baixar CSV da cotação e atualizar planilha")
     parser.add_argument("--saida", help="Caminho do arquivo de saída .xlsx")
-    parser.add_argument("--margem", type=int, default=30, help="% de margem para teto TR (padrão: 30)")
+    parser.add_argument("--margem", type=int, default=30, help="percentual de margem para teto TR (padrão: 30)")
+    parser.add_argument("--abertos", action="store_true",
+                        help="pesquisa de preços via Compras Dados Abertos (sem token), compondo a mediana ao teto")
+    parser.add_argument("--estado", help="UF para filtrar preços no modo --abertos (ex: RJ)")
+    parser.add_argument("--simplificar", type=float, metavar="PCT",
+                        help="--abertos: unifica a mediana de itens com alvo dentro de PCT%% (ex: 15)")
     args = parser.parse_args()
 
     CONFIG["output_dir"].mkdir(exist_ok=True)
@@ -993,8 +1056,8 @@ def main():
 
     # ── Modo: processar pedido ───────────────────────────────────────
     if not args.arquivo:
-        print("Uso: python srp_main.py pedido.xlsx [--cotacao ID] [--token TOKEN]")
-        print("     python srp_main.py pedido.txt")
+        print("Uso: python srp_main.py pedido.txt --abertos [--estado RJ] [--simplificar 15]")
+        print("     python srp_main.py pedido.xlsx [--cotacao ID] [--token TOKEN]")
         print("     python srp_main.py --relatorio ID --token TOKEN")
         sys.exit(0)
 
@@ -1018,8 +1081,15 @@ def main():
     saida = Path(args.saida) if args.saida else CONFIG["output_dir"] / f"processo_{arquivo.stem}.xlsx"
     gerar_planilha(processados, saida)
 
+    # 4a. Pesquisa de preços SEM token (Dados Abertos) — compõe mediana ao teto
+    if args.abertos:
+        log("Pesquisa de preços via Dados Abertos (sem token)")
+        pesquisar_abertos(processados, estado=args.estado, meses=12,
+                          margem_pct=args.margem, simplificar=args.simplificar)
+        gerar_planilha(processados, saida)
+
     # 4. Pesquisa PNCP (se cotacao_id informado)
-    if CONFIG["cotacao_id"]:
+    elif CONFIG["cotacao_id"]:
         if not CONFIG["token"]:
             CONFIG["token"] = obter_token_interativo()
         if not verificar_token(CONFIG["token"]):
@@ -1035,9 +1105,9 @@ def main():
     print(f"\n{'='*50}")
     print(f"Concluído!")
     print(f"Planilha: {saida}")
-    if CONFIG["cotacao_id"]:
+    if CONFIG["cotacao_id"] or args.abertos:
         n_com_pncp = sum(1 for p in processados if p["mediana_pncp"])
-        print(f"Itens com mediana PNCP: {n_com_pncp}/{len(processados)}")
+        print(f"Itens com mediana: {n_com_pncp}/{len(processados)}")
     print(f"{'='*50}")
 
 if __name__ == "__main__":

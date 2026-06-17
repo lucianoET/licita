@@ -64,11 +64,22 @@ CATALOGO = {
     "camera ptz":        ("322027", "UN",    "unidade",           1),
     "nvr":               ("322027", "UN",    "unidade",           1),
     "dvr":               ("322027", "UN",    "unidade",           1),
-    "switch":            ("320268", "UN",    "unidade",           1),
-    "roteador":          ("320268", "UN",    "unidade",           1),
-    "access point":      ("320268", "UN",    "unidade",           1),
-    "ponto de acesso":   ("320268", "UN",    "unidade",           1),
-    "conversor midia":   ("322027", "UN",    "unidade",           1),
+    "switch":            ("455488", "UN",    "unidade",           1),
+    "roteador":          ("473387", "UN",    "unidade",           1),
+    "access point":      ("609339", "UN",    "unidade",           1),
+    "ponto de acesso":   ("609339", "UN",    "unidade",           1),
+    # conversor de mídia óptica (transceptor) — CATMAT específico com preço homologado
+    "media converter":   ("443760", "UN",    "unidade",           1),
+    "conversor de midia":("443760", "UN",    "unidade",           1),
+    "conversor midia":   ("443760", "UN",    "unidade",           1),
+    "conversor optico":  ("443760", "UN",    "unidade",           1),
+    "transceptor":       ("443760", "UN",    "unidade",           1),
+    # passivos de rede/fibra
+    "patch panel":       ("474171", "UN",    "unidade",           1),
+    "mini dio":          ("125563", "UN",    "unidade",           1),
+    "distribuidor interno optico": ("125563", "UN", "unidade",    1),
+    "distribuidor optico":("125563", "UN",   "unidade",           1),
+    "terminacao optica": ("125563", "UN",    "unidade",           1),
     "cabo utp cat6":     ("467549", "UN",    "bobina com 305 m",  305),
     "cabo utp cat5":     ("467548", "UN",    "bobina com 305 m",  305),
     "cabo utp":          ("467548", "UN",    "bobina com 305 m",  305),
@@ -948,9 +959,17 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         if not cm.isdigit():
             log(f"  [{p['num']}] sem CATMAT numérico ({cm!r}) — pulado", "WARN"); continue
         if cm not in cache:
-            f = pa.coletar_precos(cm, estado=estado, meses=meses)
-            if estado and not f:  # UF sem dados → amplia para nacional
-                f = pa.coletar_precos(cm, estado=None, meses=meses)
+            # cascata: UF/período → nacional/período → nacional/24m (amplia quando esparso)
+            tentativas = [(estado, meses)]
+            if estado:
+                tentativas.append((None, meses))
+            if meses < 24:
+                tentativas.append((None, 24))
+            f = []
+            for uf, ms in tentativas:
+                f = pa.coletar_precos(cm, estado=uf, meses=ms)
+                if f:
+                    break
             cache[cm] = f
         fontes = cache[cm]
         vmerc = p.get("vmerc")

@@ -104,7 +104,9 @@ def compor_mediana(fontes, alvo, margem_outlier=3.0):
         return {"mediana": round(v, 4), "selecionados": [v], "n": 1,
                 "delta_alvo_pct": round((v / alvo - 1) * 100, 1)}
     # descarta outliers grosseiros vs alvo; limita combinatória aos 40 mais próximos
-    pool = [v for v in precos if alvo / margem_outlier <= v <= alvo * margem_outlier] or precos
+    pool = [v for v in precos if alvo / margem_outlier <= v <= alvo * margem_outlier]
+    if len(pool) < 2:           # 0 ou 1 na faixa → usa todos (precisa >=2 p/ combinar)
+        pool = precos
     if len(pool) > 40:
         pool = sorted(pool, key=lambda v: abs(v - alvo))[:40]
     melhor = None
@@ -199,6 +201,10 @@ def _selftest():
     # alvo abaixo de todos: pega a maior mediana possível (>= não atingível)
     c2 = compor_mediana([{"precoUnitario": v} for v in [50, 60, 70]], alvo=10)
     assert c2["mediana"] >= 50, c2
+
+    # apenas 1 preço dentro da faixa do alvo (não deve quebrar)
+    c3 = compor_mediana([{"precoUnitario": v} for v in [5, 6, 100]], alvo=100)
+    assert c3 and c3["mediana"] > 0, c3
 
     # simplificar: alvos próximos compartilham a maior mediana
     itens = [{"catalogo": "M6", "alvo": 14.0, "composta": {"mediana": 12.0}},

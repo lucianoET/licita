@@ -1,0 +1,252 @@
+# PESQUISA DE PREÇOS NO PNCP — METODOLOGIA CORRETA POR ITEM
+
+**Base legal:** IN SEGES/ME nº 65/2021 | Manual Compras.gov.br (pesquisa de preços)
+
+---
+
+## REGRA FUNDAMENTAL: Pesquisa é POR ITEM, não por bloco
+
+A pesquisa de preços no Compras.gov.br/SERPRO é realizada item a item.
+Cada item da cotação recebe:
+- CATMAT específico ao tipo de produto
+- Busca de fontes individual
+- Seleção manual de fontes (habilitar/desabilitar)
+- Mediana calculada com as fontes habilitadas daquele item
+
+**Erro crítico a evitar:** usar o mesmo CATMAT genérico (ex: 322027) para todos os itens
+→ o sistema busca o pool inteiro do CATMAT → mediana uniforme e inútil para todos.
+
+---
+
+## CATMAT ESPECÍFICO POR TIPO — Carpintaria / Ferramentas / Pintura
+
+### FERRAMENTAS MANUAIS
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Alicate (qualquer tipo) | 278666 / 468613 / 468615 / 445372 | usar o código específico do alicate |
+| Chave de fenda / phillips | 445941 | |
+| Chave combinada / fixa | 330640 / 601810 | |
+| Chave inglesa (ajustável) | 602157 / 602158 | |
+| Chave grifo | 424025 | |
+| Arco de serra | 215155 | |
+| Lima (chata/redonda/triangular) | 338129 | |
+| Marreta | 377501 | |
+| Rebitador | 486503 / 441194 | |
+| Trena | 467077 / 601641 | |
+| Trincha / pincel | 466026 / 466338 / 467558 / 467559 / 485779 | usar código do tamanho específico |
+| Espátula | 320819 | |
+| Desempenadeira | 436485 | |
+
+### CARPINTARIA — FIXAÇÃO E CONSUMÍVEIS
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Parafuso autoatarraxante | 150413 | mesmo para todas variações de bitola |
+| Parafuso sextavado + porca | 150413 | |
+| Parafuso fibrocimento | 368937 | |
+| Prego galvanizado | 333252 | |
+| Cola PVA | 303971 | |
+| Adesivo silicone | 280791 | |
+| Selante PU | 313052 | |
+| Espuma expansiva | 389890 | |
+| Disco de corte | 377362 | |
+| Arame galvanizado | 242301 | |
+| Cadeado | 244932 | |
+
+### CARPINTARIA — LIXAS
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Lixa madeira/massa (qualquer grão) | 293863 / 326561 | buscar pelo grão específico |
+| Lixa ferro (qualquer grão) | 385142 / 407789 | buscar pelo grão específico |
+
+### CARPINTARIA — MADEIRAS E PAINÉIS
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Compensado (qualquer esp.) | 370600 | buscar "chapa compensado Xmm" |
+| MDF (qualquer esp.) | 370600 | buscar "MDF Xmm" — pool maior |
+| Madeira pinus (tábua/caibro) | 370585 | buscar "madeira pinus tábua" |
+| Madeira cedro rosa | 370585 | DOF obrigatório — poucos resultados PNCP |
+| Madeira balsa | 370585 | baixíssima frequência — usar mercado |
+| Acrílico extrusado | 370699 | buscar "chapa acrílico Xmm" |
+
+### PINTURA INDUSTRIAL — SOLVENTES
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Aguarrás mineral | 429924 | buscar por volume (0,9L / 5L) |
+| Thinner (qualquer tipo) | 259734 / 259735 | 259734=uso geral; 259735=laca/esmalte |
+| Diluente estireno | 407439 | |
+| Catalisador MEKP | 464805 | |
+
+### PINTURA INDUSTRIAL — TINTAS E VERNIZES
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Esmalte sintético (qualquer cor) | 289790 | buscar "esmalte sintético + cor" |
+| Tinta epóxi | 289790 | buscar "tinta epóxi marinha" |
+| Tinta alquídica | 289790 | |
+| Primer / fundo anticorrosivo | 248983 | |
+| Verniz (qualquer tipo) | 289790 | buscar "verniz acetinado" ou "verniz marítimo" |
+| Spray automotivo | 289790 | buscar "tinta spray automotivo" |
+| Tinta automotiva | 289790 | |
+| Massa poliéster | 240495 | |
+| Massa corrida PVA | 240495 | |
+
+### PINTURA INDUSTRIAL — FIBRA E COMPOSTOS
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Manta fibra de vidro | 458189 | |
+| Tecido fibra de vidro | 458189 | |
+| Resina poliéster | 380513 | |
+| Gel coat | 380513 | |
+| Cola laminação | 605218 | |
+
+### PINTURA INDUSTRIAL — ACESSÓRIOS
+| Produto | CATMAT | Obs |
+|---------|--------|-----|
+| Lixa d'água (qualquer grão) | 263678 | buscar grão específico |
+| Lixa seco (qualquer grão) | 385147 | buscar grão específico |
+| Disco flap | 475834 | |
+| Fita crepe | 278972 | |
+| Papel kraft | 391483 | |
+| Rolo de espuma | 396242 | |
+| Rolo la bernina/lã | 404276 / 453726 | |
+| Filtro respirador | 377790 | |
+| Respirador face inteira | 425526 | |
+| Estopa (crua/branqueada) | 395290 | |
+| Pano descartável | 395290 | |
+| Coador de tinta | 605161 | |
+| Copo para catálise | 452371 | |
+
+---
+
+## ALGORITMO DE PESQUISA POR ITEM
+
+Para cada item da cotação, executar na ordem:
+
+### PASSO 1 — Inserir item com CATMAT correto
+```
+POST /v1/itens-cotacao/cotacao/{COT}
+body: [{"descricao":"...", "siglaUnidadeFornecimento":"UN", "tipo":"M", "quantidade":1}]
+
+GET item criado → idItemCotacao
+GET item → PUT com body incluindo codigoCatmat específico
+```
+
+### PASSO 2 — Buscar fontes (esfera federal, 12 meses)
+```
+POST /v1/itens-cotacao-fonte-compra/item-cotacao/{id}
+body: {"esfera":["F"], "quantidadeTempo":12, "unidadeTempo":"M", "formas":["SISRP","SISPP"]}
+```
+Se retornar 0 fontes:
+→ Tentar esfera ["F","E","M"] (adicionar estadual e municipal)
+→ Tentar quantidadeTempo: 24 (ampliar para 24 meses)
+→ Tentar CATMAT alternativo (classe mais ampla)
+
+### PASSO 3 — Listar fontes e classificar por proximidade ao preço-alvo
+```
+GET /v1/itens-cotacao-fonte/item-cotacao/{id}?page=0&size=50&sort=precoUnitario,asc
+```
+
+Para cada fonte, calcular:
+```python
+preco_alvo = v_mercado * 1.30  # teto do TR
+razao = fonte.precoUnitario / preco_alvo
+
+# Classificação:
+# ÓTIMA:   0.70 ≤ razao ≤ 1.10  (dentro da faixa ideal)
+# BOA:     0.50 ≤ razao < 0.70 ou 1.10 < razao ≤ 1.50
+# OUTLIER: razao < 0.30 ou razao > 3.0 (desabilitar)
+```
+
+### PASSO 4 — Seleção de fontes (REGRAS OBRIGATÓRIAS)
+
+**Mínimo 2 fontes, máximo 5 fontes habilitadas.**
+
+**Regra 1 — Pelo menos 1 SISRP ou SISPP:**
+Uma das fontes habilitadas deve ser de compra governamental
+(campo `tipoFonte` == "SISRP" ou "SISPP", ou compra com `srp: true`).
+
+**Regra 2 — Desabilitar outliers:**
+Sempre desabilitar fontes com razao < 0.30 ou razao > 3.0.
+Usar `PUT /v1/itens-cotacao-fonte/{fid}` com body `false`.
+
+**Regra 3 — Preferência por similaridade de descrição:**
+Comparar `descricao` da fonte com a descrição do item.
+Palavras-chave do produto devem aparecer na fonte habilitada.
+
+**Regra 4 — Mediana = preço de referência:**
+Habilitar 2-3 fontes que produzam mediana mais próxima do preco_alvo.
+Com 2 fontes: mediana = média das duas → selecionar par mais próximo do alvo.
+Com 3 fontes: mediana = valor do meio → selecionar triplo onde valor central ≈ alvo.
+
+### PASSO 5 — Verificar mediana resultante
+```
+GET /v1/itens-cotacao/{id}
+→ campo mediana
+```
+
+Comparar com preco_alvo:
+- mediana ≤ preco_alvo → OK (a mediana será o preço de referência do TR)
+- mediana > preco_alvo → atenção — TR vai aceitar mediana como preço máximo?
+  - Se diferença < 20%: aceitar — mercado subiu
+  - Se diferença > 20%: rever seleção de fontes ou revisar preco_alvo
+
+### PASSO 6 — Registro na planilha
+Para cada item: MED.PNCP | N.FONTES | CV% | STATUS (OK / REVISAR / SEM DADOS)
+
+---
+
+## ITENS SEM RESULTADO — PROTOCOLO
+
+1. **Ampliar esfera** → adicionar E e M
+2. **Ampliar período** → 24 meses
+3. **CATMAT alternativo** → tentar classe mais ampla (ex: 370600 → 370000)
+4. **Item similar** (IN SEGES 65/2021 Art. 5, §2°):
+   - Mesmo CATMAT, mesmo faixa de preço, mesmo mercado fornecedor
+   - Ex: lixa P120 pode referenciar lixa P80 se pool maior
+   - Documentar: "Preço obtido por similaridade com item CATMAT 293863 (lixa madeira grão 80)"
+5. **Última opção** → usar mercado (3 orçamentos e-commerce) com nota [SEM DADOS PNCP]
+
+---
+
+## ITENS COM ALTA DISPERSÃO (CV > 100%)
+
+CV alto = descrição genérica captou itens de categorias diferentes.
+Solução: refinar descrição do item antes de buscar fontes.
+Exemplos:
+- "TINTA ESMALTE" → "TINTA ESMALTE SINTETICO BRANCO BRILHANTE 3,6L" (mais específico)
+- "PARAFUSO" → "PARAFUSO AUTOATARRAXANTE M5X30MM CX 100UN"
+- "LIXA" → "LIXA AGUA P400 PCT 10 FOLHAS"
+
+---
+
+## SIMILARIDADE ENTRE ITENS (IN SEGES 65/2021)
+
+Itens podem compartilhar fontes se:
+1. Mesmo CATMAT de classe
+2. Descrição com palavras-chave em comum ≥ 50%
+3. Faixa de preço similar (razao entre eles < 2.0)
+4. Mesmo mercado fornecedor (mesma categoria comercial)
+
+Exemplos válidos:
+- Lixa P120 madeira ↔ Lixa P80 madeira (mesmo CATMAT 293863)
+- Parafuso M4×16mm ↔ Parafuso M4×25mm (mesmo CATMAT 150413, mesma classe)
+- Trincha 2" ↔ Trincha 3" (mesma família, preço próximo)
+
+Exemplos NÃO válidos:
+- Verniz acetinado ↔ Tinta esmalte (mercado diferente)
+- Lixa madeira ↔ Lixa ferro (aplicação diferente, preço diferente)
+- MDF 3mm ↔ MDF 25mm (preço muito diferente)
+
+---
+
+## RESUMO DO FLUXO AUTOMATIZADO (por token)
+
+Token dura ~10 min. Processar lotes de ~30 itens por token.
+Priorizar: itens com maior valor estimado primeiro (maior impacto no total).
+
+Sequência por lote:
+1. Inserir itens com CATMAT correto (lote de 30, paralelo)
+2. Buscar fontes (todos do lote, paralelo)
+3. Selecionar fontes por item (sequencial — precisa de lógica por item)
+4. Coletar medianas (paralelo)
+
+Salvar estado após cada etapa (JSON) para retomar com novo token.

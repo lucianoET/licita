@@ -1,0 +1,6 @@
+dist/
+output/
+__pycache__/
+*.pyc
+srp_state_*.json
+.remember/

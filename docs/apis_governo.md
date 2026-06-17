@@ -1,0 +1,80 @@
+# APIs do governo federal para licitações (Lei 14.133/2021)
+
+Endpoints verificados ao vivo (2026-06). Datas PNCP em `AAAAMMDD`; Portal da Transparência em `DD/MM/AAAA`.
+Paginação Dados Abertos: `tamanhoPagina` entre **10 e 500** (fora disso = erro); chamar sem o filtro
+obrigatório → `404`.
+
+## Regra de CORS — onde cada API pode ser chamada
+
+| Origem da chamada | Pode usar |
+|---|---|
+| **Navegador** (`file://`, ferramentas HTML em `tools/`) | PNCP (`pncp.gov.br/api/*`, envia `access-control-allow-origin: *`) · BrasilAPI |
+| **Somente server-side** (scripts Python) | Dados Abertos (`dadosabertos.compras.gov.br`, **sem** header CORS) · Portal da Transparência (auth por header) |
+
+Por isso as ferramentas de navegador usam PNCP, e os scripts Python usam Dados Abertos (mais rico, por CATMAT, sem token).
+
+---
+
+## 1. PNCP — `https://pncp.gov.br/api` (sem auth, CORS `*`)
+
+Swagger consulta: `/api/consulta/v3/api-docs`.
+
+| Endpoint | Retorna |
+|---|---|
+| `GET /consulta/v1/contratacoes/publicacao?dataInicial=&dataFinal=&codigoModalidadeContratacao=6&pagina=1` | Contratações por publicação. `codigoModalidadeContratacao` **obrigatório** (6=Pregão, 8=Dispensa). |
+| `GET /consulta/v1/atas?dataInicial=&dataFinal=&pagina=1` | Atas de registro de preços. |
+| `GET /consulta/v1/contratos?dataInicial=&dataFinal=&pagina=1` | Contratos. |
+| `GET /consulta/v1/pca/?anoPca=2024&codigoClassificacaoSuperior=1&pagina=1` | PCA (plano anual) com `itens[]`. |
+| `GET /pncp/v1/orgaos/{cnpj}/compras/{ano}/{seq}/itens` | Itens de uma compra. |
+| `GET /pncp/v1/orgaos/{cnpj}/compras/{ano}/{seq}/itens/{n}/resultados` | Resultado homologado do item (`valorUnitarioHomologado`). |
+| `GET /search/?q=notebook&tipos_documento=edital&ordenacao=-data&pagina=1&tam_pagina=10` | Busca textual full-text (`tipos_documento` obrigatório: edital\|ata\|contrato). CORS `*`. |
+
+## 2. Compras.gov.br Dados Abertos — `https://dadosabertos.compras.gov.br` (sem auth, **server-side**)
+
+Swagger: `/v3/api-docs` (77 endpoints). Muitos têm gêmeo `_CSV`.
+
+| Módulo / endpoint | Uso |
+|---|---|
+| `modulo-pesquisa-preco/1_consultarMaterial?codigoItemCatalogo={catmat}` | **Preço homologado por CATMAT** (sem token). Filtros: `estado`, `codigoUasg`, `dataCompraInicio/Fim`, `codigoClasse`, `esfera`. → `scripts/precos_abertos.py` |
+| `modulo-pesquisa-preco/3_consultarServico?codigoServico={catser}` | Idem para serviços (CATSER). |
+| `modulo-material/4_consultarItemMaterial?codigoClasse=` / `3_consultarPdmMaterial` | Catálogo CATMAT (grupo→classe→PDM→item). `descricaoItem` **não** é busca textual; use classe/PDM. |
+| `modulo-servico/6_consultarItemServico` | Catálogo CATSER. |
+| `modulo-arp/2_consultarARPItem?codigoUnidadeGerenciadora=&dataVigenciaInicialMin=&dataVigenciaInicialMax=` | Itens de ARP: valor, fornecedor, qtd homologada. (empenho vem zerado aqui) |
+| `modulo-arp/4_consultarEmpenhosSaldoItem?numeroAta=&unidadeGerenciadora=` | **Empenho/saldo REAL por item.** Juntar com o 2 por (ata, item). → `scripts/arp_abertos.py` |
+| `modulo-contratacoes/1_consultarContratacoes_PNCP_14133` (+ itens 2, resultados 3) | Contratações 14.133. |
+| `modulo-contratos/1_consultarContratos` (+ itens 2) | Contratos. |
+| `modulo-fornecedor/1_consultarFornecedor?cnpj=&ativo=true` | SICAF básico: flag `habilitadoLicitar`, CNAE, porte. |
+| `modulo-uasg/1_consultarUasg` · `modulo-pgc/*` · `modulo-legado/*` (pregões pré-PNCP) · `modulo-ocds/1_releases` | UASG / plano de gestão / legado / Open Contracting. |
+
+## 3. Portal da Transparência — `https://api.portaldatransparencia.gov.br` (TOKEN grátis, **server-side**)
+
+Header `chave-api-dados`. Cadastro: portaldatransparencia.gov.br/api-de-dados/cadastrar-email (gov.br Prata/Ouro).
+Respostas em **ISO-8859-1**. Rate: 400–700 req/min conforme horário; estouro suspende 8h.
+
+| Endpoint | Uso |
+|---|---|
+| `/api-de-dados/licitacoes?codigoOrgao=&pagina=` | Licitações (+ `/itens-licitados`, `/empenhos`). |
+| `/api-de-dados/contratos?codigoOrgao=` · `/contratos/cpf-cnpj?cpfCnpj=` | Contratos por órgão / fornecedor. |
+| `/api-de-dados/despesas/documentos?dataEmissao=&fase=` | Empenho/liquidação/pagamento (fase 1/2/3). |
+| CEIS/CNEP | Sanções a fornecedores (combinar com SICAF do item 2). |
+
+## 4. Apoio — BrasilAPI `https://brasilapi.com.br` (sem auth, CORS `*`)
+
+| Endpoint | Uso |
+|---|---|
+| `/api/cnpj/v1/{cnpj}` | Razão social, CNAE, situação, sócios — validar fornecedor. |
+| `/api/ncm/v1?search={termo}` | Busca NCM por descrição/código. |
+
+---
+
+## Cobertura por etapa do processo
+
+| Etapa | Fonte |
+|---|---|
+| CATMAT/CATSER (catálogo) | Dados Abertos `modulo-material` / `modulo-servico` |
+| Pesquisa de preços (referência TR) | Dados Abertos `modulo-pesquisa-preco` → `precos_abertos.py` (**sem token**) |
+| Localizar editais/atas por texto | PNCP `/search` (navegador) |
+| Execução de ARP (saldo/empenho) | Dados Abertos `modulo-arp` 2+4 → `arp_abertos.py` (**sem cookie**) |
+| Validar fornecedor / sanções | Dados Abertos `modulo-fornecedor` + Transparência CEIS/CNEP |
+
+Fluxo de licitações tem cobertura **100% sem autenticação** entre PNCP + Dados Abertos. Token só p/ Portal da Transparência.

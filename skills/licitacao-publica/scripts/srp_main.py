@@ -948,7 +948,10 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         if not cm.isdigit():
             log(f"  [{p['num']}] sem CATMAT numérico ({cm!r}) — pulado", "WARN"); continue
         if cm not in cache:
-            cache[cm] = pa.coletar_precos(cm, estado=estado, meses=meses)
+            f = pa.coletar_precos(cm, estado=estado, meses=meses)
+            if estado and not f:  # UF sem dados → amplia para nacional
+                f = pa.coletar_precos(cm, estado=None, meses=meses)
+            cache[cm] = f
         fontes = cache[cm]
         vmerc = p.get("vmerc")
         alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None

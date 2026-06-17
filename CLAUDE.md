@@ -14,7 +14,7 @@ Two skills (source of truth = the dirs under `skills/`; `.skill` zips are built 
 
 - `skills/licitacao-publica/` — pre-contract cycle (pedido→DFD→ETP→TR→planilha→PNCP). `SKILL.md` is the playbook, `references/*.md` load on demand per stage, `scripts/` are the executables.
 - `skills/analise-arp/` — post-homologation: ARP/contract *execution* monitoring (what was actually bought vs the registered price). `scripts/arp_coleta.py` is the parametrized collector.
-- `tools/` — standalone HTML tools (open in browser, no server): `srp_licitacao.html`, `pncp_carona_finder.html`, `pncp_price_lookup.html`.
+- `tools/` — standalone tools (open in browser, no server). `srp_licitacao.html` is the main one (**v6**: SERPRO token API + optional Anthropic AI for CATMAT/descrições + XLSX import — *not* the PNCP public scan). `pncp_price_lookup.html` / `pncp_carona_finder.html` do the PNCP public scan. Plus `pesquisa_precos_cmasm.html`, `pncp_carpintaria_srp.jsx`, `cmasm_pesquisa_automatizada.user.js`. All themed gov.br (DSGOV) light.
 - `docs/` — PNCP/SERPRO API manuals, `pncp_pesquisa_metodologia.md`, usage guides.
 - `examples/` — sample pedidos; `examples/samples/` generated `.xlsx`/`.docx`.
 - `build.sh` → `dist/*.skill` (zips each `skills/*`). `dist/` is gitignored.
@@ -69,7 +69,7 @@ These come from IN SEGES/ME 65/2021 and are baked into the price-research logic:
 
 `docs/apis_governo.md` is the live-verified endpoint map. Key architectural constraint:
 
-- **Browser tools (`tools/*.html`) can only call PNCP** (`pncp.gov.br/api/*` sends `access-control-allow-origin: *`). The HTML price search scans `contratacoes/publicacao` → `itens` → `resultados`. `codigoModalidadeContratacao` is **required** (omit → HTTP 400); the objeto-keyword gate must be OR-any, not AND-all (AND zeroes results — this was the search bug).
+- **Browser tools can only call PNCP / Anthropic** (CORS): the PNCP-scan tools (`pncp_price_lookup`, `pncp_carona_finder`) hit `pncp.gov.br/api/*` (`access-control-allow-origin: *`): scan `contratacoes/publicacao` → `itens` → `resultados`. `codigoModalidadeContratacao` is **required** (omit → HTTP 400); the objeto-keyword gate must be OR-any, not AND-all (AND zeroes results — this was the search bug). `srp_licitacao.html` (v6) instead uses the SERPRO token API + Anthropic (key is BYO in a password field, sent browser-side).
 - **Python scripts use Compras Dados Abertos** (`dadosabertos.compras.gov.br`) — richer, by-CATMAT, no token, but **no CORS** so browser-unusable. `precos_abertos.py` (prices) and `arp_abertos.py` (ARP execution) are the token/cookie-free replacements for the SERPRO and scraper flows. `tamanhoPagina` must be 10–500.
 - Portal da Transparência needs a free token (header `chave-api-dados`), server-side only.
 

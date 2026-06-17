@@ -2,1050 +2,1319 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SRP Licitação v5 — CMASM</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SRP Licitação v6 — CMASM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-/* Tema claro — Padrão Digital de Governo (DSGOV / gov.br). Fonte Rawline + Raleway fallback.
-   Nomes de variáveis preservados (--g = ação primária = azul institucional gov.br). */
 @import url('https://cdngovbr-ds.estaleiro.serpro.gov.br/design-system/fonts/rawline/css/rawline.css');
-@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
+/* Tema claro — Padrão Digital de Governo (DSGOV / gov.br). Nomes de variáveis preservados. */
 :root{
   --bg:#ffffff;--bg2:#f8f8f8;--bg3:#eef3f8;--bg4:#e9eff6;
-  --bd:#dfe4ea;--bd2:#c5cfd9;
+  --bd:#dfe4ea;--bd2:#c5cfd9;--bd3:#aebccb;
   --fg:#1c2531;--fg2:#34424d;--fg3:#4d5b67;
-  --g:#1351b4;--g2:#0c326f;--g3:#9fc0f0;--g4:#e8f0fb;   /* azul primário gov.br */
-  --ok:#168821;--ok2:#0d6b1a;--ok-bg:#e6f5e6;--ok-bd:#a3d9a5; /* verde sucesso */
-  --b:#155bcb;--b2:#2670e8;
-  --y:#9a5b00;--y-bg:#fff3d6;--y-bd:#ffcd07;
-  --r:#e52207;--r-bg:#fde2dd;--r-bd:#f0a99e;--p:#6f42c1;
-  --mono:'Rawline','Raleway',-apple-system,Segoe UI,sans-serif;
-  --r2:4px;
+  --g:#1351b4;--g2:#0c326f;--gd:#e8f0fb;
+  --b:#155bcb;--b2:#2670e8;--bd_:#e8f0fb;
+  --y:#9a5b00;--yd:#fff3d6;
+  --r:#e52207;--rd:#fde2dd;
+  --p:#6f42c1;--pd:#efeaf9;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'Rawline','Raleway',sans-serif;
 }
-html,body{background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:16px;min-height:100vh;overflow-x:hidden}
-input,textarea,select{background:#fff;color:var(--fg);border:1px solid var(--bd2);font-family:var(--mono);font-size:16px;outline:none;border-radius:var(--r2);padding:7px 10px}
-input:focus,textarea:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 2px var(--g4)}
-button{cursor:pointer;font-family:var(--mono);font-size:15px;font-weight:600;letter-spacing:.02em;padding:7px 16px;border-radius:100em;border:1px solid var(--bd2);transition:all .12s;background:#fff;color:var(--fg2)}
-button:hover{border-color:var(--g);color:var(--g);background:var(--g4)}
-button.g{background:var(--g);color:#fff;border-color:var(--g)}
-button.g:hover{background:var(--g2);color:#fff}
-button.g:disabled{background:var(--g3);color:#fff;border-color:var(--g3);cursor:not-allowed}
-button.o{background:transparent;color:var(--g);border-color:var(--g)}
-button.o:hover{background:var(--g4)}
-button.b{background:transparent;color:var(--b);border-color:var(--b2)}
-::-webkit-scrollbar{width:8px;height:8px}
-::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:4px}
-.dim{color:var(--fg3)}
-.muted{color:var(--fg2)}
-.ok{color:var(--ok)}
-.warn{color:var(--y)}
-.err{color:var(--r)}
-.info{color:var(--b)}
-.purple{color:var(--p)}
+html,body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:var(--bd2)}
+input,textarea,select{background:var(--bg3);color:var(--fg);border:1px solid var(--bd2);font-family:var(--mono);font-size:15px;border-radius:4px;padding:6px 10px;outline:none;transition:border .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--g)}
+button{cursor:pointer;font-family:var(--sans);font-size:15px;font-weight:600;padding:7px 16px;border-radius:4px;border:1px solid var(--bd2);transition:all .13s;background:var(--bg3);color:var(--fg2)}
+button:hover:not(:disabled){border-color:var(--fg3);color:var(--fg)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.btn-g{background:var(--g);color:#ffffff;border-color:var(--g);font-weight:700}
+.btn-g:hover:not(:disabled){background:var(--g2)}
+.btn-b{background:transparent;color:var(--b);border-color:var(--b2)}
+.btn-o{background:transparent;color:var(--g);border-color:var(--g2)}
+.btn-p{background:transparent;color:var(--p);border-color:#c9bdf0}
+.btn-y{background:transparent;color:var(--y);border-color:#8a6a00}
+.dim{color:var(--fg3)} .muted{color:var(--fg2)} .ok{color:var(--g)} .warn{color:var(--y)} .err{color:var(--r)} .info{color:var(--b)} .purple{color:var(--p)}
 
-/* LAYOUT */
-#app{display:flex;flex-direction:column;min-height:100vh}
-#hdr{padding:12px 18px;border-bottom:4px solid var(--g);display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-#hdr-dot{width:10px;height:10px;border-radius:50%;background:var(--g);flex-shrink:0}
-#hdr-title{font-weight:700;letter-spacing:.04em;font-size:17px;color:var(--g2)}
-#hdr-sub{color:var(--fg3);font-size:13px}
+/* HEADER */
+#hdr{padding:10px 20px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:100;background:var(--bg);backdrop-filter:blur(8px)}
+#logo{font-family:var(--mono);font-size:15px;font-weight:600;letter-spacing:.12em;color:var(--g)}
+#logo span{color:var(--fg3);margin:0 6px}
 #hdr-right{margin-left:auto;display:flex;gap:6px;align-items:center}
+#tok-pill{font-family:var(--mono);font-size:13px;padding:3px 10px;border-radius:12px;background:var(--bg3);border:1px solid var(--bd2);color:var(--fg3)}
+#tok-pill.valid{border-color:var(--g);color:var(--g)}
+#ai-pill{font-family:var(--mono);font-size:13px;padding:3px 10px;border-radius:12px;background:var(--bg3);border:1px solid var(--bd2);color:var(--fg3)}
+#ai-pill.valid{border-color:var(--p);color:var(--p)}
+#import-pill{font-family:var(--mono);font-size:13px;padding:3px 10px;border-radius:12px;background:var(--gd);border:1px solid var(--g2);color:var(--g);display:none}
 
 /* TABS */
-#tabs{display:flex;border-bottom:1px solid var(--bd);background:#fff}
-.tab{flex:1;padding:11px 0;background:transparent;cursor:pointer;font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:.03em;border:none;border-bottom:3px solid transparent;color:var(--fg2);transition:all .15s}
+#tabs{display:flex;border-bottom:1px solid var(--bd);background:var(--bg2);padding:0 20px;gap:0;overflow-x:auto}
+.tab{padding:12px 18px;cursor:pointer;font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:.06em;border:none;border-bottom:2px solid transparent;color:var(--fg3);background:transparent;transition:all .15s;position:relative;white-space:nowrap}
 .tab.active{border-bottom-color:var(--g);color:var(--g)}
-.tab:hover:not(.active){color:var(--fg);border-bottom-color:var(--bd2)}
-.tab .tab-n{display:block;font-size:11px;opacity:.6;margin-bottom:1px}
+.tab:hover:not(.active){color:var(--fg2)}
+.tab .badge{position:absolute;top:8px;right:6px;width:16px;height:16px;border-radius:50%;background:var(--g);color:#ffffff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s}
+.tab .badge.show{opacity:1}
 
-/* MAIN CONTENT */
-#main{flex:1;padding:18px;max-width:1100px;margin:0 auto;width:100%}
-.view{display:none}
-.view.active{display:block}
+/* VIEWS */
+#main{max-width:1280px;margin:0 auto;padding:20px}
+.view{display:none}.view.active{display:block}
 
 /* CARDS */
-.card{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
-.card-title{font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--g2);margin-bottom:10px;text-transform:uppercase}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:6px;padding:16px 18px;margin-bottom:14px}
+.card-hdr{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.1em;color:var(--fg2);margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card-hdr .dot{width:6px;height:6px;border-radius:50%;background:var(--g);flex-shrink:0}
 
-/* HINT STRIP */
-.hint{background:var(--g4);border:1px solid var(--g3);border-radius:4px;padding:9px 12px;font-size:14px;line-height:1.8;margin:8px 0}
+/* HINT */
+.hint{background:var(--bg3);border:1px solid var(--bd2);border-radius:3px;padding:8px 12px;font-family:var(--mono);font-size:13px;line-height:1.9;color:var(--fg2);margin:8px 0}
 
 /* TABLE */
-.tbl{width:100%;border-collapse:collapse;font-size:15px}
-.tbl th{background:var(--bg3);color:var(--g2);font-weight:700;letter-spacing:.03em;padding:7px 9px;border:1px solid var(--bd);text-align:left;white-space:nowrap;font-size:13.5px}
-.tbl td{padding:6px 9px;border:1px solid var(--bd);vertical-align:top;line-height:1.5}
-.tbl tr:hover td{background:var(--bg3)}
-.tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tbl .ctr{text-align:center}
-.badge{display:inline-block;padding:2px 8px;border-radius:100em;font-size:12.5px;font-weight:600}
-.badge.ok{background:var(--ok-bg);color:var(--ok2);border:1px solid var(--ok-bd)}
-.badge.warn{background:var(--y-bg);color:var(--y);border:1px solid var(--y-bd)}
-.badge.err{background:var(--r-bg);color:var(--r);border:1px solid var(--r-bd)}
-.badge.info{background:var(--g4);color:var(--g);border:1px solid var(--g3)}
-.badge.gray{background:var(--bg3);color:var(--fg2);border:1px solid var(--bd2)}
+.tbl-wrap{overflow-x:auto;border-radius:4px;border:1px solid var(--bd)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-family:var(--mono)}
+th{background:var(--bg3);color:var(--fg2);font-weight:600;letter-spacing:.05em;padding:7px 10px;border-bottom:1px solid var(--bd2);text-align:left;white-space:nowrap;font-size:13px}
+td{padding:6px 10px;border-bottom:1px solid var(--bd);vertical-align:middle;line-height:1.5}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg3)}
+.num{text-align:right;white-space:nowrap} .ctr{text-align:center}
+
+/* BADGE / TAG */
+.tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:12px;font-weight:700;font-family:var(--mono)}
+.tag-ok{background:var(--gd);color:var(--g);border:1px solid var(--g2)}
+.tag-warn{background:var(--yd);color:var(--y);border:1px solid #e0b020}
+.tag-err{background:var(--rd);color:var(--r);border:1px solid #f0a99e}
+.tag-info{background:var(--bd_);color:var(--b);border:1px solid #9fc0f0}
+.tag-gray{background:var(--bg4);color:var(--fg2);border:1px solid var(--bd2)}
+.tag-p{background:var(--pd);color:var(--p);border:1px solid #c9bdf0}
 
 /* LOG */
-#log{font-size:14px;line-height:1.8;max-height:160px;overflow-y:auto;background:var(--bg2);border:1px solid var(--bd);border-radius:4px;padding:8px 10px;margin-top:8px}
-.log-ok::before{content:'✓ ';color:var(--ok)}
-.log-warn::before{content:'⚠ ';color:var(--y)}
-.log-err::before{content:'✗ ';color:var(--r)}
-.log-info::before{content:'· ';color:var(--b)}
+.log{font-family:var(--mono);font-size:13px;line-height:1.9;max-height:180px;overflow-y:auto;background:var(--bg3);border:1px solid var(--bd);border-radius:4px;padding:8px 12px;margin-top:8px}
 
 /* PROGRESS */
-#progress-bar{height:4px;background:var(--g3);border-radius:2px;overflow:hidden;margin:6px 0}
-#progress-fill{height:100%;background:var(--g);width:0;transition:width .3s}
-
-/* TOKEN */
-#token-status{font-size:13px;padding:5px 11px;border-radius:100em;background:var(--bg3);border:1px solid var(--bd2)}
-#token-status.valid{border-color:var(--ok-bd);background:var(--ok-bg);color:var(--ok2)}
-#token-status.invalid{border-color:var(--r-bd);background:var(--r-bg);color:var(--r)}
+.prog-bar{height:2px;background:var(--bd2);border-radius:1px;overflow:hidden;margin:6px 0}
+.prog-fill{height:100%;background:var(--g);width:0%;transition:width .3s}
 
 /* STAT GRID */
-.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:10px 0}
-.stat-box{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:12px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.04)}
-.stat-val{font-size:27px;font-weight:700;color:var(--g2);margin:2px 0}
-.stat-val.g{color:var(--ok)}
-.stat-val.y{color:var(--y)}
-.stat-lbl{font-size:12px;color:var(--fg3);letter-spacing:.05em;text-transform:uppercase}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.stat{background:var(--bg3);border:1px solid var(--bd2);border-radius:4px;padding:10px;text-align:center}
+.stat-n{font-family:var(--mono);font-size:25px;font-weight:600;margin:2px 0}
+.stat-l{font-size:12px;font-family:var(--mono);letter-spacing:.07em;color:var(--fg3)}
 
-/* PRICE TAG */
-.ptag{display:inline-block;padding:2px 8px;border-radius:100em;font-size:13px;font-weight:600}
-.ptag.best{background:var(--ok-bg);color:var(--ok2)}
-.ptag.mid{background:var(--g4);color:var(--g)}
-.ptag.high{background:var(--y-bg);color:var(--y)}
+/* DROP ZONE */
+#drop-zone{border:2px dashed var(--bd2);border-radius:6px;padding:28px;text-align:center;cursor:pointer;transition:all .2s;margin:10px 0}
+#drop-zone:hover,#drop-zone.drag-over{border-color:var(--g);background:var(--gd)}
+#drop-zone .icon{font-size:31px;margin-bottom:8px}
+#drop-zone .label{font-family:var(--mono);font-size:14px;color:var(--fg2)}
+#drop-zone .sub{font-family:var(--mono);font-size:12px;color:var(--fg3);margin-top:4px}
+#file-input{display:none}
+
+/* MODAL */
+#modal-overlay{display:none;position:fixed;inset:0;background:#000b;z-index:200;align-items:center;justify-content:center}
+#modal-overlay.open{display:flex}
+#modal-box{background:var(--bg2);border:1px solid var(--bd2);border-radius:6px;padding:20px;width:500px;max-width:95vw;max-height:90vh;overflow-y:auto}
+#modal-box h3{font-family:var(--mono);font-weight:600;letter-spacing:.08em;margin-bottom:12px;font-size:15px}
+
+/* AI PANEL */
+#ai-panel{background:var(--pd);border:1px solid #c9bdf0;border-radius:6px;padding:12px 16px;margin-bottom:14px;display:none}
+#ai-panel.visible{display:block}
+.ai-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+
+/* SPLIT INPUT */
+.input-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+@media(max-width:600px){.input-split{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<div id="app">
 
-<!-- HEADER -->
+<!-- ── HEADER ── -->
 <div id="hdr">
-  <div id="hdr-dot"></div>
-  <span id="hdr-title">SRP LICITAÇÃO</span>
-  <span id="hdr-sub">CMASM · UASG 744030 · v5</span>
+  <div id="logo">SRP<span>/</span>LICITAÇÃO<span style="color:var(--fg3);font-size:12px;letter-spacing:.05em">v6 · CMASM · UASG 744030</span></div>
   <div id="hdr-right">
-    <span id="token-status">⬤ sem token SERPRO</span>
-    <button onclick="showTokenModal()">token</button>
-    <button onclick="exportarTSV()" id="btn-export" disabled>↓ TSV</button>
-    <button onclick="exportarClipboard()" id="btn-copy" disabled>⎘ copiar</button>
+    <span id="import-pill">⎋ xlsx carregado</span>
+    <span id="ai-pill" title="Claude API key">⬤ sem API key</span>
+    <span id="tok-pill">⬤ sem token</span>
+    <button onclick="openModal('config')" style="font-size:14px">⚙ config</button>
+    <button onclick="exportXLSX()" id="btn-exp-xlsx" disabled class="btn-o" style="font-size:14px">↓ xlsx</button>
+    <button onclick="exportTSV()" id="btn-exp" disabled style="font-size:14px">⎘ tsv</button>
   </div>
 </div>
 
-<!-- TABS -->
+<!-- ── TABS ── -->
 <div id="tabs">
-  <button class="tab active" id="t1" onclick="aba('pedido')">
-    <span class="tab-n">01</span>PEDIDO
-  </button>
-  <button class="tab" id="t2" onclick="aba('classi')">
-    <span class="tab-n">02</span>CLASSIF.
-  </button>
-  <button class="tab" id="t3" onclick="aba('pncp')">
-    <span class="tab-n">03</span>PNCP
-  </button>
-  <button class="tab" id="t4" onclick="aba('tabela')">
-    <span class="tab-n">04</span>TABELA
-  </button>
-  <button class="tab" id="t5" onclick="aba('docs')">
-    <span class="tab-n">05</span>DOCS
-  </button>
+  <button class="tab active" id="t1" onclick="aba('pedido')">01 PEDIDO<span class="badge" id="b1"></span></button>
+  <button class="tab" id="t2" onclick="aba('mapa')">02 MAPA<span class="badge" id="b2"></span></button>
+  <button class="tab" id="t3" onclick="aba('pncp')">03 SERPRO<span class="badge" id="b3"></span></button>
+  <button class="tab" id="t4" onclick="aba('final')">04 FINAL<span class="badge" id="b4"></span></button>
+  <button class="tab" id="t5" onclick="aba('docs')">05 DOCS</button>
 </div>
 
 <div id="main">
 
-<!-- ══════════════════ ABA 1: PEDIDO ══════════════════ -->
+<!-- ══ ABA 1: PEDIDO ══ -->
 <div class="view active" id="view-pedido">
+
+  <!-- Drop Zone para XLSX -->
   <div class="card">
-    <div class="card-title">ENTRADA DO PEDIDO</div>
-    <div class="hint">
-      <span class="ok">✓ URLs de lojas</span> &nbsp;·&nbsp;
-      <span class="info">modelos (TL-SG2210P, VIP1230B)</span> &nbsp;·&nbsp;
-      <span class="purple">QTD | descrição livre</span> &nbsp;·&nbsp;
-      <span class="dim"># comentário (ignorado)</span><br>
-      Formato: <code>QUANTIDADE | ITEM</code> — um por linha
+    <div class="card-hdr"><span class="dot" style="background:var(--b)"></span>IMPORTAR XLSX
+      <span class="muted" style="font-size:12px;font-family:var(--mono)">— lê a aba SCRIPT_CONFIG do SRP_MAPA_v2.xlsx</span>
     </div>
-    <textarea id="pedido-txt" style="width:100%;height:260px;resize:vertical;line-height:1.8;font-size:14px;padding:12px"
-      placeholder="# Cole o pedido aqui — um item por linha
-4 | https://www.casadoprovedor.com.br/produtos/camera-ip-bullet-2mp/
-2 | https://2flex.com.br/produto/cdoimini/
-10 | VIP 1430 D
-5 | switch gerenciável 24 portas poe
-3 | nobreak 1kva
-100 | cabo utp cat6 metro
-20 | parafuso m6 inox
-1 | fita isolante"></textarea>
-    <div style="margin-top:10px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-      <div>
-        <div class="muted" style="font-size:12px;margin-bottom:4px">OVERHEAD TR (%)</div>
-        <input type="number" id="overhead" value="30" min="0" max="100" style="width:75px">
-      </div>
-      <div>
-        <div class="muted" style="font-size:12px;margin-bottom:4px">PERÍODO PNCP (meses)</div>
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()"
+         ondragover="e=>{e.preventDefault();this.classList.add('drag-over')}"
+         ondragleave="this.classList.remove('drag-over')"
+         ondrop="handleDrop(event)">
+      <div class="icon">📊</div>
+      <div class="label">Arraste SRP_MAPA_v2.xlsx aqui — ou clique para selecionar</div>
+      <div class="sub">Aceita qualquer .xlsx com aba SCRIPT_CONFIG ou MAPA_COMPARATIVO</div>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.xls" onchange="handleFileSelect(this)">
+    <div id="import-status" style="display:none" class="hint"></div>
+  </div>
+
+  <!-- Entrada Manual -->
+  <div class="card">
+    <div class="card-hdr"><span class="dot"></span>OU ENTRADA MANUAL
+      <span class="muted" style="font-size:12px;font-family:var(--mono)">— uma linha por item</span>
+    </div>
+    <div class="hint">
+      <span class="ok">URL de loja</span>&nbsp;·&nbsp;<span class="info">código de modelo</span>&nbsp;·&nbsp;<span class="purple">QTD | descrição</span>&nbsp;·&nbsp;<span class="dim"># comentário</span>
+    </div>
+    <textarea id="txt-pedido" style="width:100%;height:160px;resize:vertical;line-height:1.9;font-size:14px;padding:12px;margin-top:8px"
+      placeholder="# Cole o pedido aqui&#10;5 | lixa d'água P400&#10;10 | spray automotivo branco&#10;2 | switch 16 portas gigabit tp-link"></textarea>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px">
+      <div><div class="muted" style="font-size:12px;margin-bottom:4px;font-family:var(--mono)">OVERHEAD (%)</div>
+        <input type="number" id="overhead" value="30" min="0" max="100" style="width:72px"></div>
+      <div><div class="muted" style="font-size:12px;margin-bottom:4px;font-family:var(--mono)">MODALIDADE PNCP</div>
+        <select id="sel-modalidade" style="width:130px">
+          <option value="6">Pregão (6)</option>
+          <option value="8">Dispensa (8)</option>
+          <option value="">Todas</option>
+        </select></div>
+      <div><div class="muted" style="font-size:12px;margin-bottom:4px;font-family:var(--mono)">PERÍODO (meses)</div>
         <select id="periodo" style="width:100px">
           <option value="6">6 meses</option>
           <option value="12" selected>12 meses</option>
           <option value="24">24 meses</option>
-        </select>
-      </div>
-      <div>
-        <div class="muted" style="font-size:12px;margin-bottom:4px">MODALIDADE</div>
-        <select id="modalidade" style="width:120px">
-          <option value="6">Pregão (6)</option>
-          <option value="8">Dispensa (8)</option>
-          <option value="">Todas</option>
-        </select>
-      </div>
-      <button class="g" onclick="processarPedido()" style="padding:8px 20px;font-size:15px">PROCESSAR →</button>
+        </select></div>
+      <button class="btn-g" onclick="processar()" style="padding:8px 22px;font-size:16px">PROCESSAR →</button>
     </div>
   </div>
-  <div id="log" style="display:none"></div>
+  <div class="log" id="log1" style="display:none"></div>
 </div>
 
-<!-- ══════════════════ ABA 2: CLASSIFICAÇÃO ══════════════════ -->
-<div class="view" id="view-classi">
+<!-- ══ ABA 2: MAPA COMPARATIVO ══ -->
+<div class="view" id="view-mapa">
+
+  <!-- AI CATMAT Panel -->
+  <div id="ai-panel">
+    <div class="card-hdr" style="color:var(--p);margin-bottom:0">
+      <span class="dot" style="background:var(--p)"></span>ASSISTENTE CATMAT — Claude API
+    </div>
+    <div style="font-size:13px;color:var(--fg2);font-family:var(--mono);margin:6px 0">
+      Itens sem CATMAT: <span id="ai-sem-count" class="warn">0</span> — o modelo vai sugerir códigos em lote
+    </div>
+    <div class="ai-row">
+      <button class="btn-p" onclick="sugerirCATMATBatch()" id="btn-ai-catmat">✦ Sugerir CATMATs</button>
+      <button class="btn-p" onclick="limparDescricoes()" id="btn-ai-desc">✦ Limpar Descrições</button>
+      <span id="ai-status" class="muted" style="font-size:13px;font-family:var(--mono)"></span>
+    </div>
+    <div class="log" id="log-ai" style="display:none;max-height:100px"></div>
+  </div>
+
   <div class="card">
-    <div class="card-title">ITENS CLASSIFICADOS — revise antes de pesquisar PNCP</div>
-    <div id="classi-table-wrap">
-      <p class="muted" style="text-align:center;padding:20px">Processe um pedido na aba 01 primeiro.</p>
+    <div class="card-hdr"><span class="dot"></span>MAPA COMPARATIVO
+      <span id="mapa-stats" class="muted" style="font-size:12px;font-family:var(--mono)"></span>
+      <button onclick="aba('pncp')" class="btn-o" style="margin-left:auto;font-size:13px">ir ao SERPRO →</button>
     </div>
+    <div id="mapa-wrap"><p class="muted" style="text-align:center;padding:20px">Importe um xlsx ou processe um pedido na aba 01.</p></div>
   </div>
 </div>
 
-<!-- ══════════════════ ABA 3: PNCP ══════════════════ -->
+<!-- ══ ABA 3: SERPRO ══ -->
 <div class="view" id="view-pncp">
   <div class="card">
-    <div class="card-title">PESQUISA DE PREÇOS — PNCP API PÚBLICA</div>
-    <div class="hint">
-      Busca automática em <code>pncp.gov.br/api</code> por preços homologados (sem autenticação).<br>
-      Complementar com <span class="info">SERPRO</span> (token Bearer) para cotações formais.
+    <div class="card-hdr"><span class="dot"></span>PESQUISA DE PREÇOS — API SERPRO
+      <span class="muted" style="font-size:12px;font-family:var(--mono)">pesqpreco.estaleiro.serpro.gov.br</span>
     </div>
-    <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-      <button class="g" onclick="pesquisarTodos()" id="btn-pncp">▶ BUSCAR TODOS (PNCP)</button>
-      <button onclick="pesquisarItem(itemAtual)" id="btn-pncp-item" style="display:none">▶ REPROCESSAR ITEM</button>
-      <button onclick="pararBusca()" id="btn-stop" style="display:none" class="o">■ PARAR</button>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <div style="flex:1;min-width:160px">
+        <div class="muted" style="font-size:12px;margin-bottom:4px;font-family:var(--mono)">ID DA COTAÇÃO</div>
+        <input id="cot-id" placeholder="ex: 1192104" style="width:100%"></div>
+      <div style="flex:3;min-width:200px">
+        <div class="muted" style="font-size:12px;margin-bottom:4px;font-family:var(--mono)">TOKEN BEARER</div>
+        <input id="tok-inline" type="password" placeholder="Bearer eyJ..." style="width:100%" oninput="checkTokInline(this.value)"></div>
     </div>
-    <div id="progress-bar"><div id="progress-fill"></div></div>
-    <div id="pncp-status" class="muted" style="font-size:13px;min-height:18px"></div>
-    <div id="pncp-log"></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn-g" onclick="iniciarSERPRO()" id="btn-pncp">▶ INICIAR PESQUISA</button>
+      <button onclick="pararSERPRO()" id="btn-stop" style="display:none" class="btn-o">■ PARAR</button>
+      <button onclick="iniciarSERPRO(true)" id="btn-retomar" style="display:none">↺ retomar</button>
+      <span id="pncp-info" class="muted" style="font-size:13px;font-family:var(--mono)"></span>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="pbar"></div></div>
   </div>
-  <div id="pncp-detail-wrap"></div>
+  <div class="log" id="log-pncp"></div>
 </div>
 
-<!-- ══════════════════ ABA 4: TABELA ══════════════════ -->
-<div class="view" id="view-tabela">
-  <div class="stat-grid" id="stats-grid">
-    <div class="stat-box"><div class="stat-lbl">ITENS</div><div class="stat-val" id="st-itens">0</div></div>
-    <div class="stat-box"><div class="stat-lbl">COM PREÇO PNCP</div><div class="stat-val g" id="st-ok">0</div></div>
-    <div class="stat-box"><div class="stat-lbl">REVISAR</div><div class="stat-val y" id="st-rev">0</div></div>
-    <div class="stat-box"><div class="stat-lbl">VALOR EST. TOTAL</div><div class="stat-val g" id="st-total">R$ —</div></div>
+<!-- ══ ABA 4: MAPA FINAL ══ -->
+<div class="view" id="view-final">
+  <div class="stats" id="stats-final">
+    <div class="stat"><div class="stat-l">ITENS</div><div class="stat-n" id="sf-n">0</div></div>
+    <div class="stat"><div class="stat-l">COM PNCP</div><div class="stat-n ok" id="sf-ok">0</div></div>
+    <div class="stat"><div class="stat-l">SEM DADOS</div><div class="stat-n warn" id="sf-rev">0</div></div>
+    <div class="stat"><div class="stat-l">VALOR TOTAL</div><div class="stat-n ok" id="sf-tot" style="font-size:17px">—</div></div>
   </div>
-  <div id="tabela-wrap">
-    <p class="muted" style="text-align:center;padding:20px">Processe um pedido primeiro.</p>
+  <div class="card">
+    <div class="card-hdr"><span class="dot"></span>MAPA FINAL DE PREÇOS
+      <button onclick="exportXLSX()" class="btn-o" style="margin-left:auto;font-size:13px" id="btn-dl-xlsx">↓ download xlsx</button>
+      <button onclick="exportTSV()" class="btn-o" style="font-size:13px">⎘ copiar tsv</button>
+    </div>
+    <div id="final-wrap"><p class="muted" style="text-align:center;padding:20px">Complete a pesquisa SERPRO na aba 03.</p></div>
   </div>
 </div>
 
-<!-- ══════════════════ ABA 5: DOCS ══════════════════ -->
+<!-- ══ ABA 5: DOCS ══ -->
 <div class="view" id="view-docs">
   <div class="card">
-    <div class="card-title">GERAÇÃO DE DOCUMENTOS</div>
-    <p class="muted" style="margin-bottom:12px;font-size:14px">Gera trechos prontos para copiar nos sistemas do governo. Conclua a pesquisa de preços primeiro (aba 04).</p>
+    <div class="card-hdr"><span class="dot"></span>GERAÇÃO DE DOCUMENTOS</div>
+    <p class="muted" style="margin-bottom:12px;font-size:14px">Gera texto pronto para copiar nos sistemas. Conclua o Mapa Final primeiro.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button onclick="gerarDoc('dfd')">DFD</button>
-      <button onclick="gerarDoc('etp')">ETP</button>
-      <button onclick="gerarDoc('tr')">Termo de Referência</button>
-      <button onclick="gerarDoc('lista')">Lista de Itens (TR)</button>
+      <button onclick="gerarDoc('lista')">Lista de Itens (Apêndice III)</button>
       <button onclick="gerarDoc('justif')">Justificativa de Preços</button>
+      <button onclick="gerarDoc('etp')">ETP (trechos)</button>
+      <button onclick="gerarDoc('tr')">TR (trechos)</button>
     </div>
-    <div id="doc-output" style="margin-top:14px"></div>
+    <div id="doc-out" style="margin-top:14px"></div>
   </div>
 </div>
 
 </div><!-- /main -->
 
-<!-- TOKEN MODAL -->
-<div id="modal-overlay" style="display:none;position:fixed;inset:0;background:#000a;z-index:999;display:flex;align-items:center;justify-content:center">
-  <div style="background:var(--bg2);border:1px solid var(--bd2);border-radius:3px;padding:20px;width:520px;max-width:95vw">
-    <div style="font-weight:600;letter-spacing:.08em;margin-bottom:12px">TOKEN BEARER — Compras.gov.br</div>
-    <div class="hint" style="margin-bottom:10px">
-      1. Abra <code>pesqpreco.estaleiro.serpro.gov.br</code> e faça login<br>
-      2. F12 → Network → qualquer requisição XHR<br>
-      3. Copie o valor do campo <code>Authorization</code>
+<!-- ══ MODAL CONFIGURAÇÃO ══ -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <h3>⚙ CONFIGURAÇÃO</h3>
+
+    <!-- TOKEN BEARER -->
+    <div style="margin-bottom:16px">
+      <div class="card-hdr" style="margin-bottom:8px"><span class="dot"></span>TOKEN BEARER — Compras.gov.br</div>
+      <div class="hint">1. Acesse <code>pesqpreco.estaleiro.serpro.gov.br</code> e faça login<br>
+      2. F12 → Network → XHR → Headers → copie <code>Authorization</code></div>
+      <textarea id="tok-input" style="width:100%;height:70px;margin-top:8px;font-size:13px;resize:none" placeholder="Bearer eyJhbGci..."></textarea>
+      <div id="tok-msg" style="font-size:13px;margin:4px 0;min-height:14px;font-family:var(--mono)"></div>
+      <button class="btn-g" onclick="aplicarToken()" style="margin-top:4px">APLICAR TOKEN</button>
     </div>
-    <textarea id="token-input" style="width:100%;height:90px;font-size:13px;resize:none" placeholder="Bearer eyJhbGciO..."></textarea>
-    <div id="token-info" style="font-size:13px;margin:6px 0;min-height:16px"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
-      <button onclick="fecharModal()">cancelar</button>
-      <button class="g" onclick="aplicarToken()">APLICAR TOKEN</button>
+
+    <!-- API KEY CLAUDE -->
+    <div style="margin-bottom:16px">
+      <div class="card-hdr" style="margin-bottom:8px"><span class="dot" style="background:var(--p)"></span>CLAUDE API KEY — CATMAT Assistente</div>
+      <div class="hint">Opcional — permite sugestão automática de CATMAT para itens sem código.<br>
+      Obtenha em: <code>console.anthropic.com</code></div>
+      <input type="password" id="api-key-input" placeholder="sk-ant-..." style="width:100%;margin-top:8px" oninput="checkApiKey(this.value)">
+      <div id="api-key-msg" style="font-size:13px;margin:4px 0;min-height:14px;font-family:var(--mono)"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button onclick="closeModal()">fechar</button>
     </div>
   </div>
 </div>
 
 <script>
-// ═══════════════════════════════════════════════════════════════
+'use strict';
+
+// ══════════════════════════════════════════════════════
 // ESTADO GLOBAL
-// ═══════════════════════════════════════════════════════════════
-const S = {
-  itens: [],          // itens processados
-  token: null,        // Bearer token SERPRO
-  tokenExp: 0,        // timestamp de expiração
-  pncpRodando: false,
-  pararFlag: false,
+// ══════════════════════════════════════════════════════
+const G = {
+  itens: [],
+  token: '',
+  tokenExp: 0,
+  cotId: '',
+  apiKey: '',
+  rodando: false,
+  parar: false,
+  fromXLSX: false,
 };
 
-const PNCP = 'https://pncp.gov.br';
-const SERPRO = 'https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend';
-
-// ═══════════════════════════════════════════════════════════════
-// CATÁLOGO CATMAT
-// ═══════════════════════════════════════════════════════════════
-const CATALOGO = [
-  // [regex, catmat, un, embQtd, embDescr, vmercEstim, kwPNCP]
-  [/c[âa]mera ip|ip cam|cftv cam|bullet|dome|fisheye|ptz cam|lpr cam|speed dome|thermal/i, '322027','UN',1,'unidade',500,'câmera ip'],
-  [/nvr|gravador|digital video|video management|vms|dvr/i,                                  '322027','UN',1,'unidade',1200,'nvr gravador'],
-  [/switch|comutador|rede l[23]/i,                                                          '320268','UN',1,'unidade',400,'switch rede'],
-  [/roteador|firewall|router/i,                                                             '320268','UN',1,'unidade',600,'roteador firewall'],
-  [/access point|ponto de acesso|wi-?fi|wireless ap|radio outdoor|radio indoor/i,           '320268','UN',1,'unidade',500,'access point wifi'],
-  [/r[aá]dio outdoor|radiolink|ubiquiti|mimo/i,                                             '320268','UN',1,'unidade',800,'radio outdoor'],
-  [/nobreak|no-break|ups |[23456]kva|va nobreak|ups\b/i,                                   '481103','UN',1,'unidade',600,'nobreak ups'],
-  [/bateria vrla|bateria selada|bateria 7ah|12ah|18ah|26ah/i,                              '297526','UN',1,'unidade',80,'bateria vrla'],
-  [/fonte chaveada|fonte 12v|fonte alimenta|power supply/i,                                '322027','UN',1,'unidade',40,'fonte chaveada'],
-  [/sfp|m[oó]dulo gbic|conversor.*m[ií]dia|media converter/i,                             '322027','UN',1,'unidade',60,'conversor midia sfp'],
-  [/rack.*parede|wall rack|rack de parede/i,                                                '322027','UN',1,'unidade',200,'rack parede'],
-  [/cabo utp cat ?6a/i,                                                                    '467549','BOBINA',305,'bobina 305m',95,'cabo utp cat6'],
-  [/cabo utp cat ?6/i,                                                                     '467549','BOBINA',305,'bobina 305m',88,'cabo utp cat6'],
-  [/cabo utp cat ?5/i,                                                                     '467548','BOBINA',305,'bobina 305m',65,'cabo utp cat5'],
-  [/cabo utp|cat6|cat5/i,                                                                  '467549','BOBINA',305,'bobina 305m',88,'cabo utp'],
-  [/fibra .*drop|drop.*fibra|ftth.*fibra|fibra.*flat|cabo.*fibra.*sm/i,                  '348309','BOBINA',1000,'bobina 1000m',350,'fibra optica drop'],
-  [/fibra [oó]ptica|fibra optica/i,                                                        '348309','BOBINA',1000,'bobina 1000m',400,'fibra optica'],
-  [/patch cord|cabo de conex/i,                                                            '445904','UN',1,'unidade',12,'patch cord'],
-  [/keystone|conector rj45|plug rj45/i,                                                    '445904','PCT',100,'pct 100un',18,'keystone rj45'],
-  [/patch panel/i,                                                                         '445904','UN',1,'unidade',85,'patch panel'],
-  [/caixa de emenda|terminador [oó]ptico|splice|fusora/i,                                 '606930','UN',1,'unidade',60,'caixa emenda optica'],
-  [/fita isolante/i,                                                                       '410467','ROLO',10,'rolo 10m',9,'fita isolante'],
-  [/fita autofus[aã]/i,                                                                    '410467','ROLO',5,'rolo 5m',24,'fita autofusao'],
-  [/eletroduto|conduit/i,                                                                  '601200','BARRA',3,'barra 3m',12,'eletroduto'],
-  [/canaleta|calha/i,                                                                      '601200','UN',1,'unidade',15,'canaleta'],
-  [/abra[çc]adeira|braçadeira/i,                                                           '601320','PCT',100,'pct 100un',18,'abraçadeira nylon'],
-  [/parafuso|porca|arruela/i,                                                              '150413','CX',100,'cx 100un',12,'parafuso'],
-  [/bucha nylon/i,                                                                         '150413','PCT',50,'pct 50un',8,'bucha nylon'],
-  [/solda estanho|solda.*lead|solda.*sn/i,                                                '404467','CARRETEL',1,'carretel 500g',35,'solda estanho'],
-  [/[aá]lcool isoprop|isopropil/i,                                                        '348273','GALÃO',5,'galão 5L',65,'alcool isopropilico'],
-  [/desengripante|lubrificante|wd-?40/i,                                                  '348273','UN',1,'unidade',22,'desengripante'],
-  [/dps|supressor|para-raio/i,                                                             '322027','UN',1,'unidade',80,'dps protetor'],
-  [/disjuntor/i,                                                                           '322027','UN',1,'unidade',25,'disjuntor'],
-  [/alto-falante|corneta|driver|tweeter|woofer/i,                                          '298558','UN',1,'unidade',80,'alto-falante'],
-  [/amplificador|amp de [aá]udio/i,                                                        '306291','UN',1,'unidade',250,'amplificador audio'],
-  [/interfone|intercom/i,                                                                  '322027','UN',1,'unidade',180,'interfone ip'],
-  [/telefone ip|voip|sip phone/i,                                                         '322027','UN',1,'unidade',250,'telefone ip voip'],
-  [/multímetro|multimetro/i,                                                               '355368','UN',1,'unidade',90,'multimetro'],
-  [/testador.*cabo|cable tester/i,                                                         '355368','UN',1,'unidade',60,'testador cabo rede'],
-  [/otdr|reflectom/i,                                                                      '355368','UN',1,'unidade',2800,'otdr fibra optica'],
-  [/clivador|cleaver|fusadora|fusora|splitter.*fibra/i,                                   '355368','UN',1,'unidade',400,'clivador fibra'],
-  [/sensor.*temperatura|datalogger|termohigr|sensor.*umidade/i,                           '322027','UN',1,'unidade',120,'sensor temperatura umidade'],
-  [/sensor.*movimento|pir sensor|sensor.*presença/i,                                      '322027','UN',1,'unidade',30,'sensor movimento pir'],
-  [/central.*alarme|painel.*alarme/i,                                                      '322027','UN',1,'unidade',350,'central alarme'],
-  [/sirene|buzzer alarm/i,                                                                 '322027','UN',1,'unidade',45,'sirene alarme'],
-  [/leitor.*rfid|leitor.*biom|biometric/i,                                                '322027','UN',1,'unidade',200,'leitor rfid biometrico'],
-  [/fechadura.*mag|electromagn.*lock|eletrom[aâ]gnet/i,                                  '322027','UN',1,'unidade',150,'fechadura eletromagnetica'],
-  [/controladora.*acesso|access control/i,                                                 '322027','UN',1,'unidade',300,'controladora acesso'],
-  [/cancela|barreira.*veicular/i,                                                          '322027','UN',1,'unidade',1200,'cancela veicular'],
-  [/disco.*rigido|hd sata|hard drive/i,                                                   '322027','UN',1,'unidade',400,'disco rigido sata'],
-  [/filamento.*pla|filamento.*abs|impressora.*3d/i,                                       '322027','UN',1,'kg 1kg',80,'filamento impressora 3d'],
-  [/etiquetadora|label print/i,                                                            '355368','UN',1,'unidade',250,'etiquetadora industrial'],
+// ══════════════════════════════════════════════════════
+// CATMAT POR TIPO (regex → catmat, grupo)
+// ══════════════════════════════════════════════════════
+const CATMAT_DB = [
+  [/alicate bico|bico meia cana/i,            '278666','alicate_bico'],
+  [/alicate corte|corte diagonal/i,            '468615','alicate_corte'],
+  [/alicate press[aã]o/i,                      '468613','alicate_pressao'],
+  [/alicate universal/i,                       '445372','alicate_universal'],
+  [/alicate decapador.*fibra|decapador.*acrilato/i,'357619','alicate_fibra'],
+  [/alicate amper[ií]metro/i,                  '355368','alicate_amper'],
+  [/arco de? serra|mini arco/i,                '215155','arco_serra'],
+  [/l[aâ]mina.*serra|serra.*l[aâ]mina/i,      '311040','lamina_serra'],
+  [/chave inglesa|chave ajust/i,               '602157','chave_inglesa'],
+  [/chave grifo/i,                             '424025','chave_grifo'],
+  [/desempenadeira/i,                          '436485','desempenadeira'],
+  [/esp[aá]tula/i,                             '320819','espatula'],
+  [/chave combinada|combinada.*pec/i,          '330640','chave_combinada'],
+  [/chave.*allen|allen/i,                      '445941','chave_allen'],
+  [/chave.*fenda|phillips/i,                   '445941','chave_fenda'],
+  [/lima (chata|redonda|triangular|plana)/i,   '338129','lima'],
+  [/marreta/i,                                 '377501','marreta'],
+  [/martelete|sds plus/i,                      '444777','martelete'],
+  [/parafusadeira|furadeira.*20v/i,            '444777','parafusadeira'],
+  [/trena/i,                                   '601641','trena'],
+  [/rebitador.*alavanca/i,                     '486503','rebitador'],
+  [/rebitador.*alicate/i,                      '441194','rebitador'],
+  [/trincha|pincel/i,                          '466026','trincha'],
+  [/bolsa.*ferrament|maleta.*ferrament/i,      '601899','bolsa_ferram'],
+  [/jogo.*bits|bits.*ponteiras/i,              '445941','bits'],
+  [/jogo.*soquete|soquetes.*aco/i,             '330640','soquetes'],
+  [/jogo.*pinças|pinça.*antiestát/i,           '422561','pincas'],
+  [/kit.*ferrament/i,                          '601899','kit_ferram'],
+  [/desencapador|decapador.*fio/i,             '357619','desencapador'],
+  [/estilete/i,                                '485372','estilete'],
+  [/luminária.*lupa|lupa.*mesa/i,              '421823','lupa_led'],
+  [/adesivo silicone/i,                        '280791','adesivo_sil'],
+  [/arame galvanizado/i,                       '242301','arame'],
+  [/cadeado/i,                                 '244932','cadeado'],
+  [/cola pva/i,                                '303971','cola_pva'],
+  [/disco (de )?corte/i,                       '377362','disco_corte'],
+  [/disco flap/i,                              '475834','disco_flap'],
+  [/espuma expansiva|espuma pu/i,              '389890','espuma_pu'],
+  [/lixa madeira.*p[0-9]+|lixa.*massa.*p[0-9]+/i,'293863','lixa_madeira'],
+  [/lixa ferro.*p[0-9]+|lixa.*p[0-9]+.*ferro/i,'407789','lixa_ferro'],
+  [/lixa (d.?[aá]gua|water|wet).*p[0-9]+/i,  '263678','lixa_agua'],
+  [/lixa (seco|dry).*p[0-9]+/i,               '385147','lixa_seco'],
+  [/parafuso.*fibrocimento/i,                  '368937','parafuso_fib'],
+  [/parafuso.*(autoat|auto-at|m[0-9])|parafuso.*sextavado/i,'150413','parafuso'],
+  [/prego (galvanizado|liso)/i,                '333252','prego'],
+  [/compensado (pinus|naval|resinado)/i,       '370600','compensado'],
+  [/mdf [0-9]+mm|chapa mdf/i,                 '370600','mdf'],
+  [/madeira (pinus|cedro|balsa)/i,             '370585','madeira'],
+  [/acr[ií]lico|chapa acrilico/i,              '370699','acrilico'],
+  [/selante|adesivo pu/i,                      '313052','selante_pu'],
+  [/aguarr[aá]s/i,                             '429924','aguarras'],
+  [/thinner|tiner/i,                           '259734','thinner'],
+  [/estireno|solvente resina/i,                '407439','estireno'],
+  [/verniz/i,                                  '289790','verniz'],
+  [/esmalte (sint[eé]tico|sintetico)/i,        '289790','esmalte'],
+  [/tinta (ep[oó]xi|epoxi)/i,                 '289790','tinta_epoxi'],
+  [/anticorrosivo|zarcão|primer.*anti/i,       '248983','anticorrosivo'],
+  [/primer/i,                                  '248983','primer'],
+  [/tinta|spray.*(tinta|automotivo)/i,         '289790','tinta'],
+  [/manta fibra de vidro|manta fibra/i,        '458189','fibra_manta'],
+  [/resina poli[eé]ster/i,                     '380513','resina_pol'],
+  [/gel coat/i,                                '380513','gel_coat'],
+  [/catalisador.*mekp|mekp/i,                 '464805','catalisador'],
+  [/fita crepe/i,                              '278972','fita_crepe'],
+  [/fita isolante/i,                           '410467','fita_isolante'],
+  [/fita autofus[aã]o/i,                       '410467','fita_autofusao'],
+  [/papel kraft/i,                             '391483','papel_kraft'],
+  [/rolo.*(espuma|foam)/i,                     '396242','rolo_espuma'],
+  [/rolo.*(l[aã]|bernina|epoxi)/i,            '404276','rolo_la'],
+  [/filtro.*respirador|respirador.*vapores/i,  '377790','epi_resp'],
+  [/estopa/i,                                  '395290','estopa'],
+  [/pano.*descart[aá]vel|pano.*limpeza/i,     '395290','pano_desc'],
+  [/coador.*tinta/i,                           '605161','coador'],
+  [/copo.*catal[ií]se|copo.*250ml/i,          '452371','copo_catal'],
+  [/massa poli[eé]ster|massa automotiva|massa corrida/i,'240495','massa'],
+  [/filamento (pla|abs|petg)/i,               '370699','filamento_3d'],
+  // CFTV / REDES / ELETRÔNICA
+  [/c[aâ]mera.*ip|nvr|dvr|gravador.*video.*rede|gravador.*canal/i,'322027','cam_nvr'],
+  [/c[aâ]mera.*speed dome|speed dome/i,       '322027','cam_speedome'],
+  [/switch.*(porta|gigabit|100|1000)/i,        '320268','switch'],
+  [/roteador|access point|wi.?fi|ap\b/i,       '320268','roteador_ap'],
+  [/r[aá]dio.*(outdoor|5ghz|2.4ghz)/i,        '320268','radio_outdoor'],
+  [/nobreak|no.break|ups\b|nobreak.*rack|nobreak.*online/i,'481103','nobreak'],
+  [/bateria.*vrla|bateria.*selada/i,           '297526','bateria'],
+  [/cabo utp.*(cat ?6a)/i,                    '467549','cabo_cat6a'],
+  [/cabo utp.*(cat ?[56])/i,                  '467548','cabo_cat5'],
+  [/fibra [oó]ptica|fibra.*drop/i,             '348309','fibra_optica'],
+  [/patch (cord|panel)|keystone/i,             '445904','patch'],
+  [/eletroduto pvc.*rig[ií]do|eletroduto.*rígido/i,'601200','eletroduto_pvc'],
+  [/eletroduto galvanizado/i,                  '601200','eletroduto_galv'],
+  [/eletroduto.*flex|conduíte corrugado|conduíte.*flex/i,'601200','conduíte_flex'],
+  [/canaleta/i,                                '601200','canaleta'],
+  [/condulete/i,                               '601200','condulete'],
+  [/curva 90.*roscável|curva.*eletroduto/i,    '601200','curva_eletroduto'],
+  [/luva.*eletroduto/i,                        '601200','luva_eletroduto'],
+  [/bucha.*arruela.*eletroduto/i,              '601200','bucha_eletroduto'],
+  [/unidut|box reto.*galv/i,                   '601200','unidut'],
+  [/trilho din/i,                              '601320','trilho_din'],
+  [/suporte.*trilho din/i,                     '601320','suporte_din'],
+  [/abraçadeira (metálica|tipo d)/i,           '601320','abracadeira_met'],
+  [/abraçadeira nylon/i,                       '601320','abracadeira_ny'],
+  [/tomada.*sobrepor/i,                        '268310','tomada'],
+  [/filtro de linha|protetor.*surto|filtro.*tomada/i,'268310','filtro_linha'],
+  [/adaptador.*tomada|benjamin/i,              '268310','adaptador_tomada'],
+  [/disjuntor/i,                               '322027','disjuntor'],
+  [/contator/i,                                '322027','contator'],
+  [/dps|dispositivo.*surto/i,                  '322027','dps'],
+  [/microfone/i,                               '338886','microfone'],
+  [/alto.falante|corneta/i,                    '298558','alto_falante'],
+  [/amplificador.*som|amplificador.*ambiente/i,'306291','amplificador'],
+  [/mesa de som|mesa.*canal.*som/i,            '470899','mesa_som'],
+  [/rack de parede|rack.*parede/i,             '322027','rack_parede'],
+  [/patch panel/i,                             '445904','patch_panel'],
+  [/chassi.*slot|chassi.*rack/i,               '322027','chassi'],
+  [/conversor.*media|transceptor.*fibra|sfp|balun/i,'322027','conversor'],
+  [/caixa hermética|caixa.*cftv.*poste/i,      '322027','caixa_herm'],
+  [/caixa (plástica|vedada).*ip[0-9]/i,        '322027','caixa_ip66'],
+  [/caixa.*passagem|caixa.*sobrepor/i,         '322027','caixa_passagem'],
+  [/caixa.*montagem.*elétrica|caixa.*aço.*sobrepor/i,'601200','caixa_eletrica'],
+  [/monitor.*temperatura.*umidade|sensor.*temperatura/i,'322027','monitor_temp'],
+  [/fonte.*chaveada|fonte.*alimentação|fonte.*bancada/i,'322027','fonte_chaveada'],
+  [/fonte.*redundante/i,                       '322027','fonte_redund'],
+  [/nobreak|ups.*rack/i,                       '481103','nobreak'],
+  [/hd (sata|externo)|disco.*sata|storage/i,   '322027','hd_sata'],
+  [/cabo hdmi/i,                               '467548','cabo_hdmi'],
+  [/cabo.*elétrico pp|cabo pp\b/i,             '467548','cabo_pp'],
+  [/conector rj45/i,                           '445904','rj45'],
+  [/terminador.*óptico|fusão.*fibra/i,         '348309','term_fibra'],
+  [/passador.*fio|alma.*aço.*metro/i,          '348309','passador_fio'],
+  [/caneta.*laser.*fibra|caneta.*óptica|vfl\b/i,'355368','caneta_laser'],
+  [/testador.*cftv|testador.*multifunç/i,      '355368','testador_cftv'],
+  [/osciloscópio/i,                            '355368','osciloscópio'],
+  [/fonte.*bancada.*ajustável|bancada.*30v/i,  '355368','fonte_bancada'],
+  [/telefone ip|voip/i,                        '320268','telefone_ip'],
+  [/teclado.*mouse|mouse.*teclado/i,           '322027','teclado_mouse'],
+  [/solda estanho|solda.*carretel/i,           '404467','solda'],
+  [/álcool isopropílico|isopropílico/i,        '348273','alcool_iso'],
+  [/capacitor.*microondas|kit.*capacitor/i,    '322027','capacitor'],
+  [/fusível (vidro|cerâmico)/i,                '601320','fusivel'],
+  [/parafuso.*sextavado.*porca|parafuso m[0-9].*porca/i,'150413','parafuso_sext'],
 ];
 
-// ═══════════════════════════════════════════════════════════════
-// NORMALIZAÇÃO
-// ═══════════════════════════════════════════════════════════════
-function norm(s){
-  return String(s||'').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-    .replace(/[^\w\s]/g,' ').trim();
+function classificar(entrada) {
+  const e = entrada.toLowerCase();
+  for (const [re, catmat, grupo] of CATMAT_DB) {
+    if (re.test(e)) return { catmat, grupo };
+  }
+  return { catmat: '---', grupo: 'outros' };
 }
 
-// ═══════════════════════════════════════════════════════════════
-// IDENTIFICAÇÃO DE PRODUTO
-// ═══════════════════════════════════════════════════════════════
-function identificarProduto(entrada) {
-  const n = norm(entrada);
-  
-  // Tentar extrair modelo de URL ou texto
-  const urlMatch = entrada.match(/https?:\/\/[^\s]+/);
-  let modelo = null;
-  let tipo = 'TEXTO';
-  
-  if(urlMatch) {
-    tipo = 'URL';
-    const url = urlMatch[0];
-    // Extrair slug do produto da URL
-    const slug = url.split('/').filter(s=>s.length>3).pop() || '';
-    modelo = slug.replace(/-/g,' ').replace(/\.[^/.]+$/,'').slice(0,80);
-  } else {
-    // Tentar extrair código de modelo (padrão alfanumérico)
-    const modeloMatch = entrada.match(/\b([A-Z]{2,6}[-_]?\d{2,6}[A-Z0-9\-]*)\b/i);
-    if(modeloMatch) {
-      modelo = modeloMatch[1];
-      tipo = 'MODELO';
-    }
+const PRECO_REF = {
+  'cam_nvr':450,'cam_speedome':5000,'switch':400,'roteador_ap':300,'radio_outdoor':1200,
+  'nobreak':1100,'bateria':80,'cabo_cat5':88,'cabo_cat6a':120,'fibra_optica':380,
+  'patch':45,'eletroduto_pvc':12,'eletroduto_galv':15,'conduíte_flex':18,'canaleta':20,
+  'condulete':35,'curva_eletroduto':8,'luva_eletroduto':5,'bucha_eletroduto':3,'unidut':12,
+  'trilho_din':35,'suporte_din':8,'abracadeira_met':18,'abracadeira_ny':10,
+  'tomada':20,'filtro_linha':75,'adaptador_tomada':20,'disjuntor':25,'contator':900,'dps':110,
+  'microfone':455,'alto_falante':760,'amplificador':4182,'mesa_som':1389,
+  'rack_parede':350,'patch_panel':150,'chassi':800,'conversor':540,'caixa_herm':250,
+  'caixa_ip66':90,'caixa_passagem':60,'caixa_eletrica':200,'monitor_temp':3400,
+  'fonte_chaveada':180,'fonte_redund':600,'hd_sata':800,'cabo_hdmi':60,'cabo_pp':18,
+  'rj45':45,'term_fibra':300,'passador_fio':80,'caneta_laser':400,'testador_cftv':1800,
+  'osciloscópio':3000,'fonte_bancada':800,'telefone_ip':450,'teclado_mouse':120,
+  'solda':35,'alcool_iso':50,'capacitor':80,'fusivel':12,'parafuso_sext':35,
+  'alicate_bico':85,'alicate_corte':50,'alicate_pressao':77,'alicate_universal':59,
+  'alicate_fibra':180,'alicate_amper':250,'arco_serra':34,'lamina_serra':32,
+  'chave_inglesa':60,'chave_grifo':62,'desempenadeira':20,'espatula':20,
+  'chave_combinada':450,'chave_allen':55,'chave_fenda':50,'lima':50,'marreta':40,
+  'martelete':800,'parafusadeira':600,'trena':30,'rebitador':100,'trincha':25,
+  'bolsa_ferram':80,'bits':55,'soquetes':450,'pincas':50,'kit_ferram':450,
+  'desencapador':60,'estilete':29,'lupa_led':150,
+  'adesivo_sil':54,'arame':50,'cadeado':35,'cola_pva':45,'disco_corte':20,
+  'disco_flap':12,'espuma_pu':55,'lixa_madeira':66,'lixa_ferro':165,
+  'lixa_agua':32,'lixa_seco':20,'parafuso_fib':144,'parafuso':16,'prego':15,
+  'compensado':110,'mdf':140,'madeira':40,'acrilico':60,'selante_pu':89,
+  'aguarras':50,'thinner':90,'estireno':48,'verniz':120,'esmalte':80,
+  'tinta_epoxi':320,'anticorrosivo':135,'primer':115,'tinta':160,
+  'fibra_manta':70,'resina_pol':100,'gel_coat':95,'catalisador':18,
+  'massa':100,'fita_crepe':20,'fita_isolante':20,'fita_autofusao':35,
+  'papel_kraft':185,'rolo_espuma':10,'rolo_la':22,'epi_resp':85,'estopa':20,
+  'pano_desc':35,'coador':18,'copo_catal':6,'filamento_3d':180,'outros':50,
+};
+
+// ══════════════════════════════════════════════════════
+// LIMPEZA DE DESCRIÇÃO (remove specs concatenadas)
+// ══════════════════════════════════════════════════════
+function limparDesc(desc) {
+  if (!desc) return '';
+  desc = String(desc).trim();
+  // Corta onde as specs técnicas começam coladas ao nome do produto
+  const specPat = /(Corrente|Tensão|Potência|Capacidade|Dimensões|Material|Aplicação|Características|Ref:|REF:|Modelo|Resolução|Alimentação|Interface|Proteção|Especificações|Suporte|Recurso|Compatibilidade|Limites|Entradas|Saídas|Tecnologia|Formato|Conexão|Comprimento|Cor:|Tipo:|\bRef\b)/;
+  const m = desc.match(specPat);
+  if (m && m.index > 15) desc = desc.slice(0, m.index).trim();
+  // Remove referência inline tipo "REF: XX-YYYY"
+  desc = desc.replace(/\s+(REF\s*[:–]\s*\S+|Ref\s*[:–]\s*\S+)$/i, '').trim();
+  // Corta em 120 chars na última palavra
+  if (desc.length > 120) {
+    const cut = desc.slice(0, 120);
+    const sp = cut.lastIndexOf(' ');
+    desc = sp > 20 ? cut.slice(0, sp) : cut;
   }
-  
-  const textoParaBusca = modelo || entrada;
-  
-  // Classificar pelo catálogo
-  for(const [re, catmat, un, embQtd, embDescr, vmercEstim, kwPncp] of CATALOGO) {
-    if(re.test(textoParaBusca) || re.test(n)) {
-      return {catmat, un, embQtd, embDescr, vmercEstim, kwPncp, tipo, modelo,
-              alerta: false, obs: ''};
-    }
-  }
-  
-  return {catmat:'---', un:'UN', embQtd:1, embDescr:'unidade', vmercEstim:0,
-          kwPncp: textoParaBusca.slice(0,40), tipo, modelo,
-          alerta: true, obs:'⚠ CATMAT não identificado — revisar'};
+  return desc.toUpperCase();
 }
 
-// ═══════════════════════════════════════════════════════════════
-// PARSER DO PEDIDO
-// ═══════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+// IMPORT XLSX
+// ══════════════════════════════════════════════════════
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) processXLSX(f);
+}
+function handleFileSelect(inp) {
+  if (inp.files[0]) processXLSX(inp.files[0]);
+}
+
+async function processXLSX(file) {
+  try {
+    const ab = await file.arrayBuffer();
+    const wb = XLSX.read(ab, { type: 'array' });
+
+    // Preferir SCRIPT_CONFIG, fallback para primeira aba
+    const sheetName = wb.SheetNames.includes('SCRIPT_CONFIG')
+      ? 'SCRIPT_CONFIG'
+      : wb.SheetNames.includes('MAPA_COMPARATIVO')
+      ? 'MAPA_COMPARATIVO' : wb.SheetNames[0];
+
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    // Encontrar linha de cabeçalho (que contém 'Nº')
+    let hIdx = rows.findIndex(r => String(r[0]).trim() === 'Nº' || String(r[1]).trim() === 'Nº');
+    if (hIdx < 0) hIdx = 1;
+
+    const hdr = rows[hIdx].map(h => String(h).trim());
+    const c = {
+      num:  hdr.findIndex(h => h === 'Nº'),
+      cat:  hdr.findIndex(h => h.startsWith('CATMAT')),
+      desc: hdr.findIndex(h => h.startsWith('DESCRIÇÃO')),
+      un:   hdr.indexOf('UN'),
+      vm:   hdr.findIndex(h => h.includes('V.MERCADO') || h.includes('V. MERCADO') || h.includes('MERCADO')),
+    };
+
+    const overhead = +document.getElementById('overhead').value || 30;
+    G.itens = [];
+    let sem = 0;
+
+    for (let i = hIdx + 1; i < rows.length; i++) {
+      const r = rows[i];
+      const num = r[c.num];
+      if (!num || isNaN(+num)) continue;
+      const rawDesc = String(r[c.desc] || '').trim();
+      if (!rawDesc || rawDesc === '–' || rawDesc === '-') continue;
+
+      const desc = limparDesc(rawDesc);
+      const catRaw = String(r[c.cat] || '').trim().replace(/\.0$/, '');
+      const catXLSX = catRaw && catRaw !== 'NaN' && catRaw !== '' ? catRaw : null;
+
+      const cls = catXLSX ? { catmat: catXLSX, grupo: 'xlsx' } : classificar(desc);
+      if (!catXLSX) sem++;
+
+      const un = String(r[c.un] || 'UN').trim() || 'UN';
+      const vmerc = parseFloat(r[c.vm]) || 50;
+      const teto = vmerc * (1 + overhead / 100);
+
+      G.itens.push({
+        num: +num, entrada: desc, rawDesc, qtd: 1,
+        catmat: cls.catmat, grupo: cls.grupo, un,
+        vmerc, teto, overhead,
+        pncpStatus: 'pendente', pncpN: 0, mediana: null, cv: null, fontes: [],
+        fromXLSX: true,
+      });
+    }
+
+    G.fromXLSX = true;
+    const st = document.getElementById('import-status');
+    st.style.display = 'block';
+    st.innerHTML = `<span class="ok">✓</span> <b>${file.name}</b> — aba <b>${sheetName}</b> — <span class="ok">${G.itens.length} itens</span> | sem CATMAT: <span class="${sem?'warn':'ok'}">${sem}</span>`;
+    document.getElementById('import-pill').style.display = 'inline-block';
+
+    renderMapa();
+    renderFinal();
+    setBadge(1, G.itens.length);
+    updateAIPanel();
+    aba('mapa');
+
+  } catch(err) {
+    const st = document.getElementById('import-status');
+    st.style.display = 'block';
+    st.innerHTML = `<span class="err">✗ Erro ao ler xlsx: ${err.message}</span>`;
+    console.error(err);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// PARSER ENTRADA MANUAL
+// ══════════════════════════════════════════════════════
 function parsePedido(txt) {
-  const lines = txt.split('\n').map(l=>l.trim()).filter(l=>l && !l.startsWith('#'));
+  const linhas = txt.split('\n').map(l=>l.trim()).filter(l=>l && !l.startsWith('#'));
   const itens = [];
-  
-  for(const line of lines) {
-    let qtd = 1, entrada = line;
-    
-    // Formato: QTD | ITEM
-    const m1 = line.match(/^(\d+)\s*[|:]\s*(.+)$/);
-    if(m1) { qtd = parseInt(m1[1]); entrada = m1[2].trim(); }
-    else {
-      // Formato: QTD ITEM (número no início)
-      const m2 = line.match(/^(\d+)\s+(.+)$/);
-      if(m2 && parseInt(m2[1]) < 10000) { qtd = parseInt(m2[1]); entrada = m2[2].trim(); }
-    }
-    
-    itens.push({qtd, entrada});
+  for (const linha of linhas) {
+    let qtd = 1, entrada = linha;
+    const m = linha.match(/^(\d+)\s*[|:]\s*(.+)$/);
+    if (m) { qtd = +m[1]; entrada = m[2].trim(); }
+    else { const m2 = linha.match(/^(\d+)\s+(.+)$/); if (m2 && +m2[1]<10000) { qtd=+m2[1]; entrada=m2[2].trim(); } }
+    itens.push({ qtd, entrada: limparDesc(entrada) || entrada.toUpperCase() });
   }
   return itens;
 }
 
-// ═══════════════════════════════════════════════════════════════
-// PROCESSAR PEDIDO
-// ═══════════════════════════════════════════════════════════════
-function processarPedido() {
-  const txt = document.getElementById('pedido-txt').value.trim();
-  if(!txt) { alert('Cole o pedido na área de texto.'); return; }
-  
-  const overhead = parseInt(document.getElementById('overhead').value)||30;
+async function processar() {
+  const txt = document.getElementById('txt-pedido').value.trim();
+  if (!txt) { alert('Cole o pedido na área de texto.'); return; }
+  const overhead = +document.getElementById('overhead').value || 30;
   const raw = parsePedido(txt);
-  if(!raw.length) { alert('Nenhum item encontrado. Verifique o formato.'); return; }
-  
-  log(''); // limpar
-  logMsg(`Processando ${raw.length} linhas...`, 'info');
-  
-  S.itens = [];
-  const mapa = {}; // catmat+kw → índice (para consolidar similares)
-  
-  for(let i=0; i<raw.length; i++) {
-    const {qtd, entrada} = raw[i];
-    const info = identificarProduto(entrada);
-    
-    // Quantidade otimizada para embalagem
-    const {embQtd} = info;
-    let qtdOtm = qtd;
-    let conversa = `Unidade: ${info.un}`;
-    if(embQtd > 1) {
-      qtdOtm = Math.ceil(qtd / embQtd);
-      const excedente = qtdOtm*embQtd - qtd;
-      conversa = `Pedido: ${qtd} un → ${qtdOtm} ${info.un} (${info.embDescr}). Excedente: ${excedente} un.`;
-    }
-    
-    // Chave de consolidação
-    const chave = info.catmat + '_' + norm(info.kwPncp).split(' ').slice(0,2).join('_');
-    
-    if(chave in mapa && info.catmat !== '---') {
-      const idx = mapa[chave];
-      S.itens[idx].qtdSol += qtd;
-      S.itens[idx].qtdOtm += qtdOtm;
-      S.itens[idx].itensOrigem.push(i+1);
-      S.itens[idx].obs += ` | Consolidado c/ linha ${i+1}.`;
-    } else {
-      const idx = S.itens.length;
-      mapa[chave] = idx;
-      S.itens.push({
-        num: idx+1,
-        entrada, qtdSol: qtd, qtdOtm, un: info.un,
-        conversa, catmat: info.catmat,
-        kwPncp: info.kwPncp,
-        tipo: info.tipo, modelo: info.modelo,
-        vmercEstim: info.vmercEstim,
-        alerta: info.alerta, obs: info.obs,
-        itensOrigem: [i+1],
-        overhead,
-        // PNCP
-        pncpStatus: 'pendente',
-        pncpN: 0, pncpMediana: null, pncpMedia: null,
-        pncpMin: null, pncpMax: null, pncpCV: null,
-        pncpFontes: [],
-      });
-    }
-    
-    logMsg(`[${i+1}/${raw.length}] ${info.catmat} | ${entrada.slice(0,50)}${info.alerta?' ⚠':''}`, info.alerta?'warn':'ok');
+  if (!raw.length) { alert('Nenhum item encontrado.'); return; }
+
+  const log = document.getElementById('log1');
+  log.style.display = 'block';
+  log.innerHTML = '';
+  logC('log1', `Processando ${raw.length} itens...`, 'info');
+
+  G.itens = []; G.fromXLSX = false;
+  document.getElementById('import-pill').style.display = 'none';
+
+  for (let i = 0; i < raw.length; i++) {
+    const { qtd, entrada } = raw[i];
+    const { catmat, grupo } = classificar(entrada);
+    const vmerc = PRECO_REF[grupo] || 50;
+    const teto = vmerc * (1 + overhead / 100);
+    G.itens.push({
+      num: i+1, entrada, rawDesc: entrada, qtd, catmat, grupo, un:'UN',
+      vmerc, teto, overhead,
+      pncpStatus:'pendente', pncpN:0, mediana:null, cv:null, fontes:[], fromXLSX:false,
+    });
+    logC('log1', `[${i+1}] ${catmat} | ${grupo} | ${entrada.slice(0,60)}`, catmat==='---'?'warn':'ok');
   }
-  
-  // Renumerar
-  S.itens.forEach((it,i)=>it.num=i+1);
-  
-  logMsg(`Processado: ${S.itens.length} itens únicos (${raw.length} linhas de entrada)`, 'ok');
-  document.getElementById('log').style.display='block';
-  
-  renderClassi();
-  renderTabela();
-  aba('classi');
+
+  renderMapa(); renderFinal();
+  setBadge(1, G.itens.length);
+  updateAIPanel();
+  aba('mapa');
 }
 
-// ═══════════════════════════════════════════════════════════════
-// RENDER CLASSIFICAÇÃO
-// ═══════════════════════════════════════════════════════════════
-function renderClassi() {
-  const sem = S.itens.filter(it=>it.catmat==='---').length;
-  const alertas = S.itens.filter(it=>it.alerta).length;
-  
-  let html = `<div class="muted" style="margin-bottom:8px;font-size:13px">
-    ${S.itens.length} itens | 
-    <span class="${sem?'warn':'ok'}">${sem} sem CATMAT</span> | 
-    <span class="${alertas?'warn':'ok'}">${alertas} para revisar</span>
-  </div>`;
-  
-  html += `<div style="overflow-x:auto"><table class="tbl">
-    <thead><tr>
-      <th>#</th><th>CATMAT</th><th>UN</th><th>QTD SOL</th><th>QTD OTM</th>
-      <th>ENTRADA ORIGINAL</th><th>KW PNCP</th><th>STATUS</th><th>OBS</th>
-    </tr></thead><tbody>`;
-  
-  for(const it of S.itens) {
-    const st = it.alerta ? `<span class="badge err">REVISAR</span>` : `<span class="badge ok">OK</span>`;
+// ══════════════════════════════════════════════════════
+// RENDER MAPA
+// ══════════════════════════════════════════════════════
+function renderMapa() {
+  if (!G.itens.length) return;
+  const sem = G.itens.filter(it => it.catmat === '---').length;
+  document.getElementById('mapa-stats').textContent =
+    `${G.itens.length} itens · sem CATMAT: ${sem}`;
+
+  let html = `<div class="tbl-wrap"><table>
+    <tr><th>#</th><th>CATMAT</th><th>GRUPO</th><th style="min-width:260px">DESCRIÇÃO</th>
+    <th>QTD</th><th>UN</th><th>V.MERC</th><th>TETO (+${G.itens[0]?.overhead||30}%)</th><th>ORIGEM</th></tr>`;
+
+  for (const it of G.itens) {
+    const isSem = it.catmat === '---';
     html += `<tr>
       <td class="ctr dim">${it.num}</td>
-      <td class="ctr"><input value="${escH(it.catmat)}" style="width:80px" 
-          onchange="S.itens[${it.num-1}].catmat=this.value;renderTabela()"></td>
-      <td class="ctr"><input value="${escH(it.un)}" style="width:50px"
-          onchange="S.itens[${it.num-1}].un=this.value"></td>
-      <td class="ctr">${it.qtdSol}</td>
-      <td class="ctr">${it.qtdOtm}</td>
-      <td style="max-width:250px;word-break:break-all;font-size:12px">${escH(it.entrada.slice(0,120))}</td>
-      <td><input value="${escH(it.kwPncp)}" style="width:150px;font-size:13px"
-          onchange="S.itens[${it.num-1}].kwPncp=this.value"></td>
-      <td class="ctr">${st}</td>
-      <td style="font-size:12px;color:var(--y)">${escH(it.obs)}</td>
+      <td class="ctr"><input value="${esc(it.catmat)}" style="width:78px;font-size:14px"
+        onchange="G.itens[${it.num-1}].catmat=this.value;renderFinal();updateAIPanel()"></td>
+      <td style="font-size:12px;color:var(--fg2)">${esc(it.grupo)}</td>
+      <td style="font-size:13px">
+        <input value="${esc(it.entrada)}" style="width:100%;min-width:200px;font-size:13px"
+          onchange="G.itens[${it.num-1}].entrada=this.value">
+      </td>
+      <td class="ctr"><input type="number" value="${it.qtd}" style="width:50px;text-align:center"
+        onchange="G.itens[${it.num-1}].qtd=+this.value"></td>
+      <td class="ctr">${esc(it.un)}</td>
+      <td class="num">R$${it.vmerc.toFixed(2)}</td>
+      <td class="num ok">R$${it.teto.toFixed(2)}</td>
+      <td class="ctr"><span class="tag ${isSem?'tag-warn':it.fromXLSX?'tag-info':'tag-ok'}">${isSem?'SEM CAT':it.fromXLSX?'xlsx':'ok'}</span></td>
     </tr>`;
   }
-  
-  html += `</tbody></table></div>`;
-  html += `<div style="margin-top:10px;display:flex;gap:8px">
-    <button class="g" onclick="aba('pncp');pesquisarTodos()">▶ BUSCAR PNCP →</button>
-    <button onclick="aba('tabela')">ver tabela →</button>
-  </div>`;
-  
-  document.getElementById('classi-table-wrap').innerHTML = html;
+  html += '</table></div>';
+  document.getElementById('mapa-wrap').innerHTML = html;
 }
 
-// ═══════════════════════════════════════════════════════════════
-// PNCP — BUSCA PÚBLICA
-// ═══════════════════════════════════════════════════════════════
-async function pncpFetch(path) {
-  try {
-    const r = await fetch(PNCP + path, {headers:{'Accept':'application/json'}});
-    if(!r.ok) return null;
-    return await r.json();
-  } catch { return null; }
+function updateAIPanel() {
+  const sem = G.itens.filter(it => it.catmat === '---').length;
+  document.getElementById('ai-sem-count').textContent = sem;
+  const panel = document.getElementById('ai-panel');
+  if (G.itens.length > 0) panel.classList.add('visible');
+  else panel.classList.remove('visible');
 }
 
-function normBusca(s) {
-  return String(s||'').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-}
+// ══════════════════════════════════════════════════════
+// AI — SUGESTÃO CATMAT EM BATCH
+// ══════════════════════════════════════════════════════
+async function sugerirCATMATBatch() {
+  if (!G.apiKey) {
+    alert('Configure a Claude API Key em ⚙ config antes de usar o assistente AI.');
+    return;
+  }
+  const semCatmat = G.itens.filter(it => it.catmat === '---' || !it.catmat);
+  if (!semCatmat.length) { alert('Todos os itens já têm CATMAT.'); return; }
 
-function matchKw(texto, kws) {
-  const t = normBusca(texto);
-  return kws.every(k => t.includes(normBusca(k)));
-}
+  const btn = document.getElementById('btn-ai-catmat');
+  btn.disabled = true;
+  document.getElementById('ai-status').textContent = `Processando ${semCatmat.length} itens...`;
+  document.getElementById('log-ai').style.display = 'block';
+  logC('log-ai', `Enviando ${semCatmat.length} itens ao Claude...`, 'info');
 
-function matchKwAny(texto, kws) {
-  const t = normBusca(texto);
-  return kws.some(k => t.includes(normBusca(k)));
-}
+  // Processar em lotes de 30 para respeitar max_tokens
+  const LOTE = 30;
+  let ok = 0;
+  for (let s = 0; s < semCatmat.length; s += LOTE) {
+    const lote = semCatmat.slice(s, s + LOTE);
+    const payload = lote.map(it => ({ idx: G.itens.indexOf(it), desc: it.entrada.slice(0, 180) }));
 
-async function buscarPrecosItem(item) {
-  const periodo = parseInt(document.getElementById('periodo').value)||12;
-  const modal   = document.getElementById('modalidade').value;
-  
-  const hoje = new Date();
-  const inicio = new Date(hoje);
-  inicio.setMonth(inicio.getMonth() - periodo);
-  const dtI = inicio.toISOString().slice(0,10).replace(/-/g,'');
-  const dtF = hoje.toISOString().slice(0,10).replace(/-/g,'');
-  
-  const kwObj  = normBusca(item.kwPncp).split(/\s+/).filter(w=>w.length>3).slice(0,2);
-  const kwItem = normBusca(item.kwPncp).split(/\s+/).filter(w=>w.length>2);
-  
-  if(!kwObj.length) return [];
-  
-  // PNCP exige codigoModalidadeContratacao; "Todas" ("") varre pregão(6)+dispensa(8).
-  const modalidades = modal ? [modal] : ['6','8'];
-  let precos = [];
-
-  for(const mc of modalidades) {
-    if(S.pararFlag || precos.length>=60) break;
-    const base = `/api/consulta/v1/contratacoes/publicacao?dataInicial=${dtI}&dataFinal=${dtF}&tamanhoPagina=50&codigoModalidadeContratacao=${mc}`;
-
-    for(let pg=1; pg<=6 && precos.length<60; pg++) {
-      if(S.pararFlag) break;
-      const d = await pncpFetch(`${base}&pagina=${pg}`);
-      if(!d||!d.data||!d.data.length) break;
-
-      for(const comp of d.data) {
-        if(S.pararFlag) break;
-        const obj = comp.objetoCompra||'';
-        // objetoCompra é resumo genérico ("aquisição de material..."); exigir TODAS as
-        // palavras zerava a busca. Aceita se QUALQUER palavra bate; filtro fino é it.descricao.
-        if(kwObj.length && !matchKwAny(obj, kwObj)) continue;
-
-        const {cnpj} = comp.orgaoEntidade || {};
-        const ano = comp.anoCompra;
-        const seq = comp.sequencialCompra;
-        if(!cnpj||!ano||!seq) continue;
-
-        const itens = await pncpFetch(`/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/itens`);
-        if(!Array.isArray(itens)) continue;
-
-        for(const it of itens) {
-          if(!matchKw(it.descricao||'', kwItem)) continue;
-          if(!it.temResultado) continue;
-
-          const res = await pncpFetch(`/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${seq}/itens/${it.numeroItem}/resultados`);
-          if(!Array.isArray(res)) continue;
-
-          for(const r of res) {
-            const vu = r.valorUnitarioHomologado;
-            if(vu && vu > 0) {
-              precos.push({
-                vu, desc: it.descricao||'', catmat: it.catalogoCodigoItem||'-',
-                un: it.unidadeMedida||'-', qtd: r.quantidadeHomologada||1,
-                fornec: r.nomeRazaoSocialFornecedor||'-',
-                data: comp.dataPublicacaoPncp||'', orgao: comp.orgaoEntidade?.razaoSocial||'',
-                srp: comp.srp, numCtrl: comp.numeroControlePNCP||''
-              });
-            }
-          }
-          if(precos.length >= 60) break;
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': G.apiKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: `Você é especialista em CATMAT (Catálogo de Materiais do governo federal brasileiro). Para cada item, forneça o código CATMAT de 6 dígitos mais específico. Retorne SOMENTE JSON válido, sem markdown ou texto extra, no formato: [{"idx":N,"catmat":"XXXXXX"},...]\n\nItens:\n${JSON.stringify(payload)}`
+          }]
+        })
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const d = await resp.json();
+      const txt = d.content?.filter(c => c.type === 'text').map(c => c.text).join('') || '';
+      const clean = txt.replace(/```json|```/g, '').trim();
+      const sug = JSON.parse(clean);
+      for (const s of sug) {
+        if (s.catmat && s.idx >= 0 && s.idx < G.itens.length) {
+          G.itens[s.idx].catmat = String(s.catmat).replace(/\D/g, '').slice(0, 6);
+          if (G.itens[s.idx].grupo === 'outros') G.itens[s.idx].grupo = 'ai';
+          ok++;
         }
-        if(precos.length >= 60) break;
       }
-      if(!d.paginasRestantes) break;
+      logC('log-ai', `Lote ${Math.ceil((s+LOTE)/LOTE)}: ${sug.length} sugestões aplicadas`, 'ok');
+    } catch(e) {
+      logC('log-ai', `Erro no lote: ${e.message}`, 'err');
     }
   }
-  return precos;
+
+  document.getElementById('ai-status').textContent = `${ok} CATMATs sugeridos`;
+  btn.disabled = false;
+  renderMapa(); renderFinal(); updateAIPanel();
 }
 
-function calcularEstatisticas(precos) {
-  if(!precos.length) return null;
-  const vals = precos.map(p=>p.vu).sort((a,b)=>a-b);
-  const n = vals.length;
-  const mid = Math.floor(n/2);
-  const mediana = n%2===0 ? (vals[mid-1]+vals[mid])/2 : vals[mid];
-  const media = vals.reduce((a,b)=>a+b,0)/n;
-  const dp = Math.sqrt(vals.reduce((s,v)=>(s+(v-media)**2),0)/n);
-  
-  // Filtrar outliers
-  const validos = vals.filter(v => v>=mediana*0.3 && v<=mediana*3.0);
-  const med2 = validos.length ? validos[Math.floor(validos.length/2)] : mediana;
-  const cv = media>0 ? dp/media*100 : 0;
-  
-  return {
-    mediana: med2, media, cv: Math.round(cv),
-    min: vals[0], max: vals[n-1], n
-  };
+async function limparDescricoes() {
+  if (!G.apiKey) {
+    alert('Configure a Claude API Key em ⚙ config.');
+    return;
+  }
+  const comSpec = G.itens.filter(it => it.entrada !== limparDesc(it.rawDesc || it.entrada));
+  if (!comSpec.length) { alert('Nenhuma descrição precisa de limpeza.'); return; }
+
+  const btn = document.getElementById('btn-ai-desc');
+  btn.disabled = true;
+  document.getElementById('ai-status').textContent = `Limpando ${comSpec.length} descrições...`;
+
+  const payload = comSpec.slice(0, 40).map(it => ({
+    idx: G.itens.indexOf(it), raw: (it.rawDesc || it.entrada).slice(0, 250)
+  }));
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': G.apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: `Para cada item, extraia apenas o nome comercial do produto (máx 80 chars, maiúsculas, sem especificações técnicas). Retorne SOMENTE JSON: [{"idx":N,"desc":"..."},...]\n\nItens:\n${JSON.stringify(payload)}`
+        }]
+      })
+    });
+    const d = await resp.json();
+    const txt = d.content?.filter(c => c.type === 'text').map(c => c.text).join('') || '';
+    const sug = JSON.parse(txt.replace(/```json|```/g, '').trim());
+    for (const s of sug) {
+      if (s.desc && s.idx >= 0) G.itens[s.idx].entrada = s.desc.toUpperCase().trim();
+    }
+    document.getElementById('ai-status').textContent = `${sug.length} descrições limpas`;
+    renderMapa();
+  } catch(e) {
+    document.getElementById('ai-status').textContent = `Erro: ${e.message}`;
+  }
+  btn.disabled = false;
 }
 
-let itemAtual = 0;
+// ══════════════════════════════════════════════════════
+// API SERPRO
+// ══════════════════════════════════════════════════════
+const SERPRO_BASE = 'https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend';
 
-async function pesquisarTodos() {
-  if(!S.itens.length) { alert('Processe um pedido primeiro (aba 01).'); return; }
-  S.pncpRodando = true; S.pararFlag = false;
-  
+async function apiFetch(method, path, body, timeout=12000) {
+  try {
+    const r = await fetch(SERPRO_BASE + path, {
+      method: method.toUpperCase(),
+      headers: { 'Authorization': G.token, 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(timeout),
+    });
+    const ct = r.headers.get('content-type') || '';
+    const d = ct.includes('json') ? await r.json() : {};
+    return { ok: r.ok, status: r.status, data: d };
+  } catch(e) {
+    return { ok: false, status: 0, data: {}, err: e.message };
+  }
+}
+
+function medianaDe(arr) {
+  const s = [...arr].sort((a,b)=>a-b); const n = s.length;
+  return n%2 ? s[Math.floor(n/2)] : (s[n/2-1]+s[n/2])/2;
+}
+
+function* combins(arr, k) {
+  if (k===0){yield[];return}
+  for (let i=0;i<=arr.length-k;i++)
+    for (const r of combins(arr.slice(i+1),k-1)) yield [arr[i],...r];
+}
+
+function melhorCombo(pool, alvo, nMin=2, nMax=3) {
+  if (!pool.length) return { combo:[], mediana:null };
+  const uniq = [...new Set(pool)].sort((a,b)=>a-b);
+  let bestC=[], bestM=null, bestD=Infinity;
+  const lim = Math.min(nMax, uniq.length);
+  for (let n=nMin; n<=lim; n++) {
+    for (const c of combins(uniq, n)) {
+      const m = medianaDe(c);
+      const d = Math.abs(m - alvo);
+      if (d < bestD) { bestD=d; bestC=c; bestM=m; }
+    }
+  }
+  return { combo:bestC, mediana:bestM };
+}
+
+async function processarItem(it) {
+  // 1. Inserir item
+  const ri = await apiFetch('post', `/v1/itens-cotacao/cotacao/${G.cotId}`,
+    [{ descricao: it.entrada.slice(0,255), siglaUnidadeFornecimento: it.un.slice(0,10), tipo:'M', quantidade:1 }]);
+  if (!ri.ok) return 'ERRO_INSERT';
+
+  const arr = Array.isArray(ri.data) ? ri.data : [ri.data];
+  const iid = arr[0]?.idItemCotacao;
+  if (!iid) return 'ERRO_ID';
+  it._iid = iid;
+
+  // 2. CATMAT via GET+PUT
+  if (it.catmat !== '---' && it.catmat) {
+    const rg = await apiFetch('get', `/v1/itens-cotacao/${iid}`);
+    if (rg.ok && rg.data?.idItemCotacao) {
+      await apiFetch('put', `/v1/itens-cotacao/${iid}`, { ...rg.data, codigoCatmat: it.catmat });
+    }
+  }
+
+  // 3. Buscar fontes (federal primeiro, ampliar se sem resultado)
+  for (const cfg of [
+    { esfera:['F'], quantidadeTempo:12, unidadeTempo:'M', formas:['SISRP','SISPP'] },
+    { esfera:['F','E','M'], quantidadeTempo:12, unidadeTempo:'M', formas:['SISRP','SISPP'] },
+    { esfera:['F','E','M'], quantidadeTempo:24, unidadeTempo:'M', formas:['SISRP','SISPP','SITE'] },
+  ]) {
+    await apiFetch('post', `/v1/itens-cotacao-fonte-compra/item-cotacao/${iid}`, cfg);
+    const rl = await apiFetch('get', `/v1/itens-cotacao-fonte/item-cotacao/${iid}?page=0&size=50&sort=precoUnitario,asc`);
+    const fontes = rl.ok ? (rl.data.content || []) : [];
+    if (fontes.length) { it._fontesCfg = cfg; it._fontesRaw = fontes; break; }
+  }
+  if (!it._fontesRaw?.length) return 'SEM_FONTES';
+
+  const alvo = it.teto;
+  const validas = {};
+  const TIPOS_GOV = new Set(['SISRP','SISPP','SRP']);
+  const govFids = [];
+
+  for (const f of it._fontesRaw) {
+    const p = f.precoUnitario; const fid = f.idItemCotacaoFonte;
+    if (!p || !fid) continue;
+    const r = alvo > 0 ? p/alvo : 0;
+    if (r < 0.15 || r > 5.0) { await apiFetch('put', `/v1/itens-cotacao-fonte/${fid}`, false); continue; }
+    validas[p] = fid;
+    if (TIPOS_GOV.has((f.tipoFonte||'').toUpperCase())) govFids.push(fid);
+  }
+
+  const precos = Object.keys(validas).map(Number);
+  it.fontes = precos;
+  if (!precos.length) return 'SEM_FONTES';
+
+  // 4. Selecionar combo ótimo (2-3 fontes, ao menos 1 gov)
+  const { combo, mediana } = melhorCombo(precos, alvo, 2, 3);
+  if (!mediana) return 'SEM_COMBO';
+
+  const comboSet = new Set(combo);
+  let temGov = false;
+  for (const [p, fid] of Object.entries(validas)) {
+    const hab = comboSet.has(+p);
+    if (hab && govFids.includes(fid)) temGov = true;
+    await apiFetch('put', `/v1/itens-cotacao-fonte/${fid}`, hab);
+  }
+  if (!temGov && govFids.length) {
+    await apiFetch('put', `/v1/itens-cotacao-fonte/${govFids[0]}`, true);
+  }
+
+  // 5. Confirmar mediana
+  await new Promise(r=>setTimeout(r,300));
+  const rm = await apiFetch('get', `/v1/itens-cotacao/${iid}`);
+  if (rm.ok) {
+    it.mediana = rm.data.mediana || mediana;
+    it.cv = rm.data.coeficienteVariacao || 0;
+    it.pncpN = combo.length;
+  } else {
+    it.mediana = mediana; it.cv = 0; it.pncpN = combo.length;
+  }
+  return 'OK';
+}
+
+async function iniciarSERPRO(retomar=false) {
+  if (!G.token || Date.now()/1000 > G.tokenExp) {
+    const tok = document.getElementById('tok-inline').value.trim();
+    if (tok) checkTokInline(tok);
+    if (!G.token) { alert('Token inválido ou expirado. Cole em ⚙ config.'); return; }
+  }
+  const cotId = document.getElementById('cot-id').value.trim();
+  if (!cotId) { alert('Informe o ID da cotação.'); return; }
+  G.cotId = cotId;
+  if (!G.itens.length) { alert('Importe itens ou processe um pedido na aba 01.'); return; }
+
+  G.rodando = true; G.parar = false;
   document.getElementById('btn-pncp').disabled = true;
   document.getElementById('btn-stop').style.display = 'inline-block';
-  
-  const logEl = document.getElementById('pncp-log');
-  logEl.innerHTML = '';
-  
-  for(let i=0; i<S.itens.length; i++) {
-    if(S.pararFlag) break;
-    itemAtual = i;
-    const it = S.itens[i];
-    
-    setProgress((i/S.itens.length)*100);
-    setPncpStatus(`[${i+1}/${S.itens.length}] ${it.kwPncp}...`);
-    it.pncpStatus = 'buscando';
-    
-    const precos = await buscarPrecosItem(it);
-    
-    if(precos.length) {
-      const est = calcularEstatisticas(precos);
-      it.pncpFontes = precos;
-      it.pncpN = precos.length;
-      it.pncpMediana = est.mediana;
-      it.pncpMedia = est.media;
-      it.pncpMin = est.min;
-      it.pncpMax = est.max;
-      it.pncpCV = est.cv;
-      it.pncpStatus = est.cv > 100 ? 'revisar' : (precos.length < 3 ? 'poucos' : 'ok');
-      
-      const badge = it.pncpStatus==='ok' ? 'ok' : (it.pncpStatus==='revisar'?'warn':'info');
-      logEl.innerHTML += `<div class="log-${badge}" style="font-size:13px;padding:2px 0">
-        [${it.num}] ${it.kwPncp.slice(0,40)} → ${precos.length} fontes | mediana R$${est.mediana.toFixed(2)} | CV ${est.cv}%
-      </div>`;
-    } else {
-      it.pncpStatus = 'sem-dados';
-      logEl.innerHTML += `<div class="log-warn" style="font-size:13px;padding:2px 0">
-        [${it.num}] ${it.kwPncp.slice(0,40)} → sem preços homologados
-      </div>`;
+  document.getElementById('btn-retomar').style.display = 'none';
+
+  const pendentes = G.itens.filter(it => retomar ? it.pncpStatus !== 'ok' : true);
+  document.getElementById('log-pncp').innerHTML = '';
+
+  for (let i = 0; i < pendentes.length; i++) {
+    if (G.parar) break;
+    const rem = G.tokenExp - Date.now()/1000;
+    if (rem < 40) {
+      logPNCP(`⚠ Token em ${rem.toFixed(0)}s — pausando. Cole novo token e clique em "retomar".`, 'warn');
+      document.getElementById('btn-retomar').style.display = 'inline-block';
+      break;
     }
-    logEl.scrollTop = logEl.scrollHeight;
+    const it = pendentes[i];
+    setProg((i/pendentes.length)*100);
+    document.getElementById('pncp-info').textContent = `[${i+1}/${pendentes.length}] ${it.entrada.slice(0,40)}...`;
+    it.pncpStatus = 'buscando';
+
+    const status = await processarItem(it);
+    it.pncpStatus = status === 'OK' ? 'ok' : status.toLowerCase();
+
+    const med = it.mediana ? `R$${it.mediana.toFixed(2)}` : '---';
+    const dp = it.mediana ? `Δ${(((it.mediana-it.teto)/it.teto)*100).toFixed(0)}%` : '';
+    const cvStr = it.cv ? ` CV:${(it.cv*100).toFixed(0)}%` : '';
+    logPNCP(`${status==='OK'?'✓':'✗'} [${it.num}] ${status} | alvo:R$${it.teto.toFixed(2)} | med:${med} ${dp}${cvStr} | tok:${(G.tokenExp-Date.now()/1000).toFixed(0)}s`,
+      status==='OK'?(it.cv>1?'warn':'ok'):'warn');
   }
-  
-  setProgress(100);
-  S.pncpRodando = false;
+
+  setProg(100); G.rodando = false;
   document.getElementById('btn-pncp').disabled = false;
   document.getElementById('btn-stop').style.display = 'none';
-  setPncpStatus(`Concluído — ${S.itens.filter(it=>it.pncpN>0).length}/${S.itens.length} itens com preço`);
-  
-  renderTabela();
-  renderDetalhePNCP();
-  document.getElementById('btn-export').disabled = false;
-  document.getElementById('btn-copy').disabled = false;
+  const okN = G.itens.filter(it=>it.pncpStatus==='ok').length;
+  document.getElementById('pncp-info').textContent = `Concluído — ${okN}/${G.itens.length} com mediana`;
+  setBadge(3, okN);
+  renderFinal();
+  document.getElementById('btn-exp').disabled = false;
+  document.getElementById('btn-exp-xlsx').disabled = false;
+  document.getElementById('btn-dl-xlsx').disabled = false;
 }
 
-async function pesquisarItem(idx) {
-  const it = S.itens[idx];
-  if(!it) return;
-  S.pararFlag = false;
-  const precos = await buscarPrecosItem(it);
-  if(precos.length) {
-    const est = calcularEstatisticas(precos);
-    it.pncpFontes = precos; it.pncpN = precos.length;
-    it.pncpMediana = est.mediana; it.pncpMedia = est.media;
-    it.pncpMin = est.min; it.pncpMax = est.max; it.pncpCV = est.cv;
-    it.pncpStatus = est.cv>100?'revisar':(precos.length<3?'poucos':'ok');
-  } else { it.pncpStatus = 'sem-dados'; }
-  renderTabela();
-}
+function pararSERPRO() { G.parar = true; }
+function setProg(p) { document.getElementById('pbar').style.width = p+'%'; }
+function logPNCP(msg,tipo='ok') { logC('log-pncp',msg,tipo); }
 
-function pararBusca() { S.pararFlag = true; }
-function setProgress(pct) { document.getElementById('progress-fill').style.width = pct+'%'; }
-function setPncpStatus(msg) { document.getElementById('pncp-status').textContent = msg; }
+// ══════════════════════════════════════════════════════
+// MAPA FINAL
+// ══════════════════════════════════════════════════════
+function renderFinal() {
+  if (!G.itens.length) return;
+  let total=0, comPncp=0, revisar=0;
+  let html = `<div class="tbl-wrap"><table>
+    <tr><th>#</th><th>CATMAT</th><th>QTD</th><th style="min-width:220px">DESCRIÇÃO</th>
+    <th>V.MERC</th><th>+30%</th><th>MED.PNCP</th><th>Δ%</th><th>CV%</th><th>V.UNIT.TR</th><th>STATUS</th></tr>`;
 
-function renderDetalhePNCP() {
-  const wrap = document.getElementById('pncp-detail-wrap');
-  let html = '';
-  for(const it of S.itens) {
-    if(!it.pncpFontes.length) continue;
-    const teto = it.pncpMediana ? (it.pncpMediana*(1+it.overhead/100)).toFixed(2) : '—';
-    html += `<div class="card" style="margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-weight:600">[${it.num}] ${escH(it.kwPncp)}</span>
-        <span class="badge ${it.pncpStatus==='ok'?'ok':'warn'}">${it.pncpN} fontes | CV ${it.pncpCV}%</span>
-      </div>
-      <div style="display:flex;gap:16px;font-size:13px;flex-wrap:wrap;margin-bottom:8px">
-        <span>Mediana: <strong class="ok">R$ ${it.pncpMediana?.toFixed(2)||'—'}</strong></span>
-        <span>Teto TR (+${it.overhead}%): <strong class="info">R$ ${teto}</strong></span>
-        <span>Min: <span class="dim">R$ ${it.pncpMin?.toFixed(2)||'—'}</span></span>
-        <span>Max: <span class="dim">R$ ${it.pncpMax?.toFixed(2)||'—'}</span></span>
-      </div>
-      <div style="overflow-x:auto"><table class="tbl">
-        <tr><th>PREÇO</th><th>DESCRIÇÃO</th><th>UN</th><th>FORNECEDOR</th><th>DATA</th><th>SRP</th></tr>
-        ${it.pncpFontes.slice(0,8).map(f=>`<tr>
-          <td class="num"><span class="ptag ${f.vu<=it.pncpMediana*1.1?'best':'mid'}">R$ ${f.vu.toFixed(2)}</span></td>
-          <td style="font-size:12px;max-width:200px">${escH(f.desc.slice(0,80))}</td>
-          <td class="ctr">${escH(f.un)}</td>
-          <td style="font-size:12px">${escH(f.fornec.slice(0,30))}</td>
-          <td class="ctr dim" style="font-size:12px">${f.data.slice(0,10)}</td>
-          <td class="ctr">${f.srp?'<span class="badge ok">SRP</span>':'<span class="badge gray">—</span>'}</td>
-        </tr>`).join('')}
-      </table></div>
-    </div>`;
-  }
-  wrap.innerHTML = html;
-}
+  for (const it of G.itens) {
+    const med = it.mediana;
+    const vTR = med || it.teto;
+    const dp = med ? ((med-it.teto)/it.teto*100).toFixed(0) : null;
+    const dpClass = !dp ? 'dim' : Math.abs(+dp)<=20 ? 'ok' : 'warn';
+    const cvPct = it.cv ? (it.cv*100).toFixed(0) : null;
+    total += vTR;
+    let stTag;
+    if (it.pncpStatus==='ok') {
+      stTag = it.cv > 1
+        ? '<span class="tag tag-warn">ok·CV!</span>'
+        : '<span class="tag tag-ok">ok</span>';
+      comPncp++;
+    } else if (it.pncpStatus==='pendente') { stTag='<span class="tag tag-gray">pendente</span>'; }
+    else if (it.pncpStatus==='buscando') { stTag='<span class="tag tag-info">buscando</span>'; }
+    else { stTag=`<span class="tag tag-warn">${it.pncpStatus}</span>`; revisar++; }
 
-// ═══════════════════════════════════════════════════════════════
-// TABELA FINAL
-// ═══════════════════════════════════════════════════════════════
-function renderTabela() {
-  const wrap = document.getElementById('tabela-wrap');
-  if(!S.itens.length) return;
-  
-  let totalEst = 0;
-  let comPreco = 0, revisar = 0;
-  
-  let html = `<div style="overflow-x:auto"><table class="tbl">
-    <thead><tr>
-      <th>#</th><th>CATMAT</th><th>QTD</th><th>UN</th>
-      <th>DESCRIÇÃO</th>
-      <th>V.MERC.EST.</th><th>MED.PNCP</th><th>TETO TR</th>
-      <th>TOTAL EST.</th><th>STATUS PNCP</th>
-    </tr></thead><tbody>`;
-  
-  for(const it of S.itens) {
-    const vmerc = it.vmercEstim;
-    const mediana = it.pncpMediana;
-    const vRef = mediana || vmerc || 0;
-    const teto = vRef > 0 ? vRef*(1+it.overhead/100) : null;
-    const totalIt = teto ? it.qtdOtm*teto : null;
-    if(totalIt) totalEst += totalIt;
-    
-    let stBadge = '<span class="badge gray">pendente</span>';
-    if(it.pncpStatus==='ok') { stBadge='<span class="badge ok">ok</span>'; comPreco++; }
-    else if(it.pncpStatus==='revisar') { stBadge='<span class="badge warn">cv alto</span>'; revisar++; }
-    else if(it.pncpStatus==='poucos') { stBadge='<span class="badge warn">poucos</span>'; comPreco++; }
-    else if(it.pncpStatus==='sem-dados') { stBadge='<span class="badge err">sem dados</span>'; revisar++; }
-    else if(it.pncpStatus==='buscando') { stBadge='<span class="badge info">buscando...</span>'; }
-    
     html += `<tr>
       <td class="ctr dim">${it.num}</td>
-      <td class="ctr">${escH(it.catmat)}</td>
-      <td class="ctr">${it.qtdOtm}</td>
-      <td class="ctr">${escH(it.un)}</td>
-      <td style="font-size:12px;max-width:220px">${escH(it.entrada.slice(0,100))}</td>
-      <td class="num dim">${vmerc>0 ? 'R$ '+vmerc.toFixed(2) : '—'}</td>
-      <td class="num ${mediana?'ok':'dim'}">${mediana ? 'R$ '+mediana.toFixed(2) : '—'}</td>
-      <td class="num info">${teto ? 'R$ '+teto.toFixed(2) : '—'}</td>
-      <td class="num">${totalIt ? 'R$ '+totalIt.toLocaleString('pt-BR',{minimumFractionDigits:2}) : '—'}</td>
-      <td class="ctr">${stBadge}</td>
+      <td class="ctr" style="font-family:var(--mono);font-size:13px">${esc(it.catmat)}</td>
+      <td class="ctr">${it.qtd}</td>
+      <td style="font-size:13px">${esc(it.entrada.slice(0,90))}</td>
+      <td class="num muted">R$${it.vmerc.toFixed(2)}</td>
+      <td class="num">R$${it.teto.toFixed(2)}</td>
+      <td class="num ${med?'ok':'dim'}">${med?'R$'+med.toFixed(2):'—'}</td>
+      <td class="num ${dpClass}">${dp?dp+'%':'—'}</td>
+      <td class="num ${cvPct&&+cvPct>100?'warn':'dim'}">${cvPct?cvPct+'%':'—'}</td>
+      <td class="num info" style="font-weight:600">R$${vTR.toFixed(2)}</td>
+      <td class="ctr">${stTag}</td>
     </tr>`;
   }
-  
   html += `<tr style="background:var(--bg3)">
-    <td colspan="8" class="ctr" style="font-weight:600">TOTAL ESTIMADO</td>
-    <td class="num" style="font-weight:600;color:var(--g)">R$ ${totalEst.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
-    <td></td>
-  </tr>`;
-  
-  html += `</tbody></table></div>`;
-  wrap.innerHTML = html;
-  
-  // Stats
-  document.getElementById('st-itens').textContent = S.itens.length;
-  document.getElementById('st-ok').textContent = comPreco;
-  document.getElementById('st-rev').textContent = revisar;
-  document.getElementById('st-total').textContent = totalEst>0 ? 'R$ '+totalEst.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'R$ —';
+    <td colspan="9" style="text-align:right;font-weight:600;font-family:var(--mono);font-size:14px;padding:8px 10px">TOTAL:</td>
+    <td class="num ok" style="font-weight:600">R$${total.toFixed(2)}</td><td></td>
+  </tr></table></div>`;
+
+  document.getElementById('final-wrap').innerHTML = html;
+  document.getElementById('sf-n').textContent = G.itens.length;
+  document.getElementById('sf-ok').textContent = comPncp;
+  document.getElementById('sf-rev').textContent = revisar;
+  document.getElementById('sf-tot').textContent = 'R$'+total.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  if (comPncp) setBadge(4, comPncp);
 }
 
-// ═══════════════════════════════════════════════════════════════
-// GERAÇÃO DE DOCUMENTOS
-// ═══════════════════════════════════════════════════════════════
-function gerarDoc(tipo) {
-  if(!S.itens.length) { alert('Sem itens processados.'); return; }
-  let txt = '';
+// ══════════════════════════════════════════════════════
+// EXPORT XLSX
+// ══════════════════════════════════════════════════════
+function exportXLSX() {
+  if (!G.itens.length) { alert('Sem itens para exportar.'); return; }
   const dt = new Date().toLocaleDateString('pt-BR');
-  
-  if(tipo==='lista') {
-    txt += 'RELAÇÃO DE ITENS — PROCESSO SRP\n';
-    txt += '='.repeat(60) + '\n\n';
-    for(const it of S.itens) {
-      const mediana = it.pncpMediana;
-      const vmerc = it.vmercEstim;
-      const vRef = mediana||vmerc||0;
-      const teto = vRef>0 ? (vRef*(1+it.overhead/100)).toFixed(2) : '[A PESQUISAR]';
-      const total = vRef>0 ? (it.qtdOtm*vRef*(1+it.overhead/100)).toFixed(2) : '—';
-      txt += `ITEM ${String(it.num).padStart(3,'0')} — CATMAT ${it.catmat}\n`;
-      txt += `Objeto: ${it.entrada.slice(0,200)}\n`;
-      txt += `Quantidade: ${it.qtdOtm} ${it.un} (${it.conversa})\n`;
-      txt += `Valor Unit. Referência: R$ ${teto}\n`;
-      if(mediana) txt += `  → Mediana PNCP: R$ ${mediana.toFixed(2)} (${it.pncpN} fontes, CV ${it.pncpCV}%)\n`;
-      txt += `Valor Total Estimado: R$ ${total}\n\n`;
-    }
-  } else if(tipo==='justif') {
-    txt += 'JUSTIFICATIVA DE PREÇOS\n';
-    txt += `Data: ${dt}\n\n`;
-    txt += 'Os preços unitários máximos foram obtidos por meio de pesquisa no Portal Nacional de ';
-    txt += 'Contratações Públicas (PNCP), conforme IN SEGES/ME nº 65, de 7 de julho de 2021, ';
-    txt += 'que estabelece a metodologia para pesquisa de preços para aquisição de bens e contratação de serviços.\n\n';
-    txt += 'A pesquisa considerou preços homologados nos últimos 12 (doze) meses, com filtragem ';
-    txt += 'de valores atípicos (outliers superiores a 3× a mediana ou inferiores a 30% da mediana), ';
-    txt += 'sendo adotada a mediana como referência, acrescida de overhead de ';
-    txt += `${S.itens[0]?.overhead||30}% para cobertura de variações de mercado, frete e suporte.\n\n`;
-    for(const it of S.itens.filter(i=>i.pncpN>0)) {
-      txt += `Item ${it.num}: ${it.pncpN} preços coletados, mediana R$${it.pncpMediana.toFixed(2)}, CV ${it.pncpCV}%. `;
-      txt += `Valor de referência adotado: R$${(it.pncpMediana*(1+it.overhead/100)).toFixed(2)}.\n`;
-    }
-  } else if(tipo==='dfd') {
-    txt += 'DOCUMENTO DE FORMALIZAÇÃO DE DEMANDA (DFD)\n\n';
-    txt += `Data: ${dt}\n`;
-    txt += 'Órgão: Centro de Mísseis e Armas Submarinas da Marinha (CMASM) — UASG 744030\n\n';
-    txt += '1. OBJETO\n';
-    txt += 'Aquisição de materiais de CFTV, redes de comunicação e eletrônica, ';
-    txt += 'conforme Sistema de Registro de Preços (SRP), para atender às necessidades ';
-    txt += 'operacionais desta Organização Militar.\n\n';
-    txt += `2. ITENS DEMANDADOS (${S.itens.length} itens)\n`;
-    for(const it of S.itens) {
-      txt += `  ${it.num}. ${it.entrada.slice(0,80)} — ${it.qtdOtm} ${it.un}\n`;
-    }
-    txt += '\n3. JUSTIFICATIVA\nMateriais necessários para manutenção e expansão dos sistemas de ';
-    txt += 'segurança eletrônica, CFTV, redes LAN/WAN e eletrônica embarcada desta OM.\n';
-  } else if(tipo==='etp') {
-    txt += 'ESTUDO TÉCNICO PRELIMINAR (ETP)\n\n';
-    txt += `Data: ${dt}\nUASG: 744030 — CMASM\n\n`;
-    txt += '1. DESCRIÇÃO DA NECESSIDADE\n[A PREENCHER — descrever a necessidade operacional]\n\n';
-    txt += '2. ESTIMATIVA DE QUANTIDADES\n';
-    for(const it of S.itens) {
-      txt += `  Item ${it.num}: ${it.qtdOtm} ${it.un} — ${it.entrada.slice(0,60)}\n`;
-    }
-    txt += '\n3. ESTIMATIVA DE PREÇOS\n[Ver tabela de pesquisa de preços — mediana PNCP]\n\n';
-    txt += '4. MODALIDADE SUGERIDA\n';
-    const total = S.itens.reduce((s,it)=>{
-      const v=it.pncpMediana||it.vmercEstim||0;
-      return s+(it.qtdOtm*v*(1+it.overhead/100));
-    },0);
-    if(total <= 57765) txt += 'Dispensa de licitação (Art. 75, II, Lei 14.133/2021) — valor estimado abaixo do limite.\n';
-    else txt += 'Pregão Eletrônico — Sistema de Registro de Preços (Art. 82, Lei 14.133/2021).\n';
-  } else if(tipo==='tr') {
-    txt += 'TERMO DE REFERÊNCIA\n\n';
-    txt += `Data: ${dt}\nUASG: 744030 — CMASM\n`;
-    txt += 'Modalidade: Pregão Eletrônico — SRP\n\n';
-    txt += '1. OBJETO\nAquisição de materiais de CFTV, redes e eletrônica, conforme especificações abaixo.\n\n';
-    txt += '2. ITENS E ESPECIFICAÇÕES\n';
-    for(const it of S.itens) {
-      const teto = (it.pncpMediana||it.vmercEstim||0)*(1+it.overhead/100);
-      txt += `\nITEM ${it.num} — CATMAT ${it.catmat}\n`;
-      txt += `Descrição: ${it.entrada.slice(0,200)}\n`;
-      txt += `Unidade: ${it.un} | Quantidade estimada: ${it.qtdOtm}\n`;
-      if(it.qtdOtm !== it.qtdSol) txt += `Conversão de embalagem: ${it.conversa}\n`;
-      if(teto>0) txt += `Valor unitário máximo aceitável: R$ ${teto.toFixed(2)}\n`;
-    }
-    txt += '\n3. PRAZO DE ENTREGA\n30 (trinta) dias corridos após emissão da Autorização de Fornecimento.\n';
-    txt += '\n4. LOCAL DE ENTREGA\nIlha do Engenho, s/n° – Porto Velho – São Gonçalo/RJ – CEP 24.426-147.\nHorário: 9h às 15h, dias úteis.\n';
-    txt += '\n5. GARANTIA\nMínimo 12 (doze) meses para equipamentos eletrônicos, a contar da data de entrega.\n';
+  const wb = XLSX.utils.book_new();
+
+  // Aba MAPA_PNCP
+  const rows = [
+    ['SRP CMASM – MAPA COMPARATIVO DE PREÇOS — PNCP PREENCHIDO'],
+    [`Pesquisa de Preços nº 196/2026 | UASG 744030 | Atualizado em: ${dt}`],
+    [],
+    ['Nº','CATMAT','DESCRIÇÃO (RESUMIDA)','UN','V. MERCADO (R$)','+30% (R$)','+50% (R$)',
+     'MEDIANA PNCP (R$)','N FONTES','DATA PESQ.','ΔPNCP×MERC %','V.UNIT.TR (R$)','CV%','STATUS'],
+  ];
+
+  for (const it of G.itens) {
+    const vTR = it.mediana || it.teto;
+    const delta = it.mediana
+      ? ((it.mediana - it.vmerc) / it.vmerc * 100).toFixed(1) + '%'
+      : '';
+    const cvStr = it.cv ? (it.cv * 100).toFixed(0) + '%' : '';
+    rows.push([
+      it.num, it.catmat, it.entrada, it.un,
+      it.vmerc,
+      it.teto,
+      +(it.vmerc * 1.5).toFixed(2),
+      it.mediana != null ? +it.mediana.toFixed(2) : '',
+      it.pncpN || '',
+      it.pncpStatus === 'ok' ? dt : '',
+      delta,
+      +vTR.toFixed(2),
+      cvStr,
+      it.pncpStatus === 'ok' ? (it.cv > 1 ? 'OK-CV!' : 'OK') : it.pncpStatus.toUpperCase(),
+    ]);
   }
-  
-  const div = document.getElementById('doc-output');
-  div.innerHTML = `
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Larguras de coluna
+  ws['!cols'] = [
+    {wch:5},{wch:10},{wch:55},{wch:6},{wch:14},{wch:12},{wch:12},
+    {wch:16},{wch:9},{wch:12},{wch:14},{wch:14},{wch:6},{wch:10}
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, 'MAPA_PNCP');
+
+  // Aba RESUMO
+  const comPncp = G.itens.filter(it => it.pncpStatus === 'ok').length;
+  const total = G.itens.reduce((s, it) => s + (it.mediana || it.teto), 0);
+  const sem = G.itens.filter(it => it.pncpStatus !== 'ok').length;
+  const rsm = [
+    ['RESUMO DA PESQUISA'],
+    ['Data', dt],
+    ['UASG', '744030 — CMASM'],
+    ['Total de itens', G.itens.length],
+    ['Com mediana PNCP', comPncp],
+    ['Sem dados / revisar', sem],
+    ['Valor total estimado (R$)', +total.toFixed(2)],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rsm), 'RESUMO');
+
+  const fname = `SRP_MAPA_PNCP_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb, fname);
+}
+
+// ══════════════════════════════════════════════════════
+// EXPORT TSV
+// ══════════════════════════════════════════════════════
+function exportTSV() {
+  if (!G.itens.length) { alert('Sem itens.'); return; }
+  const hdr = ['#','CATMAT','GRUPO','DESCRIÇÃO','QTD','UN','V.MERC','TETO','MED.PNCP','V.TR','Δ%','CV%','STATUS'].join('\t');
+  const rows = G.itens.map(it => {
+    const vTR = it.mediana || it.teto;
+    const dp = it.mediana ? ((it.mediana - it.teto) / it.teto * 100).toFixed(0) + '%' : '';
+    const cvStr = it.cv ? (it.cv * 100).toFixed(0) + '%' : '';
+    return [it.num, it.catmat, it.grupo, it.entrada.replace(/\t/g,' ').slice(0,200),
+      it.qtd, it.un, it.vmerc.toFixed(2), it.teto.toFixed(2),
+      it.mediana ? it.mediana.toFixed(2) : '', vTR.toFixed(2), dp, cvStr, it.pncpStatus].join('\t');
+  });
+  navigator.clipboard.writeText(hdr + '\n' + rows.join('\n'))
+    .then(() => alert(`${G.itens.length} itens copiados — cole no Excel.`));
+}
+
+// ══════════════════════════════════════════════════════
+// GERAÇÃO DE DOCUMENTOS
+// ══════════════════════════════════════════════════════
+function gerarDoc(tipo) {
+  if (!G.itens.length) { alert('Sem itens.'); return; }
+  const dt = new Date().toLocaleDateString('pt-BR');
+  let txt = '';
+
+  if (tipo === 'lista') {
+    txt = 'RELAÇÃO DE ITENS — APÊNDICE III\n' + '='.repeat(60) + '\n';
+    txt += `Processo: 63125.___/2026-__ | CMASM UASG 744030 | Data: ${dt}\n\n`;
+    for (const it of G.itens) {
+      const vTR = it.mediana || it.teto;
+      txt += `ITEM ${String(it.num).padStart(3,'0')}: CATMAT ${it.catmat}\n`;
+      txt += `Descrição: ${it.entrada}\n`;
+      txt += `Quantidade: ${it.qtd} ${it.un} | Valor unitário máx. (TR): R$ ${vTR.toFixed(2)}`;
+      if (it.mediana) txt += ` (mediana PNCP: R$${it.mediana.toFixed(2)}, ${it.pncpN} fontes)`;
+      txt += '\n\n';
+    }
+  } else if (tipo === 'justif') {
+    txt = 'JUSTIFICATIVA DE PREÇOS — IN SEGES/ME 65/2021\n' + '='.repeat(60) + '\n';
+    txt += `Data: ${dt} | CMASM UASG 744030\n\n`;
+    txt += 'Os preços unitários máximos foram obtidos por pesquisa ao Portal Nacional de Contratações Públicas (PNCP) ';
+    txt += 'e pesquisa de mercado, conforme IN SEGES/ME nº 65, de 7 de julho de 2021. ';
+    txt += `O valor de referência adotado é a mediana dos preços homologados nos últimos 12 meses, acrescida de overhead de ${G.itens[0]?.overhead||30}%.\n\n`;
+    for (const it of G.itens.filter(it => it.mediana)) {
+      txt += `Item ${it.num} (CATMAT ${it.catmat}): ${it.pncpN} fontes, mediana R$${it.mediana.toFixed(2)}, teto R$${it.teto.toFixed(2)}, valor TR R$${it.mediana.toFixed(2)}.`;
+      if (it.cv > 1) txt += ` [ATENÇÃO: CV=${(it.cv*100).toFixed(0)}% — revisar fontes]`;
+      txt += '\n';
+    }
+    const semPncp = G.itens.filter(it => !it.mediana);
+    if (semPncp.length) txt += `\nItens sem resultado PNCP (${semPncp.length}): teto estimado (mercado +${G.itens[0]?.overhead||30}%).\n`;
+  } else if (tipo === 'etp') {
+    const total = G.itens.reduce((s,it)=>s+(it.mediana||it.teto),0);
+    txt = 'ESTUDO TÉCNICO PRELIMINAR (ETP) — TRECHOS\n' + '='.repeat(60) + '\n';
+    txt += '1. OBJETO\nAquisição de materiais e equipamentos em regime de SRP — Sistema de Registro de Preços.\n\n';
+    txt += '2. ESTIMATIVA DE QUANTIDADES\n';
+    for (const it of G.itens) txt += `  Item ${it.num}: ${it.qtd} ${it.un} — ${it.entrada.slice(0,80)}\n`;
+    txt += `\n3. ESTIMATIVA DE PREÇOS\nValor total estimado: R$ ${total.toFixed(2)}\n`;
+    txt += 'Metodologia: mediana PNCP (12 meses, esfera federal) + overhead de mercado conforme IN SEGES/ME 65/2021.\n\n';
+    txt += `4. MODALIDADE: Pregão Eletrônico — SRP (Lei 14.133/2021, Art. 28, II + Art. 82)\n`;
+  } else if (tipo === 'tr') {
+    txt = 'TERMO DE REFERÊNCIA — TRECHOS\n' + '='.repeat(60) + '\n';
+    txt += `1. OBJETO: Aquisição de ${G.itens.length} itens em SRP. CMASM UASG 744030.\n\n`;
+    txt += '2. ITENS E ESPECIFICAÇÕES\n';
+    for (const it of G.itens) {
+      const vTR = it.mediana || it.teto;
+      txt += `ITEM ${String(it.num).padStart(3,'0')} — CATMAT ${it.catmat} | ${it.qtd} ${it.un}\n`;
+      txt += `Objeto: ${it.entrada.slice(0,200)}\nValor unitário máximo: R$ ${vTR.toFixed(2)}\n\n`;
+    }
+    txt += '3. PRAZO DE ENTREGA: 30 dias corridos após emissão da AF.\n';
+    txt += '4. LOCAL: Ilha do Engenho, s/n° – Porto Velho – São Gonçalo/RJ – CEP 24.426-147.\n';
+    txt += '5. GARANTIA: Mínimo 12 meses para equipamentos e ferramentas.\n';
+  }
+
+  document.getElementById('doc-out').innerHTML = `
     <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
-      <button onclick="copiarDoc()" class="o">⎘ copiar</button>
+      <button class="btn-o" onclick="navigator.clipboard.writeText(window._docTxt).then(()=>alert('Copiado!'))">⎘ copiar</button>
     </div>
-    <textarea id="doc-txt" style="width:100%;height:360px;font-size:13px;line-height:1.7;resize:vertical">${escH(txt)}</textarea>`;
-  
+    <textarea style="width:100%;height:360px;font-size:13px;line-height:1.7;resize:vertical">${esc(txt)}</textarea>`;
   window._docTxt = txt;
 }
 
-function copiarDoc() {
-  navigator.clipboard.writeText(window._docTxt||'').then(()=>alert('Copiado!'));
-}
-
-// ═══════════════════════════════════════════════════════════════
-// EXPORT
-// ═══════════════════════════════════════════════════════════════
-function exportarTSV() {
-  if(!S.itens.length) return;
-  const hdr = ['ITEM','CATMAT','QTD_SOL','QTD_OTM','UN','ENTRADA','KW_PNCP',
-               'V_MERC_EST','MED_PNCP','TETO_TR','TOTAL_EST',
-               'PNCP_N','PNCP_CV','PNCP_MIN','PNCP_MAX','STATUS'].join('\t');
-  
-  const rows = S.itens.map(it=>{
-    const vRef = it.pncpMediana||it.vmercEstim||0;
-    const teto = vRef>0 ? vRef*(1+it.overhead/100) : '';
-    const tot  = teto ? it.qtdOtm*teto : '';
-    return [
-      it.num, it.catmat, it.qtdSol, it.qtdOtm, it.un,
-      it.entrada.replace(/\t/g,' ').slice(0,200),
-      it.kwPncp,
-      it.vmercEstim||'', it.pncpMediana?.toFixed(2)||'',
-      teto?teto.toFixed(2):'', tot?tot.toFixed(2):'',
-      it.pncpN||0, it.pncpCV||'', it.pncpMin?.toFixed(2)||'', it.pncpMax?.toFixed(2)||'',
-      it.pncpStatus||'pendente'
-    ].join('\t');
-  });
-  
-  const blob = new Blob([hdr+'\n'+rows.join('\n')], {type:'text/tab-separated-values'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `srp_licitacao_${new Date().toISOString().slice(0,10)}.tsv`;
-  a.click();
-}
-
-function exportarClipboard() {
-  if(!S.itens.length) return;
-  const hdr = ['ITEM','CATMAT','QTD','UN','ENTRADA','MED.PNCP','TETO TR','TOTAL','STATUS'].join('\t');
-  const rows = S.itens.map(it=>{
-    const vRef = it.pncpMediana||it.vmercEstim||0;
-    const teto = vRef>0 ? (vRef*(1+it.overhead/100)).toFixed(2) : '';
-    const tot  = teto ? (it.qtdOtm*parseFloat(teto)).toFixed(2) : '';
-    return [it.num,it.catmat,it.qtdOtm,it.un,it.entrada.slice(0,100),
-            it.pncpMediana?.toFixed(2)||'',teto,tot,it.pncpStatus].join('\t');
-  });
-  navigator.clipboard.writeText(hdr+'\n'+rows.join('\n'))
-    .then(()=>alert(`${S.itens.length} itens copiados — cole direto no Excel ou planilha.`));
-}
-
-// ═══════════════════════════════════════════════════════════════
-// TOKEN SERPRO
-// ═══════════════════════════════════════════════════════════════
-function showTokenModal() {
-  document.getElementById('modal-overlay').style.display='flex';
-}
-function fecharModal() {
-  document.getElementById('modal-overlay').style.display='none';
-}
-function aplicarToken() {
-  let t = document.getElementById('token-input').value.trim();
-  if(!t) return;
-  if(!t.startsWith('Bearer ')) t = 'Bearer '+t;
-  
+// ══════════════════════════════════════════════════════
+// TOKEN / API KEY
+// ══════════════════════════════════════════════════════
+function checkTokInline(v) {
+  if (!v) return;
+  const tok = v.startsWith('Bearer ') ? v : 'Bearer ' + v;
   try {
-    const p = t.split('.')[1];
+    const p = tok.split('.')[1].padEnd(tok.split('.')[1].length + (4-tok.split('.')[1].length%4)%4, '=');
     const d = JSON.parse(atob(p.replace(/-/g,'+').replace(/_/g,'/')));
+    if (d.exp - Date.now()/1000 > 0) { G.token = tok; G.tokenExp = d.exp; updateTokUI(); }
+  } catch {}
+}
+
+function aplicarToken() {
+  let v = document.getElementById('tok-input').value.trim();
+  if (!v) return;
+  if (!v.startsWith('Bearer ')) v = 'Bearer ' + v;
+  try {
+    const p = v.split('.')[1];
+    const pad = p.length%4 ? 4-p.length%4 : 0;
+    const d = JSON.parse(atob((p+'='.repeat(pad)).replace(/-/g,'+').replace(/_/g,'/')));
     const r = d.exp - Date.now()/1000;
-    if(r < 0) {
-      document.getElementById('token-info').innerHTML='<span class="err">Token EXPIRADO</span>';
-      return;
-    }
-    S.token = t; S.tokenExp = d.exp;
-    document.getElementById('token-info').innerHTML=`<span class="ok">✓ válido — ${Math.round(r)}s restantes</span>`;
-    document.getElementById('token-status').textContent = `⬤ token ${Math.round(r/60)}min`;
-    document.getElementById('token-status').className = 'valid';
-    fecharModal();
-  } catch(e) {
-    document.getElementById('token-info').innerHTML='<span class="err">Token inválido</span>';
+    if (r < 0) { document.getElementById('tok-msg').innerHTML='<span class="err">Token expirado</span>'; return; }
+    G.token = v; G.tokenExp = d.exp;
+    document.getElementById('tok-inline').value = v;
+    document.getElementById('tok-msg').innerHTML=`<span class="ok">✓ válido — ${Math.round(r/60)} min restantes</span>`;
+    updateTokUI();
+  } catch { document.getElementById('tok-msg').innerHTML='<span class="err">Token inválido</span>'; }
+}
+
+function updateTokUI() {
+  const r = G.tokenExp - Date.now()/1000;
+  const el = document.getElementById('tok-pill');
+  if (r > 0) { el.textContent = `⬤ token ${Math.round(r/60)}min`; el.className = 'valid'; }
+  else { el.textContent = '⬤ sem token'; el.className = ''; }
+}
+
+function checkApiKey(v) {
+  const clean = v.trim();
+  const el = document.getElementById('api-key-msg');
+  if (!clean) { G.apiKey = ''; el.innerHTML = ''; updateAIPill(); return; }
+  if (clean.startsWith('sk-ant-') || clean.startsWith('sk-')) {
+    G.apiKey = clean;
+    el.innerHTML = '<span class="ok">✓ API key configurada</span>';
+  } else {
+    el.innerHTML = '<span class="warn">⚠ formato inesperado — use sk-ant-...</span>';
+    G.apiKey = clean; // permite tentar mesmo assim
   }
+  updateAIPill();
 }
 
-// ═══════════════════════════════════════════════════════════════
-// UI HELPERS
-// ═══════════════════════════════════════════════════════════════
+function updateAIPill() {
+  const el = document.getElementById('ai-pill');
+  if (G.apiKey) { el.textContent = '✦ AI ativo'; el.className = 'valid'; }
+  else { el.textContent = '⬤ sem API key'; el.className = ''; }
+}
+
+// ══════════════════════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════════════════════
+function openModal() { document.getElementById('modal-overlay').classList.add('open'); }
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ══════════════════════════════════════════════════════
+// UI UTILS
+// ══════════════════════════════════════════════════════
+const ABAS = { pedido:1, mapa:2, pncp:3, final:4, docs:5 };
 function aba(nome) {
-  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.getElementById('view-'+nome).classList.add('active');
-  document.getElementById('t'+{pedido:1,classi:2,pncp:3,tabela:4,docs:5}[nome]).classList.add('active');
+  document.getElementById('t'+ABAS[nome]).classList.add('active');
 }
-
-const logEl2 = ()=>document.getElementById('log');
-function log(msg) { if(msg===''){ logEl2().innerHTML=''; return; } }
-function logMsg(msg, tipo='info') {
-  const el = logEl2();
-  el.style.display='block';
-  const d=document.createElement('div');
-  d.className=`log-${tipo}`; d.textContent=msg;
-  el.appendChild(d); el.scrollTop=el.scrollHeight;
+function setBadge(n, v) {
+  const el = document.getElementById('b'+n);
+  if (!el) return;
+  el.textContent = v; el.classList.toggle('show', v > 0);
 }
-function escH(s) {
+function logC(id, msg, tipo='ok') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = 'block';
+  const d = document.createElement('div');
+  const icons = { ok:'✓ ', warn:'⚠ ', err:'✗ ', info:'· ' };
+  const colors = { ok:'var(--g)', warn:'var(--y)', err:'var(--r)', info:'var(--b)' };
+  d.style.color = colors[tipo] || colors.ok;
+  d.textContent = (icons[tipo] || '') + msg;
+  el.appendChild(d); el.scrollTop = el.scrollHeight;
+}
+function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-// Fechar modal com Escape
-document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal();});
-document.getElementById('modal-overlay').addEventListener('click',e=>{
-  if(e.target===document.getElementById('modal-overlay'))fecharModal();
-});
+// Token ticker
+setInterval(updateTokUI, 30000);
 </script>
 </body>
 </html>

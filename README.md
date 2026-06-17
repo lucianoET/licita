@@ -14,9 +14,9 @@ pedido → DFD → ETP → TR → planilha → pesquisa PNCP → [homologação]
 |---|---|
 | `skills/licitacao-publica/` | **Pré-contrato.** Pedido→TR, geração de planilha, pesquisa de preços PNCP. `SKILL.md` é o playbook; `references/` carrega por etapa; `scripts/` executa. |
 | `skills/analise-arp/` | **Pós-homologação.** Coleta execução de ARP (PNCP + Contratos.gov.br), KPIs de saldo/empenho. |
-| `tools/` | Ferramentas HTML standalone (abrir no navegador, sem servidor). |
-| `docs/` | Manuais da API PNCP, metodologia de pesquisa de preços, guia de uso. |
-| `examples/` | Pedidos de exemplo e artefatos gerados (`samples/`). |
+| `tools/` | Ferramentas standalone: `srp_licitacao.html` (principal, v6 — SERPRO + IA + import), `pesquisa_precos_cmasm.html`, `pncp_price_lookup.html`, `pncp_carona_finder.html`, `pncp_carpintaria_srp.jsx`, `cmasm_pesquisa_automatizada.user.js` (+ `instalar_automacao.html`). |
+| `docs/` | Manuais PNCP, metodologia de preços, `apis_governo.md`; `docs/sinapi/` (referência de custos de construção); `docs/meta/` (contexto CMASM, def. do assistente, sync). |
+| `examples/` | Pedidos de exemplo e artefatos/templates gerados (`samples/`). |
 | `build.sh` | Empacota `skills/*` em `dist/*.skill` (zip distribuível). |
 
 ## Skills

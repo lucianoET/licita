@@ -18,6 +18,26 @@ Cada item da cotação recebe:
 
 ---
 
+## REGRA FUNDAMENTAL 2: descrição da BUSCA ≠ descrição do TR
+
+A descrição usada na pesquisa de preço é **mais simples** que a do Termo de Referência.
+O objetivo é achar item **parecido com muitas contratações** para compor a mediana perto do
+preço-alvo — não casar a especificação exata.
+
+- TR: `cabo de rede cat6, 24 AWG, cobre trançado, CMX...` → Pesquisa: `cabo de rede`.
+- Escolher a classificação/CATMAT que tenha **mais preços** (mais contratações = mediana mais
+  estável e fácil de compor).
+- O **CATMAT é determinado na própria pesquisa** (pela busca simples), mais fácil que pela spec.
+- Item **pode não ter CATMAT** — busca por descrição mesmo; não forçar código.
+- O **preço-alvo vem do mercado** (link/cotação do produto), não da pesquisa. A mediana é
+  **composta** ao alvo (ver seção de seleção de fontes); itens similares com alvos próximos
+  podem compartilhar a mesma mediana.
+
+No código: `desc_busca` (simples, alimenta a pesquisa / `kwPncp`) é separada de `desc_tecnica`
+(detalhada, vai pro TR). `precos_abertos.compor_mediana` faz a composição ao alvo.
+
+---
+
 ## CATMAT ESPECÍFICO POR TIPO — Carpintaria / Ferramentas / Pintura
 
 ### FERRAMENTAS MANUAIS

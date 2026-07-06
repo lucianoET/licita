@@ -7,6 +7,7 @@ O projeto já cobre pedido→planilha→pesquisa de preços→PNCP→execução 
 ## Phases
 
 **Phase Numbering:**
+
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
@@ -19,42 +20,62 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Phase Details
 
 ### Phase 1: Fundação — lib de fontes de preço + testes
+
 **Goal**: A pesquisa de preço roda sobre uma lib única e testada, sem as 4 implementações duplicadas hoje existentes, e sem a skill global obsoleta concorrendo com a versão do repositório.
 **Depends on**: Nothing (first phase)
 **Requirements**: LIB-01, LIB-03, LIB-04
 **Success Criteria** (what must be TRUE):
+
   1. As fontes de preço hoje duplicadas em `srp_main.py`, `precos_abertos.py`, `srp_por_item.py` e `fase1_carpintaria_precos.py` são consumidas via uma lib Python compartilhada com interface comum (consulta → preços normalizados + metadados de origem)
   2. A composição de mediana, o parsing de preço BR e a consolidação por CATMAT têm testes pytest cobrindo os casos existentes, e esses testes passam
   3. A skill global `~/.claude/skills/licitacao-publica-v2` não existe mais no ambiente
   4. Os scripts migrados (`srp_main.py --abertos`, `precos_abertos.py`) continuam produzindo a mesma pesquisa de preço (mesmas fontes, mesma mediana) de antes da migração para a lib
+
 **Plans**: 4 plans
+**Wave 1**
+
 - [ ] 01-01-PLAN.md — Ambiente de teste (.venv/PEP 668) + remover skill global obsoleta (LIB-04)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 01-02-PLAN.md — Elevar precos_abertos.py a lib compartilhada (_parse_preco_br, decode_jwt_exp, guarda zero-div) (LIB-01)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 01-03-PLAN.md — Migrar srp_main.py/srp_por_item.py/fase1 para consumir a lib (LIB-01)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 01-04-PLAN.md — Suíte pytest: mediana composta, parsing BR, consolidação CATMAT (LIB-03)
 
 ### Phase 2: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
+
 **Goal**: A pesquisa de preço por item cobre as fontes oficiais que faltavam (busca textual do PNCP, notas fiscais, SICAF, caronas de ARP, contratações 14.133) e toda pesquisa gera uma trilha de auditoria defensável perante a IN 65/2021.
 **Depends on**: Phase 1
 **Requirements**: PRECO-01, PRECO-02, PRECO-03, PRECO-04, PRECO-05, LIB-02
 **Success Criteria** (what must be TRUE):
+
   1. Usuário busca contratações no PNCP por texto livre via `pncp.gov.br/api/search/` (filtrando por `tem_resultado`) tanto nas ferramentas standalone quanto via CLI, com fallback automático ao scan atual de `contratacoes/publicacao` quando a busca textual falha
   2. Usuário obtém preços praticados extraídos de notas fiscais do Portal da Transparência como fonte adicional na pesquisa em Python
   3. Usuário consulta a situação SICAF de um fornecedor de uma fonte de preço e visualiza as adesões/caronas por item de uma ARP na análise de execução
   4. Usuário obtém itens e resultados homologados de contratações sob a Lei 14.133 via `modulo-contratacoes`, sem depender de scan no browser
   5. Toda pesquisa de preço concluída gera um registro de auditoria (fontes consultadas, habilitadas/desabilitadas com justificativa, mediana resultante) persistido e exportado junto do xlsx do processo
+
 **Plans**: TBD
 
 ### Phase 3: Geração de documentos DFD/ETP/TR
+
 **Goal**: A partir do pedido já processado, o usuário gera DFD, ETP e TR prontos para revisão e colagem no compras.gov, no padrão de redação AGU/INs.
 **Depends on**: Phase 1
 **Requirements**: DOC-01, DOC-02, DOC-03, DOC-04, DOC-05
 **Success Criteria** (what must be TRUE):
+
   1. Usuário gera um DFD a partir do pedido processado seguindo as regras de `references/dfd.md`
   2. Usuário gera um ETP a partir do pedido processado seguindo as regras de `references/etp.md`
   3. Usuário gera um TR com a tabela de itens apresentada como Anexo I separado, seguindo `references/tr.md`
   4. Cada documento (DFD, ETP, TR) sai em dois formatos: .docx (Calibri 12, cor preta/automática, sem cores/preenchimento em tabelas) e markdown/texto limpo pronto para colar no compras.gov
   5. Os documentos usam descrições por desempenho com "ou equivalente/superior" (art. 41, I) e são explicitamente marcados como rascunho para revisão do oficial antes de qualquer uso oficial
+
 **Plans**: TBD
 
 ## Progress

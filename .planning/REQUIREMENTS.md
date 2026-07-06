@@ -48,3 +48,17 @@
 
 | REQ-ID | Phase |
 |--------|-------|
+| PRECO-01 | Phase 2 |
+| PRECO-02 | Phase 2 |
+| PRECO-03 | Phase 2 |
+| PRECO-04 | Phase 2 |
+| PRECO-05 | Phase 2 |
+| LIB-01 | Phase 1 |
+| LIB-02 | Phase 2 |
+| LIB-03 | Phase 1 |
+| LIB-04 | Phase 1 |
+| DOC-01 | Phase 3 |
+| DOC-02 | Phase 3 |
+| DOC-03 | Phase 3 |
+| DOC-04 | Phase 3 |
+| DOC-05 | Phase 3 |

@@ -1,0 +1,81 @@
+---
+gsd_state_version: '1.0'
+status: planning
+progress:
+  total_phases: 3
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+---
+
+# Project State
+
+## Project Reference
+
+See: .planning/PROJECT.md (updated 2026-07-06)
+
+**Core value:** Pesquisa de preços por item, defensável perante auditoria (IN 65/2021), com o mínimo de trabalho manual — a mediana composta com fontes rastreáveis tem que estar certa.
+**Current focus:** Phase 1 — Fundação — lib de fontes de preço + testes
+
+## Current Position
+
+Phase: 1 of 3 (Fundação — lib de fontes de preço + testes)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-07-06 — ROADMAP.md e STATE.md criados a partir de REQUIREMENTS.md e research/SUMMARY.md
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0
+- Average duration: N/A
+- Total execution time: 0 hours
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+**Recent Trend:**
+- Last 5 plans: N/A
+- Trend: N/A
+
+*Updated after each plan completion*
+
+## Accumulated Context
+
+### Decisions
+
+Decisions are logged in PROJECT.md Key Decisions table.
+Recent decisions affecting current work:
+
+- Roadmap: Fase "Ferramentas browser + integração final" sugerida na pesquisa foi dobrada dentro da Fase 2 — PRECO-01 já cobre browser+CLI como um único requisito e granularidade coarse pede combinar agressivamente.
+- Roadmap: Fase 3 (Documentos) depende só da Fase 1 (lib), não da Fase 2 (fontes novas) — parser de pedido já existe e é independente das fontes de preço novas.
+
+### Pending Todos
+
+None yet.
+
+### Blockers/Concerns
+
+- [Fase 2] `api/search` do PNCP não tem documentação oficial — cliente fino isolado + fallback para o scan atual é obrigatório (ver research/SUMMARY.md pitfall 1).
+- [Fase 2] Usuário precisa cadastrar token gratuito do Portal da Transparência antes de iniciar a fonte de NFe.
+- [Fase 1] Estatística de mediana composta hoje sem testes — prioridade máxima antes de tocar nas fontes (research/SUMMARY.md pitfall 2).
+
+## Deferred Items
+
+Items acknowledged and carried forward from previous milestone close:
+
+| Category | Item | Status | Deferred At |
+|----------|------|--------|-------------|
+| *(none)* | | | |
+
+## Session Continuity
+
+Last session: 2026-07-06
+Stopped at: ROADMAP.md e STATE.md criados; REQUIREMENTS.md traceability atualizada
+Resume file: None

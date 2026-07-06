@@ -27,7 +27,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. A composição de mediana, o parsing de preço BR e a consolidação por CATMAT têm testes pytest cobrindo os casos existentes, e esses testes passam
   3. A skill global `~/.claude/skills/licitacao-publica-v2` não existe mais no ambiente
   4. Os scripts migrados (`srp_main.py --abertos`, `precos_abertos.py`) continuam produzindo a mesma pesquisa de preço (mesmas fontes, mesma mediana) de antes da migração para a lib
-**Plans**: TBD
+**Plans**: 4 plans
+- [ ] 01-01-PLAN.md — Ambiente de teste (.venv/PEP 668) + remover skill global obsoleta (LIB-04)
+- [ ] 01-02-PLAN.md — Elevar precos_abertos.py a lib compartilhada (_parse_preco_br, decode_jwt_exp, guarda zero-div) (LIB-01)
+- [ ] 01-03-PLAN.md — Migrar srp_main.py/srp_por_item.py/fase1 para consumir a lib (LIB-01)
+- [ ] 01-04-PLAN.md — Suíte pytest: mediana composta, parsing BR, consolidação CATMAT (LIB-03)
 
 ### Phase 2: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 **Goal**: A pesquisa de preço por item cobre as fontes oficiais que faltavam (busca textual do PNCP, notas fiscais, SICAF, caronas de ARP, contratações 14.133) e toda pesquisa gera uma trilha de auditoria defensável perante a IN 65/2021.
@@ -60,6 +64,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fundação — lib de fontes de preço + testes | 0/TBD | Not started | - |
+| 1. Fundação — lib de fontes de preço + testes | 0/4 | Not started | - |
 | 2. Pesquisa de Preços 2.0 — fontes oficiais + auditoria | 0/TBD | Not started | - |
 | 3. Geração de documentos DFD/ETP/TR | 0/TBD | Not started | - |

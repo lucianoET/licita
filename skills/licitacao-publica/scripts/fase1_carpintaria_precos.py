@@ -23,8 +23,12 @@ Item já existente na cotação:
   mediana=37.41  CV=201% (alto — revisar manualmente)
 """
 
-import requests, json, time, sys
+import os, requests, json, time, sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+# pesquisa de preços token-free (Dados Abertos) — mesmo diretório
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import precos_abertos as pa
 
 # ── CONFIGURAÇÃO ──────────────────────────────────────────────────────────────
 TOKEN  = ""   # <<< COLAR BEARER TOKEN AQUI
@@ -135,16 +139,6 @@ def sess():
     s.headers.update(HEADERS)
     return s
 
-def check_token():
-    import base64, json as jj
-    p = TOKEN.split('.')[1] if TOKEN else ''
-    try:
-        d = jj.loads(base64.urlsafe_b64decode(p + '=='))
-        restante = d['exp'] - time.time()
-        return restante
-    except:
-        return -1
-
 def criar_item(session, descricao, und):
     r = session.post(
         f"{BASE}/v1/itens-cotacao/cotacao/{COTACAO_ID}",
@@ -203,7 +197,7 @@ def main():
         print("ERRO: Cole o Bearer token na variável TOKEN (linha ~20)")
         sys.exit(1)
 
-    restante = check_token()
+    restante = pa.decode_jwt_exp(TOKEN)
     if restante < 30:
         print(f"ERRO: Token expirado ({abs(restante):.0f}s atrás). Obtenha um novo.")
         sys.exit(1)

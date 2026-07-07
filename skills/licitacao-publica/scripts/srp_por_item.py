@@ -5,8 +5,12 @@ Metodologia correta IN SEGES/ME 65/2021
 Uso: python3 srp_por_item.py TOKEN EXP_TS [--lote N]
 Retoma automaticamente do estado salvo.
 """
-import json, time, sys, requests, statistics, math
+import os, json, time, sys, requests, statistics, math
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+# pesquisa de preços token-free (Dados Abertos) — mesmo diretório
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import precos_abertos as pa
 
 # ─── CONFIGURAÇÃO ─────────────────────────────────────────────
 TOKEN = sys.argv[1] if len(sys.argv)>1 else ""
@@ -301,10 +305,14 @@ def selecionar_fontes_para_item(iid, v_mercado, overhead, timeout_ok=True):
         else:
             api_put(f"/v1/itens-cotacao-fonte/{f['fid']}", False)
 
-    # Calcular mediana simulada (para verificar antes de chamar o endpoint)
-    precos_sel = sorted(f['preco'] for f in selecionadas)
-    n = len(precos_sel)
-    med_sim = precos_sel[n//2] if n%2 else (precos_sel[n//2-1]+precos_sel[n//2])/2
+    # Compor mediana ao preço-alvo via algoritmo canônico (pa.compor_mediana),
+    # em vez do cálculo local "mediana simples das selecionadas". Preserva a
+    # seleção de fontes acima (banda 0.30-3.0 + ao menos 1 governamental);
+    # só a composição final da mediana passa a usar a busca combinatória
+    # canônica (prefere mediana >= alvo, depois mais próxima, depois 3 fontes).
+    fontes_pa = [{"precoUnitario": f['preco']} for f in selecionadas]
+    composta = pa.compor_mediana(fontes_pa, preco_alvo)
+    med_sim = composta["mediana"] if composta else None
 
     return med_sim, len(selecionadas), "OK"
 

@@ -6,14 +6,14 @@ current_phase: 1
 current_phase_name: Fundação — lib de fontes de preço + testes
 status: executing
 stopped_at: "Plano 01-02 concluído: precos_abertos.py elevado a lib (_parse_preco_br, decode_jwt_exp, guarda zero-division)"
-last_updated: "2026-07-07T02:00:26.983Z"
+last_updated: "2026-07-07T02:36:21.440Z"
 last_activity: 2026-07-07
 last_activity_desc: Phase 1 execution started
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 ## Current Position
 
 Phase: 1 (Fundação — lib de fontes de preço + testes) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-07-07 — Phase 1 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 *Updated after each plan completion*
 | Phase 01 P01 | 15min | 3 tasks | 1 files |
 | Phase 01-funda-o-lib-de-fontes-de-pre-o-testes P02 | 12min | 3 tasks | 1 files |
+| Phase 01 P03 | 45min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,8 @@ Recent decisions affecting current work:
 - [Phase ?]: Remoção de skill global em ~/.claude exige aprovação direta do usuário — classificador bloqueia rm/mv do agente
 - [Phase ?]: decode_jwt_exp usa padding base64 -len(raw)%4 (evita padding extra quando payload já alinhado a 4 bytes) — Correção incidental durante a unificação das 2 implementações de JWT decode, sem mudar o contrato de retorno
 - [Phase ?]: Guarda de zero-division em simplificar_similares mantida mesmo sendo hoje redundante com o filtro externo com=[...] — Defensiva contra o filtro externo ser alterado no futuro; instruído explicitamente pelo PATTERNS.md/threat model T-02-DOS
+- [Phase 1]: Task 3 (mediana SERPRO de srp_por_item.py) aprovada sem teste ao vivo — valor é só log/fallback, a mediana oficial vem do GET /v1/itens-cotacao/{iid} — Análise estática + 3 casos sintéticos; teste ao vivo bloqueado por permissões e token expirado
+- [Phase 1]: pa.compor_mediana pode excluir fonte governamental da composição estimada quando distante do alvo (fonte continua habilitada na cotação) — Divergência de filosofia aceita pelo usuário no checkpoint da Task 3
 
 ### Pending Todos
 
@@ -92,6 +95,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-07T02:00:26.952Z
+Last session: 2026-07-07T02:34:56.425Z
 Stopped at: Plano 01-02 concluído: precos_abertos.py elevado a lib (_parse_preco_br, decode_jwt_exp, guarda zero-division)
 Resume file: None

@@ -6,14 +6,14 @@ current_phase: 1
 current_phase_name: Fundação — lib de fontes de preço + testes
 status: executing
 stopped_at: ROADMAP.md e STATE.md criados; REQUIREMENTS.md traceability atualizada
-last_updated: "2026-07-06T23:18:08.832Z"
-last_activity: 2026-07-06
-last_activity_desc: ROADMAP.md e STATE.md criados a partir de REQUIREMENTS.md e research/SUMMARY.md
+last_updated: "2026-07-07T01:52:36.194Z"
+last_activity: 2026-07-07
+last_activity_desc: Phase 1 execution started
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 4
+  completed_plans: 1
   percent: 0
 ---
 
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 
 ## Current Position
 
-Phase: 1 of 3 (Fundação — lib de fontes de preço + testes)
-Plan: 0 of TBD in current phase
+Phase: 1 (Fundação — lib de fontes de preço + testes) — EXECUTING
+Plan: 2 of 4
 Status: Ready to execute
-Last activity: 2026-07-06 — ROADMAP.md e STATE.md criados a partir de REQUIREMENTS.md e research/SUMMARY.md
+Last activity: 2026-07-07 — Phase 1 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -55,6 +55,7 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: N/A
 
 *Updated after each plan completion*
+| Phase 01 P01 | 15min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -65,6 +66,8 @@ Recent decisions affecting current work:
 
 - Roadmap: Fase "Ferramentas browser + integração final" sugerida na pesquisa foi dobrada dentro da Fase 2 — PRECO-01 já cobre browser+CLI como um único requisito e granularidade coarse pede combinar agressivamente.
 - Roadmap: Fase 3 (Documentos) depende só da Fase 1 (lib), não da Fase 2 (fontes novas) — parser de pedido já existe e é independente das fontes de preço novas.
+- [Phase ?]: unidecode não instalado no .venv — dependência fantasma (norm() usa unicodedata stdlib)
+- [Phase ?]: Remoção de skill global em ~/.claude exige aprovação direta do usuário — classificador bloqueia rm/mv do agente
 
 ### Pending Todos
 
@@ -86,6 +89,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-06
+Last session: 2026-07-07T01:52:17.728Z
 Stopped at: ROADMAP.md e STATE.md criados; REQUIREMENTS.md traceability atualizada
 Resume file: None

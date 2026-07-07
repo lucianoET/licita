@@ -85,6 +85,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fundação — lib de fontes de preço + testes | 4/4 | Complete   | 2026-07-07 |
+| 1. Fundação — lib de fontes de preço + testes | 4/4 | Complete    | 2026-07-07 |
 | 2. Pesquisa de Preços 2.0 — fontes oficiais + auditoria | 0/TBD | Not started | - |
 | 3. Geração de documentos DFD/ETP/TR | 0/TBD | Not started | - |

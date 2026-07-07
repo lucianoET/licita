@@ -160,21 +160,6 @@ def norm(s):
     s = unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^\w\s]", " ", s).strip()
 
-def decode_jwt(token):
-    """Decodifica payload do JWT sem verificar assinatura."""
-    try:
-        raw = token.replace("Bearer ", "").split(".")[1]
-        raw += "=" * (4 - len(raw) % 4)
-        return json.loads(base64.b64decode(raw))
-    except Exception:
-        return {}
-
-def token_valido(token):
-    """Retorna segundos restantes do token (negativo = expirado)."""
-    d = decode_jwt(token)
-    exp = d.get("exp", 0)
-    return exp - time.time()
-
 def req(method, path, body=None, base=None, token=None, timeout=20, raw=False):
     """HTTP request para a API SERPRO."""
     url = (base or CONFIG["serpro_base"]) + path
@@ -240,18 +225,6 @@ def buscar_preco_web(query):
         pass
     return None
 
-def _parse_preco_br(s):
-    """Converte string de preço para float, lidando com formato BR (1.234,56) e JSON-LD (1234.56)."""
-    s = str(s).strip()
-    if "," in s and "." in s:          # 1.234,56 → milhar '.' decimal ','
-        s = s.replace(".", "").replace(",", ".")
-    elif "," in s:                     # 1234,56 → decimal ','
-        s = s.replace(",", ".")
-    try:
-        return float(s)
-    except ValueError:
-        return None
-
 _PRECO_CACHE = {}
 _UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
        "Chrome/120 Safari/537.36")
@@ -267,7 +240,7 @@ def _precos_jsonld(data):
         if isinstance(o, dict):
             for k in ("price", "lowPrice", "highPrice"):
                 if k in o:
-                    v = _parse_preco_br(o[k])
+                    v = pa._parse_preco_br(o[k])
                     if v:
                         out.append(v)
             for v in o.values():
@@ -287,15 +260,15 @@ def _precos_de_html(html):
         except Exception:
             pass
     # 2) microdata itemprop="price" content="..."
-    out += [_parse_preco_br(x) for x in re.findall(
+    out += [pa._parse_preco_br(x) for x in re.findall(
         r'itemprop=["\']price["\'][^>]*content=["\']([\d.,]+)', html, re.I)]
-    out += [_parse_preco_br(x) for x in re.findall(
+    out += [pa._parse_preco_br(x) for x in re.findall(
         r'content=["\']([\d.,]+)["\'][^>]*itemprop=["\']price["\']', html, re.I)]
     # 3) meta og/product price
-    out += [_parse_preco_br(x) for x in re.findall(
+    out += [pa._parse_preco_br(x) for x in re.findall(
         r'(?:product:price:amount|og:price:amount)["\']?\s+content=["\']([\d.,]+)', html, re.I)]
     # 4) "price": em blobs JS (__NEXT_DATA__, dataLayer, etc.)
-    out += [_parse_preco_br(x) for x in re.findall(r'"price"\s*:\s*"?([\d.,]+)"?', html)]
+    out += [pa._parse_preco_br(x) for x in re.findall(r'"price"\s*:\s*"?([\d.,]+)"?', html)]
     return [v for v in out if v and 1 < v < 1_000_000]
 
 def _preco_woocommerce(url, timeout):
@@ -335,7 +308,7 @@ def extrair_preco_link(url, timeout=12):
                 conf = [w]
         if not conf:  # fallback: 'R$ 1.234,56' no texto (mais frequente)
             from collections import Counter
-            txt = [_parse_preco_br(x) for x in re.findall(r'R\$\s*([\d.]{1,3}(?:\.\d{3})*,\d{2})', html)]
+            txt = [pa._parse_preco_br(x) for x in re.findall(r'R\$\s*([\d.]{1,3}(?:\.\d{3})*,\d{2})', html)]
             txt = [v for v in txt if v and 1 < v < 1_000_000]
             if txt:
                 conf = [Counter(txt).most_common(1)[0][0]]
@@ -627,6 +600,20 @@ def otimizar_embalagem(item_bruto, info_produto):
 # PROCESSAMENTO COMPLETO DO PEDIDO
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _chave_consolidacao(catmat, entrada_original, produto):
+    """
+    Gera a chave de consolidação de itens duplicados: catmat + modelo extraído
+    (ex: VIP1430D, TL-SG2210P, MLB123) ou, na ausência de modelo detectável,
+    catmat + as 3 palavras (len>=4) mais relevantes do nome do produto.
+    Função pura — não altera comportamento, só extrai a lógica já existente
+    em processar_pedido() para permitir teste isolado.
+    """
+    modelos = re.findall(r"[a-z]{1,4}[-_]?\d{2,6}[-_]?[a-z0-9]{0,4}", norm(entrada_original))
+    if modelos:
+        return catmat + "_" + modelos[0]
+    palavras = [w for w in norm(produto).split() if len(w) >= 4]
+    return catmat + "_" + "_".join(sorted(palavras[:3]))
+
 def processar_pedido(itens_brutos):
     """
     Recebe lista de {qtd_sol, entrada} e retorna lista processada
@@ -641,15 +628,7 @@ def processar_pedido(itens_brutos):
         otim = otimizar_embalagem(item_bruto, info)
 
         # Verificar consolidação com item anterior idêntico
-        # Chave de consolidação: catmat + modelo extraído
-        import re as _re
-        # Extrair padrões de modelo: VIP1430D, TL-SG2210P, MLB123 etc
-        modelos = _re.findall(r"[a-z]{1,4}[-_]?\d{2,6}[-_]?[a-z0-9]{0,4}", norm(info["entrada_original"]))
-        if modelos:
-            chave = info["catmat"] + "_" + modelos[0]
-        else:
-            palavras = [w for w in norm(info["produto"]).split() if len(w) >= 4]
-            chave = info["catmat"] + "_" + "_".join(sorted(palavras[:3]))
+        chave = _chave_consolidacao(info["catmat"], info["entrada_original"], info["produto"])
         if chave in consolidados:
             idx = consolidados[chave]
             processados[idx]["qtd_sol"] += item_bruto["qtd_sol"]
@@ -858,7 +837,7 @@ def gerar_planilha(processados, arquivo_saida):
 
 def verificar_token(token):
     """Verifica e exibe tempo restante do token."""
-    restante = token_valido(token)
+    restante = pa.decode_jwt_exp(token)
     if restante < 0:
         log(f"Token EXPIRADO há {abs(restante):.0f}s", "ERRO")
         return False
@@ -1007,7 +986,7 @@ def pesquisar_todos_itens(processados, cotacao_id, planilha_path=None):
     for i, item in enumerate(processados, 1):
         # Verificar token a cada 5 itens
         if i % 5 == 1:
-            restante = token_valido(CONFIG["token"])
+            restante = pa.decode_jwt_exp(CONFIG["token"])
             if restante < 60:
                 log(f"Token com menos de 60s! Renove o token antes de continuar.", "AVISO")
                 novo = input("Cole o novo token Bearer (ou Enter para tentar continuar): ").strip()
@@ -1179,11 +1158,11 @@ def main():
     args = parser.parse_args()
 
     if args.selftest:
-        assert _parse_preco_br("1.234,56") == 1234.56
-        assert _parse_preco_br("1234,56") == 1234.56
-        assert _parse_preco_br("1234.56") == 1234.56
-        assert _parse_preco_br("89") == 89.0
-        assert _parse_preco_br("R$") is None
+        assert pa._parse_preco_br("1.234,56") == 1234.56
+        assert pa._parse_preco_br("1234,56") == 1234.56
+        assert pa._parse_preco_br("1234.56") == 1234.56
+        assert pa._parse_preco_br("89") == 89.0
+        assert pa._parse_preco_br("R$") is None
         # extração de HTML: JSON-LD @graph + microdata
         html = ('<script type="application/ld+json">{"@graph":[{"@type":"Product",'
                 '"offers":{"@type":"Offer","price":"159.90"}}]}</script>'

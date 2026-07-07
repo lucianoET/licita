@@ -15,7 +15,7 @@
 
 ### Auditoria & Fundação (LIB)
 
-- [ ] **LIB-01**: Fontes de preço consumidas via lib Python compartilhada com interface comum (consulta → preços normalizados + metadados de origem), migrando as 4 implementações duplicadas
+- [x] **LIB-01**: Fontes de preço consumidas via lib Python compartilhada com interface comum (consulta → preços normalizados + metadados de origem), migrando as 4 implementações duplicadas
 - [ ] **LIB-02**: Trilha de auditoria IN 65/2021: fontes consultadas/habilitadas/desabilitadas com justificativa + mediana, persistida e exportada junto do xlsx
 - [ ] **LIB-03**: Estatística de mediana composta, parsing de preço BR e consolidação CATMAT cobertas por testes pytest
 - [x] **LIB-04**: Skill global obsoleta `~/.claude/skills/licitacao-publica-v2` removida (não concorre com a versão do repo)

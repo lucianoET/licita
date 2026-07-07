@@ -22,7 +22,7 @@ Uso:
 
 Sem dependências externas (stdlib).
 """
-import argparse, itertools, json, sys, statistics, datetime, urllib.parse, urllib.request, urllib.error
+import argparse, itertools, json, sys, statistics, datetime, base64, time, urllib.parse, urllib.request, urllib.error
 
 BASE = "https://dadosabertos.compras.gov.br"
 TIMEOUT = 30
@@ -84,6 +84,25 @@ def _parse_preco_br(s):
         return float(s)
     except ValueError:
         return None
+
+
+def decode_jwt_exp(token):
+    """
+    Retorna segundos restantes até a expiração do JWT (negativo = expirado).
+
+    ATENÇÃO (informativo, NÃO é validação de segurança): esta função apenas lê o
+    claim `exp` do payload para avisar sobre expiração de token — ela NÃO verifica
+    a assinatura do JWT. O app não controla a chave pública do provedor externo
+    (SERPRO), então validar a assinatura aqui não é viável nem é o objetivo desta
+    função. Não usar o retorno como controle de autenticação/autorização.
+    """
+    try:
+        raw = token.replace("Bearer ", "").split(".")[1]
+        raw += "=" * (-len(raw) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(raw))
+        return payload.get("exp", 0) - time.time()
+    except Exception:
+        return -1
 
 
 def estatisticas(fontes, margem_outlier=3.0):

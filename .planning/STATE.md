@@ -4,17 +4,17 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 1
 current_phase_name: Fundação — lib de fontes de preço + testes
-status: executing
-stopped_at: "Plano 01-02 concluído: precos_abertos.py elevado a lib (_parse_preco_br, decode_jwt_exp, guarda zero-division)"
-last_updated: "2026-07-07T02:36:21.440Z"
+status: verifying
+stopped_at: "Plano 01-04 concluído: primeira suíte pytest (29 verdes) — Fase 1 completa 4/4, pronta para verificação"
+last_updated: "2026-07-07T02:51:15.966Z"
 last_activity: 2026-07-07
 last_activity_desc: Phase 1 execution started
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
-  completed_plans: 3
-  percent: 0
+  completed_plans: 4
+  percent: 33
 ---
 
 # Project State
@@ -30,10 +30,10 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 
 Phase: 1 (Fundação — lib de fontes de preço + testes) — EXECUTING
 Plan: 4 of 4
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-07-07 — Phase 1 execution started
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | 15min | 3 tasks | 1 files |
 | Phase 01-funda-o-lib-de-fontes-de-pre-o-testes P02 | 12min | 3 tasks | 1 files |
 | Phase 01 P03 | 45min | 3 tasks | 3 files |
+| Phase 01 P04 | 15min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,9 @@ Recent decisions affecting current work:
 - [Phase ?]: Guarda de zero-division em simplificar_similares mantida mesmo sendo hoje redundante com o filtro externo com=[...] — Defensiva contra o filtro externo ser alterado no futuro; instruído explicitamente pelo PATTERNS.md/threat model T-02-DOS
 - [Phase 1]: Task 3 (mediana SERPRO de srp_por_item.py) aprovada sem teste ao vivo — valor é só log/fallback, a mediana oficial vem do GET /v1/itens-cotacao/{iid} — Análise estática + 3 casos sintéticos; teste ao vivo bloqueado por permissões e token expirado
 - [Phase 1]: pa.compor_mediana pode excluir fonte governamental da composição estimada quando distante do alvo (fonte continua habilitada na cotação) — Divergência de filosofia aceita pelo usuário no checkpoint da Task 3
+- [Phase 1]: '1.234.56' fixado por caracterização retornando None em _parse_preco_br — LIB-03 pede cobertura, não correção
+- [Phase 1]: Colapso de consolidação sem modelo detectável (M6/M8 mesma chave) fixado como GAP CONHECIDO por teste de caracterização — inverter assert quando corrigido
+- [Phase 1]: _selftest() mantido em precos_abertos.py como smoke check standalone — migração para pytest é aditiva, não substitutiva
 
 ### Pending Todos
 
@@ -83,7 +87,7 @@ None yet.
 
 - [Fase 2] `api/search` do PNCP não tem documentação oficial — cliente fino isolado + fallback para o scan atual é obrigatório (ver research/SUMMARY.md pitfall 1).
 - [Fase 2] Usuário precisa cadastrar token gratuito do Portal da Transparência antes de iniciar a fonte de NFe.
-- [Fase 1] Estatística de mediana composta hoje sem testes — prioridade máxima antes de tocar nas fontes (research/SUMMARY.md pitfall 2).
+- ~~[Fase 1] Estatística de mediana composta hoje sem testes~~ — RESOLVIDO no Plano 01-04 (29 testes pytest verdes cobrindo compor_mediana/estatisticas/simplificar_similares).
 
 ## Deferred Items
 
@@ -95,6 +99,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-07T02:34:56.425Z
-Stopped at: Plano 01-02 concluído: precos_abertos.py elevado a lib (_parse_preco_br, decode_jwt_exp, guarda zero-division)
+Last session: 2026-07-07T02:51:15.939Z
+Stopped at: Plano 01-04 concluído: primeira suíte pytest (29 verdes) — Fase 1 completa 4/4, pronta para verificação
 Resume file: None

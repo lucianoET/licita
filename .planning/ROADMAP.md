@@ -13,7 +13,7 @@ O projeto já cobre pedido→planilha→pesquisa de preços→PNCP→execução 
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Fundação — lib de fontes de preço + testes** - Consolida as 4 implementações duplicadas numa lib Python testada e remove a skill global obsoleta
+- [x] **Phase 1: Fundação — lib de fontes de preço + testes** - Consolida as 4 implementações duplicadas numa lib Python testada e remove a skill global obsoleta (completed 2026-07-07)
 - [ ] **Phase 2: Pesquisa de Preços 2.0 — fontes oficiais + auditoria** - Adiciona fontes novas (PNCP busca textual, NFe, SICAF, caronas, contratações 14.133) com trilha de auditoria IN 65
 - [ ] **Phase 3: Geração de documentos DFD/ETP/TR** - Gera DFD/ETP/TR a partir do pedido processado, em .docx e texto limpo, como rascunho para revisão
 
@@ -31,7 +31,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. A skill global `~/.claude/skills/licitacao-publica-v2` não existe mais no ambiente
   4. Os scripts migrados (`srp_main.py --abertos`, `precos_abertos.py`) continuam produzindo a mesma pesquisa de preço (mesmas fontes, mesma mediana) de antes da migração para a lib
 
-**Plans**: 3/4 plans executed
+**Plans**: 4/4 plans complete
 **Wave 1**
 
 - [x] 01-01-PLAN.md — Ambiente de teste (.venv/PEP 668) + remover skill global obsoleta (LIB-04)
@@ -46,7 +46,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 01-04-PLAN.md — Suíte pytest: mediana composta, parsing BR, consolidação CATMAT (LIB-03)
+- [x] 01-04-PLAN.md — Suíte pytest: mediana composta, parsing BR, consolidação CATMAT (LIB-03)
 
 ### Phase 2: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 
@@ -85,6 +85,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fundação — lib de fontes de preço + testes | 3/4 | In Progress|  |
+| 1. Fundação — lib de fontes de preço + testes | 4/4 | Complete   | 2026-07-07 |
 | 2. Pesquisa de Preços 2.0 — fontes oficiais + auditoria | 0/TBD | Not started | - |
 | 3. Geração de documentos DFD/ETP/TR | 0/TBD | Not started | - |

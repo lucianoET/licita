@@ -179,7 +179,8 @@ def simplificar_similares(itens, tol_pct):
 
     for i in com:
         mesmo = grupo and str(i["catalogo"]) == str(grupo[0]["catalogo"])
-        perto = grupo and (i["alvo"] - grupo[0]["alvo"]) / grupo[0]["alvo"] * 100 <= tol_pct
+        perto = (grupo and grupo[0].get("alvo")
+                  and (i["alvo"] - grupo[0]["alvo"]) / grupo[0]["alvo"] * 100 <= tol_pct)
         if grupo and not (mesmo and perto):
             fechar(grupo); grupo = []
         grupo.append(i)

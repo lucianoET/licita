@@ -73,6 +73,19 @@ def _precos(fontes):
                   if isinstance(p, (int, float)) and p > 0)
 
 
+def _parse_preco_br(s):
+    """Converte string de preço para float, lidando com formato BR (1.234,56) e JSON-LD (1234.56)."""
+    s = str(s).strip()
+    if "," in s and "." in s:          # 1.234,56 → milhar '.' decimal ','
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:                     # 1234,56 → decimal ','
+        s = s.replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
 def estatisticas(fontes, margem_outlier=3.0):
     """Mediana/média/min/max/CV brutos com remoção de outliers (vs mediana bruta)."""
     precos = _precos(fontes)

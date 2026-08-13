@@ -17,12 +17,23 @@ Two skills (source of truth = the dirs under `skills/`; `.skill` zips are built 
 - `tools/` — standalone tools (open in browser, no server). `srp_licitacao.html` is the main one (**v6**: SERPRO token API + optional Anthropic AI for CATMAT/descrições + XLSX import — *not* the PNCP public scan). `pncp_price_lookup.html` / `pncp_carona_finder.html` do the PNCP public scan. Plus `pesquisa_precos_cmasm.html`, `pncp_carpintaria_srp.jsx`, `cmasm_pesquisa_automatizada.user.js`. All themed gov.br (DSGOV) light.
 - `docs/` — PNCP/SERPRO API manuals, `pncp_pesquisa_metodologia.md`, usage guides.
 - `examples/` — sample pedidos; `examples/samples/` generated `.xlsx`/`.docx`.
+- `tests/` — pytest suite (root-level). `conftest.py` puts `skills/licitacao-publica/scripts/` on `sys.path`.
+- `.planning/` — GSD artifacts (ROADMAP/STATE/phases). Current milestone state lives in `.planning/STATE.md`.
 - `build.sh` → `dist/*.skill` (zips each `skills/*`). `dist/` is gitignored.
+
+**`skills/` root is full of untracked scratch files** — loose `.py`/`.html`/`.xlsx` copies, `skills/licitacao-publica-v2/` (stale duplicate of the skill, no `scripts/`), versioned HTML (`srp_licitacao_v2..v5.html`), `*.zip`. Only the tracked `skills/licitacao-publica/`, `skills/analise-arp/` and `tools/*` are canonical. Check `git ls-files` before editing a file under `skills/`.
 
 ## Commands
 
 ```bash
-pip install openpyxl unidecode requests          # deps
+# Ubuntu is PEP 668-managed — use the repo venv, not system pip
+.venv/bin/pip install openpyxl unidecode requests pytest
+
+# Tests (29 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
+.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest tests/test_precos_abertos.py -q                    # one file
+.venv/bin/python -m pytest -q -k compor_mediana                               # one case
+python skills/licitacao-publica/scripts/precos_abertos.py --selftest          # offline lib check
 
 # Request → process spreadsheet (no prices)
 python skills/licitacao-publica/scripts/srp_main.py examples/pedido_exemplo.txt
@@ -44,9 +55,11 @@ python skills/analise-arp/scripts/arp_abertos.py --selftest
 ./build.sh                                        # package skills → dist/*.skill
 ```
 
-No test suite, no linter. Scripts run directly. `srp_main.py` writes to `output/` (cwd-relative).
+No linter/formatter, no CI. Scripts run directly. `srp_main.py` writes to `output/` (cwd-relative).
 
 ## How the pieces fit
+
+**`precos_abertos.py` is the shared price lib** (Phase 1 consolidated the 4 duplicate implementations into it). Every other price script does `sys.path.insert(0, dirname(__file__))` + `import precos_abertos as pa` — `srp_main.py`, `srp_por_item.py`, `fase1_carpintaria_precos.py`. Public surface: `coletar_precos()`, `pesquisar()`, `compor_mediana()`, `estatisticas()`, `simplificar_similares()`, `_parse_preco_br()`, `decode_jwt_exp()`. **Put new price sources / median logic here, not in the callers** — a fix in a caller is a fix in one of four places. The pytest suite covers `compor_mediana`, `estatisticas`, `_parse_preco_br`, `decode_jwt_exp`, `simplificar_similares` and `srp_main._chave_consolidacao`; change any of those, run the suite.
 
 **`srp_main.py`** — single-file pipeline, stdlib `urllib` only:
 `ler_pedido_*` → `processar_pedido` (identifies CATMAT/packaging via the local `CATALOGO`/`PRECOS_REFERENCIA` dicts, consolidates duplicate items by extracted model number) → `gerar_planilha` (openpyxl, two sheets PEDIDO + PROCESSO with live Excel formulas) → `pesquisar_todos_itens` (SERPRO price API). Spreadsheet is re-saved after every item as a checkpoint.

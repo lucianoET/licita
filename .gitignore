@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 srp_state_*.json
 .remember/
+
+# arquivo local de rascunhos/duplicatas (nao versionar)
+_arquivo/
+*.zip
+.pytest_cache/

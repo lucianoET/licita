@@ -8,7 +8,11 @@ podem colapsar em um só item do processo por compartilharem CATMAT genérica.
 Testa a função pura extraída no Plano 01-03, sem acionar processar_pedido()
 (que depende de identificar_item/otimizar_embalagem, não puras).
 """
-from srp_main import _chave_consolidacao
+import pytest
+
+pytest.importorskip("openpyxl")  # srp_main faz sys.exit no import sem openpyxl
+
+from srp_main import _chave_consolidacao  # noqa: E402
 
 
 def test_mesmo_catmat_mesmo_modelo_consolidam():

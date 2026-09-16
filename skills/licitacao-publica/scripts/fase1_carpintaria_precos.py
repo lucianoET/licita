@@ -15,15 +15,15 @@ AUTH: Authorization: Bearer <TOKEN>  +  Cookie: _ga=...
 USO:
   1. Abra pesqpreco.estaleiro.serpro.gov.br → cotação 1246762
   2. F12 → Network → copie o Bearer token (qualquer request autenticado)
-  3. Cole em TOKEN abaixo
-  4. python3 fase1_carpintaria_precos.py
+  3. SERPRO_TOKEN='Bearer ...' python3 fase1_carpintaria_precos.py
+     (ou: python3 fase1_carpintaria_precos.py 'Bearer ...')
 
 Item já existente na cotação:
   idItemCotacao=6244593  desc="Tábua Madeira Pinus 25cm 2cm Bruta"
   mediana=37.41  CV=201% (alto — revisar manualmente)
 """
 
-import os, requests, json, time, sys
+import os, requests, json, sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # pesquisa de preços token-free (Dados Abertos) — mesmo diretório
@@ -31,7 +31,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import precos_abertos as pa
 
 # ── CONFIGURAÇÃO ──────────────────────────────────────────────────────────────
-TOKEN  = ""   # <<< COLAR BEARER TOKEN AQUI
+TOKEN  = ""   # definido em main() — NUNCA colar o token neste arquivo (WR-06)
+
+
+def obter_token(argv):
+    """Token de SERPRO_TOKEN ou do 1º argumento; normaliza o prefixo Bearer."""
+    tok = os.environ.get("SERPRO_TOKEN", "") or (argv[0] if argv else "")
+    tok = tok.strip()
+    if tok and not tok.startswith("Bearer "):
+        tok = "Bearer " + tok
+    return tok
+
 COOKIE = "_ga=GA1.1.1851810645.1779736979;"  # cookie GA (não expira)
 
 BASE       = "https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend"
@@ -39,7 +49,7 @@ COTACAO_ID = 1246762
 MAX_WORKERS = 6
 
 HEADERS = {
-    "Authorization": f"Bearer {TOKEN}",
+    "Authorization": "",  # preenchido em main()
     "Cookie": COOKIE,
     "Content-Type": "application/json",
     "Referer": "https://pesqpreco.estaleiro.serpro.gov.br/",
@@ -179,6 +189,13 @@ def get_mediana(session, iid):
     d = r.json()
     return d.get("mediana"), d.get("coeficienteVariacao")
 
+def formatar_mediana(mediana, cv):
+    """Tolera coeficienteVariacao ausente (WR-05)."""
+    if not mediana:
+        return "—"
+    cv_str = f" CV={cv:.0f}%" if cv is not None else ""
+    return f"R${mediana:.2f}{cv_str}"
+
 def processar(args):
     num, catmat, desc, und, teto, session = args
     iid, err = criar_item(session, desc, und)
@@ -188,14 +205,17 @@ def processar(args):
     tem_fontes = buscar_precos(session, iid)
     mediana, cv = get_mediana(session, iid)
     status = "✓" if tem_fontes else "SEM_FONTE"
-    med_str = f"R${mediana:.2f} CV={cv:.0f}%" if mediana else "—"
+    med_str = formatar_mediana(mediana, cv)
     return num, iid, f"{status} mediana={med_str}"
 
 # ── MAIN ──────────────────────────────────────────────────────────────────────
 def main():
+    global TOKEN
+    TOKEN = obter_token(sys.argv[1:])
     if not TOKEN:
-        print("ERRO: Cole o Bearer token na variável TOKEN (linha ~20)")
+        print("ERRO: informe o token: SERPRO_TOKEN='Bearer ...' ou 1º argumento")
         sys.exit(1)
+    HEADERS["Authorization"] = TOKEN
 
     restante = pa.decode_jwt_exp(TOKEN)
     if restante < 30:

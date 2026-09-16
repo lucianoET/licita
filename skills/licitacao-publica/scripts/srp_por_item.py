@@ -2,26 +2,29 @@
 srp_por_item.py — Pesquisa de Preços PNCP por Item
 Metodologia correta IN SEGES/ME 65/2021
 
-Uso: python3 srp_por_item.py TOKEN EXP_TS [--lote N]
+Uso: python3 srp_por_item.py TOKEN [EXP_TS]
+(EXP_TS opcional: sem ele, a expiração é lida do próprio JWT.)
 Retoma automaticamente do estado salvo.
 """
-import os, json, time, sys, requests, statistics, math
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import os, json, time, sys, statistics
+import requests
 
 # pesquisa de preços token-free (Dados Abertos) — mesmo diretório
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import precos_abertos as pa
 
 # ─── CONFIGURAÇÃO ─────────────────────────────────────────────
-TOKEN = sys.argv[1] if len(sys.argv)>1 else ""
-EXP   = int(sys.argv[2]) if len(sys.argv)>2 else 0
-LOTE  = int(sys.argv[3]) if len(sys.argv)>3 else 172  # itens por token
-if not TOKEN.startswith("Bearer "): TOKEN = "Bearer " + TOKEN
+# TOKEN/EXP são definidos em main() a partir da linha de comando — importar
+# este módulo (ex.: pytest) NÃO dispara chamadas à API.
+TOKEN = ""
+EXP   = 0
 
 COT   = 1192104
 BASE  = "https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend"
 HDR   = {"Authorization": TOKEN, "Content-Type": "application/json"}
-STATE = "/home/claude/srp_state_1192104.json"
+# estado no diretório corrente (srp_state_*.json está no .gitignore);
+# sobrescrevível por SRP_STATE
+STATE = os.environ.get("SRP_STATE", f"srp_state_{COT}.json")
 
 def trem(): return EXP - int(time.time()) if EXP else 999
 def req_ok(status): return status in (200, 201)
@@ -207,12 +210,20 @@ ITENS = [
 ]
 
 # ─── ESTADO ───────────────────────────────────────────────────
-def load_state():
+def load_state(path=None):
+    """{"itens": {str(idx): {id, catmat, desc, mediana, cv, n_fontes, status}}}
+
+    Arquivo ausente → estado vazio. Arquivo ilegível → ABORTA: zerar o estado
+    em silêncio faria o script reinserir todos os itens na cotação (WR-07).
+    """
+    path = path or STATE
     try:
-        with open(STATE, encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             return json.load(f)
-    except:
-        return {"itens": {}}  # {str(idx): {id, catmat, desc, mediana, cv, n_fontes, status}}
+    except FileNotFoundError:
+        return {"itens": {}}
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        sys.exit(f"Estado corrompido em {path}: {e} — corrija ou remova manualmente.")
 
 def save_state(state):
     with open(STATE, 'w', encoding='utf-8') as f:
@@ -232,89 +243,110 @@ def api_put(path, body, timeout=10):
     return r.status_code, r.json() if r.content else {}
 
 # ─── LÓGICA DE SELEÇÃO DE FONTES ─────────────────────────────
-def selecionar_fontes_para_item(iid, v_mercado, overhead, timeout_ok=True):
-    """
-    Para um idItemCotacao:
-    1. Busca fontes
-    2. Desabilita outliers
-    3. Habilita 2-3 fontes próximas ao preço-alvo
-    4. Retorna mediana resultante
-    """
-    preco_alvo = v_mercado * (1 + overhead)
+TIPOS_GOV = {'SISRP', 'SISPP', 'SRP'}
 
-    # Listar fontes ordenadas por preço
+def _eh_gov(tipo):
+    t = (tipo or '').upper()
+    return t in TIPOS_GOV or 'SRP' in t
+
+
+def planejar_fontes(fontes, preco_alvo):
+    """
+    Decide, sem tocar na API, quais fontes habilitar/desabilitar num item.
+
+    1. Descarta outliers (razão preço/alvo < 0.30 ou > 3.0; relaxa p/ 0.15-5.0
+       se nada sobrar).
+    2. Pré-seleciona até 3 fontes mais próximas do alvo, com ≥1 governamental.
+    3. Compõe a mediana ao alvo (pa.compor_mediana) e habilita SÓ as fontes da
+       composição — assim a mediana local é a mesma que a cotação calcula (WR-01).
+    4. Se a composição deixou de fora a governamental, ela volta (IN 65/2021)
+       e a mediana é recalculada sobre o conjunto realmente habilitado.
+
+    Retorna {status, habilitar:[fid], desabilitar:[fid], mediana, n}.
+    habilitar ∪ desabilitar = todas as fontes com preço; conjuntos disjuntos.
+    """
+    classificadas = []
+    for f in fontes or []:
+        preco = f.get('precoUnitario') or 0
+        fid = f.get('idItemCotacaoFonte')
+        if not preco or not fid:
+            continue
+        razao = preco / preco_alvo if preco_alvo > 0 else 0
+        classificadas.append({
+            'fid': fid, 'preco': preco, 'razao': razao,
+            'outlier': razao < 0.30 or razao > 3.0,
+            'gov': _eh_gov(f.get('tipoFonte')),
+            'dist': abs(preco - preco_alvo),
+        })
+    todos = [f['fid'] for f in classificadas]
+    if not classificadas:
+        return {"status": "SEM_FONTES", "habilitar": [], "desabilitar": [],
+                "mediana": None, "n": 0}
+
+    validas = [f for f in classificadas if not f['outlier']]
+    if not validas:
+        validas = [f for f in classificadas if 0.15 <= f['razao'] <= 5.0]
+        if not validas:
+            return {"status": "SEM_FONTES_VALIDAS", "habilitar": [],
+                    "desabilitar": todos, "mediana": None, "n": 0}
+
+    validas.sort(key=lambda x: x['dist'])
+    gov = [f for f in validas if f['gov']]
+    selecionadas = [gov[0]] if gov else []
+    for f in validas:
+        if len(selecionadas) >= 3:
+            break
+        if f not in selecionadas:
+            selecionadas.append(f)
+
+    habil = list(selecionadas)
+    composta = pa.compor_mediana([{"precoUnitario": f['preco']} for f in selecionadas],
+                                 preco_alvo)
+    if composta:
+        restantes = list(selecionadas)
+        habil = []
+        for v in composta["selecionados"]:
+            f = next(x for x in restantes if x['preco'] == v)
+            restantes.remove(f)
+            habil.append(f)
+        if gov and not any(f['gov'] for f in habil):
+            habil.append(gov[0])
+
+    ids = [f['fid'] for f in habil]
+    return {
+        "status": "OK",
+        "habilitar": ids,
+        "desabilitar": [fid for fid in todos if fid not in ids],
+        "mediana": round(statistics.median(f['preco'] for f in habil), 4),
+        "n": len(habil),
+    }
+
+
+def selecionar_fontes_para_item(iid, v_mercado, overhead, timeout_ok=True):
+    """Busca as fontes do item, aplica planejar_fontes() na API e devolve
+    (mediana, n_fontes, status)."""
+    preco_alvo = v_mercado * (1 + overhead)
     st, data = api_get(f"/v1/itens-cotacao-fonte/item-cotacao/{iid}?page=0&size=50&sort=precoUnitario,asc")
     if st != 200:
         return None, 0, "ERRO_FONTES"
 
-    fontes = data.get('content', [])
-    if not fontes:
-        return None, 0, "SEM_FONTES"
+    plano = planejar_fontes(data.get('content', []), preco_alvo)
+    # nunca apagar fonte — só desabilitar (PUT body false)
+    for fid in plano["desabilitar"]:
+        api_put(f"/v1/itens-cotacao-fonte/{fid}", False)
+    for fid in plano["habilitar"]:
+        api_put(f"/v1/itens-cotacao-fonte/{fid}", True)
+    return plano["mediana"], plano["n"], plano["status"]
 
-    # Classificar fontes por proximidade ao preço-alvo
-    classificadas = []
-    for f in fontes:
-        preco = f.get('precoUnitario', 0) or 0
-        fid   = f.get('idItemCotacaoFonte')
-        if not preco or not fid: continue
 
-        razao = preco / preco_alvo if preco_alvo > 0 else 0
-        outlier = razao < 0.30 or razao > 3.0
-
-        classificadas.append({
-            'fid': fid, 'preco': preco, 'razao': razao,
-            'outlier': outlier, 'habilitado': f.get('habilitado', True),
-            'tipo': f.get('tipoFonte', ''),
-            'dist': abs(preco - preco_alvo)  # distância ao alvo
-        })
-
-    # Desabilitar outliers
-    for f in classificadas:
-        if f['outlier']:
-            api_put(f"/v1/itens-cotacao-fonte/{f['fid']}", False)
-
-    validas = [f for f in classificadas if not f['outlier']]
-    if not validas:
-        # Sem fontes válidas: checar se tem alguma (relaxar para razao < 5.0)
-        validas_relaxadas = [f for f in classificadas if not (f['razao']<0.15 or f['razao']>5.0)]
-        if not validas_relaxadas:
-            return None, 0, "SEM_FONTES_VALIDAS"
-        validas = validas_relaxadas
-
-    # Ordenar por distância ao preço-alvo
-    validas.sort(key=lambda x: x['dist'])
-
-    # Selecionar 2-3 fontes mais próximas, garantindo ao menos 1 SISRP/SISPP
-    TIPOS_GOV = {'SISRP', 'SISPP', 'SRP'}
-    gov_fontes = [f for f in validas if f['tipo'].upper() in TIPOS_GOV or 'SRP' in f['tipo'].upper()]
-    outras     = [f for f in validas if f not in gov_fontes]
-
-    selecionadas = []
-    if gov_fontes:
-        selecionadas.append(gov_fontes[0])  # 1 governamental obrigatória
-    # Completar com as mais próximas ao alvo
-    for f in validas:
-        if f not in selecionadas:
-            selecionadas.append(f)
-        if len(selecionadas) >= 3: break
-
-    # Habilitar as selecionadas; desabilitar as demais válidas
-    for f in validas:
-        if f in selecionadas:
-            api_put(f"/v1/itens-cotacao-fonte/{f['fid']}", True)
-        else:
-            api_put(f"/v1/itens-cotacao-fonte/{f['fid']}", False)
-
-    # Compor mediana ao preço-alvo via algoritmo canônico (pa.compor_mediana),
-    # em vez do cálculo local "mediana simples das selecionadas". Preserva a
-    # seleção de fontes acima (banda 0.30-3.0 + ao menos 1 governamental);
-    # só a composição final da mediana passa a usar a busca combinatória
-    # canônica (prefere mediana >= alvo, depois mais próxima, depois 3 fontes).
-    fontes_pa = [{"precoUnitario": f['preco']} for f in selecionadas]
-    composta = pa.compor_mediana(fontes_pa, preco_alvo)
-    med_sim = composta["mediana"] if composta else None
-
-    return med_sim, len(selecionadas), "OK"
+def formatar_linha(idx, status, teto, med, desc):
+    """Linha de progresso; tolera med=None (SEM_FONTES, ERRO_*) — CR-01."""
+    razao = (med / teto) if (med and teto) else None
+    flag = '✓' if status == 'OK' else ('↺' if status == 'JA_OK' else '✗')
+    med_str = f"R${med:.2f}" if med is not None else "—"
+    aval = 'OK' if razao and 0.5 <= razao <= 1.5 else ('REVISAR' if razao else '---')
+    return (f"[{idx+1:03d}] {flag} {status:15} | alvo:R${teto:>8.2f} | "
+            f"med:{med_str:>10} | {aval} | {desc[:35]}")
 
 
 # ─── FLUXO PRINCIPAL ─────────────────────────────────────────
@@ -386,40 +418,53 @@ def processar_item(idx, catmat, desc, un, v_mercado, overhead, state):
 
 
 # ─── EXECUÇÃO ─────────────────────────────────────────────────
-state = load_state()
-pendentes = [(i, it) for i, it in enumerate(ITENS)
-             if state['itens'].get(str(i),{}).get('status') != 'OK']
-ja_ok = len(ITENS) - len(pendentes)
+def main(argv=None):
+    global TOKEN, EXP
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        sys.exit("Uso: python3 srp_por_item.py TOKEN [EXP_TS]")
+    TOKEN = argv[0] if argv[0].startswith("Bearer ") else "Bearer " + argv[0]
+    if len(argv) > 1:
+        EXP = int(argv[1])
+    else:  # sem EXP explícito: lê o claim exp do próprio JWT (segundos restantes)
+        rest = pa.decode_jwt_exp(TOKEN)
+        EXP = int(time.time() + rest) if rest != -1 else 0  # -1 = JWT ilegível
+    HDR["Authorization"] = TOKEN
 
-print(f"Token: {trem()}s | Total: {len(ITENS)} | Já prontos: {ja_ok} | Pendentes: {len(pendentes)}")
+    state = load_state()
+    pendentes = [(i, it) for i, it in enumerate(ITENS)
+                 if state['itens'].get(str(i),{}).get('status') != 'OK']
+    ja_ok = len(ITENS) - len(pendentes)
 
-# Priorizar por valor (mais caros primeiro — maior impacto)
-pendentes.sort(key=lambda x: -x[1][3])
+    print(f"Token: {trem()}s | Total: {len(ITENS)} | Já prontos: {ja_ok} | Pendentes: {len(pendentes)}")
 
-# Processar sequencialmente (fontes precisam de lógica por item)
-# Usar threading só para inserção/CATMAT/busca, selecionar sequencial
-processados = 0
-for idx, it in pendentes:
-    if trem() < 45:
-        print(f"Token quase expirado ({trem()}s) — pausando. Rode novamente com novo token.")
-        break
+    # Priorizar por valor (mais caros primeiro — maior impacto)
+    pendentes.sort(key=lambda x: -x[1][3])
 
-    catmat, desc, un, v_mercado, overhead = it
-    idx_r, status, med = processar_item(idx, catmat, desc, un, v_mercado, overhead, state)
-    processados += 1
+    # Processamento sequencial: a seleção de fontes depende do item anterior
+    # ter sido gravado; o corte é pela expiração do token.
+    processados = 0
+    for idx, it in pendentes:
+        if trem() < 45:
+            print(f"Token quase expirado ({trem()}s) — pausando. Rode novamente com novo token.")
+            break
 
-    teto = v_mercado*(1+overhead)
-    razao = (med/teto) if (med and teto) else None
-    flag = '✓' if status=='OK' else ('↺' if status=='JA_OK' else '✗')
+        catmat, desc, un, v_mercado, overhead = it
+        idx_r, status, med = processar_item(idx, catmat, desc, un, v_mercado, overhead, state)
+        processados += 1
 
-    print(f"[{idx+1:03d}] {flag} {status:15} | alvo:R${teto:>8.2f} | med:{'R$'+f'{med:.2f}':>10} | "
-          f"{'OK' if razao and 0.5<=razao<=1.5 else 'REVISAR' if razao else '---'} | {desc[:35]}")
+        teto = v_mercado*(1+overhead)
+        print(formatar_linha(idx, status, teto, med, desc))
 
-    # Salvar a cada 5 itens
-    if processados % 5 == 0:
-        save_state(state)
+        # Salvar a cada 5 itens
+        if processados % 5 == 0:
+            save_state(state)
 
-save_state(state)
-ok  = sum(1 for v in state['itens'].values() if v.get('status')=='OK')
-sem = sum(1 for v in state['itens'].values() if v.get('status')=='SEM_FONTES_VALIDAS')
-print(f"\nEstado salvo. OK:{ok} SEM_FONTES:{sem} Restantes:{len(ITENS)-ok-sem}")
+    save_state(state)
+    ok  = sum(1 for v in state['itens'].values() if v.get('status')=='OK')
+    sem = sum(1 for v in state['itens'].values() if v.get('status')=='SEM_FONTES_VALIDAS')
+    print(f"\nEstado salvo. OK:{ok} SEM_FONTES:{sem} Restantes:{len(ITENS)-ok-sem}")
+
+
+if __name__ == "__main__":
+    main()

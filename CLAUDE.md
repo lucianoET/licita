@@ -21,7 +21,7 @@ Two skills (source of truth = the dirs under `skills/`; `.skill` zips are built 
 - `.planning/` — GSD artifacts (ROADMAP/STATE/phases). Current milestone state lives in `.planning/STATE.md`.
 - `build.sh` → `dist/*.skill` (zips each `skills/*`). `dist/` is gitignored.
 
-**`skills/` root is full of untracked scratch files** — loose `.py`/`.html`/`.xlsx` copies, `skills/licitacao-publica-v2/` (stale duplicate of the skill, no `scripts/`), versioned HTML (`srp_licitacao_v2..v5.html`), `*.zip`. Only the tracked `skills/licitacao-publica/`, `skills/analise-arp/` and `tools/*` are canonical. Check `git ls-files` before editing a file under `skills/`.
+Old scratch copies (loose `.py`/`.html`/`.xlsx`, `licitacao-publica-v2/`, `srp_licitacao_v2..v5.html`, zips) were moved to `_arquivo/2026-09-16/` (gitignored) — never edit or restore from there; only tracked `skills/licitacao-publica/`, `skills/analise-arp/` and `tools/*` are canonical. `build.sh` only packages dirs whose `SKILL.md` is tracked. `~/.claude/skills/analise-arp` is a symlink to `skills/analise-arp` (old copy in `~/.claude/skills-backup/`).
 
 ## Commands
 
@@ -29,7 +29,7 @@ Two skills (source of truth = the dirs under `skills/`; `.skill` zips are built 
 # Ubuntu is PEP 668-managed — use the repo venv, not system pip
 .venv/bin/pip install openpyxl unidecode requests pytest
 
-# Tests (29 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
+# Tests (56 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest tests/test_precos_abertos.py -q                    # one file
 .venv/bin/python -m pytest -q -k compor_mediana                               # one case
@@ -59,12 +59,12 @@ No linter/formatter, no CI. Scripts run directly. `srp_main.py` writes to `outpu
 
 ## How the pieces fit
 
-**`precos_abertos.py` is the shared price lib** (Phase 1 consolidated the 4 duplicate implementations into it). Every other price script does `sys.path.insert(0, dirname(__file__))` + `import precos_abertos as pa` — `srp_main.py`, `srp_por_item.py`, `fase1_carpintaria_precos.py`. Public surface: `coletar_precos()`, `pesquisar()`, `compor_mediana()`, `estatisticas()`, `simplificar_similares()`, `_parse_preco_br()`, `decode_jwt_exp()`. **Put new price sources / median logic here, not in the callers** — a fix in a caller is a fix in one of four places. The pytest suite covers `compor_mediana`, `estatisticas`, `_parse_preco_br`, `decode_jwt_exp`, `simplificar_similares` and `srp_main._chave_consolidacao`; change any of those, run the suite.
+**`precos_abertos.py` is the shared price lib** (Phase 1 consolidated the 4 duplicate implementations into it). Every other price script does `sys.path.insert(0, dirname(__file__))` + `import precos_abertos as pa` — `srp_main.py`, `srp_por_item.py`, `fase1_carpintaria_precos.py`. Public surface: `coletar_precos()`, `pesquisar()`, `compor_mediana()`, `estatisticas()`, `simplificar_similares()`, `_parse_preco_br()`, `decode_jwt_exp()`. **Put new price sources / median logic here, not in the callers** — a fix in a caller is a fix in one of four places. The pytest suite covers `compor_mediana`, `estatisticas`, `_parse_preco_br`, `decode_jwt_exp`, `simplificar_similares`, `srp_main._chave_consolidacao`/`_id_de_resposta`/`buscar_id_item`/`gerar_planilha`, `srp_por_item.planejar_fontes`/`load_state` and `fase1.obter_token`; change any of those, run the suite.
 
 **`srp_main.py`** — single-file pipeline, stdlib `urllib` only:
 `ler_pedido_*` → `processar_pedido` (identifies CATMAT/packaging via the local `CATALOGO`/`PRECOS_REFERENCIA` dicts, consolidates duplicate items by extracted model number) → `gerar_planilha` (openpyxl, two sheets PEDIDO + PROCESSO with live Excel formulas) → `pesquisar_todos_itens` (SERPRO price API). Spreadsheet is re-saved after every item as a checkpoint.
 
-**`srp_por_item.py`** — the *correct* per-item methodology (uses `requests`). Hard-coded `ITENS` table of `(catmat, desc, un, v_mercado, overhead)`. Resumable via JSON state file (`srp_state_*.json`), prioritizes high-value items, watches token expiry. Use this pattern over `srp_main.py`'s generic-CATMAT approach when accuracy matters.
+**`srp_por_item.py`** — the *correct* per-item methodology (uses `requests`). Hard-coded `ITENS` table of `(catmat, desc, un, v_mercado, overhead)`. `planejar_fontes()` is the pure source-selection rule (enabled sources == composed-median sources, ≥1 governmental kept). Flow runs only in `main()` (import is side-effect free). Resumable via JSON state file (`srp_state_<cot>.json` in cwd, override `SRP_STATE`; corrupted state aborts), prioritizes high-value items, watches token expiry. Token for `fase1_carpintaria_precos.py` comes from `SERPRO_TOKEN` or argv — never paste it in the source. Use this pattern over `srp_main.py`'s generic-CATMAT approach when accuracy matters.
 
 **`analise-arp/scripts/arp_coleta.py`** — read-side: parametrized CLI that pulls homologated items/results/ATAs from the public PNCP API and execution data (empenhada/saldo) from Contratos.gov.br. `scraper_execucao_pregao90028.py` sits beside it as the hardcoded single-pregão predecessor — kept for reference, prefer `arp_coleta.py`.
 

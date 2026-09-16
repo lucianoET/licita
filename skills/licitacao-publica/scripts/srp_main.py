@@ -13,7 +13,7 @@ Uso:
     python srp_main.py --relatorio 1187422        # baixa CSV do PNCP e atualiza planilha
 """
 
-import os, sys, re, json, time, base64, datetime, argparse, unicodedata
+import os, sys, re, json, time, datetime, argparse, unicodedata
 import urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 
@@ -23,7 +23,7 @@ import precos_abertos as pa
 
 try:
     from openpyxl import Workbook, load_workbook
-    from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+    from openpyxl.styles import Font, Alignment, Border, Side
     from openpyxl.utils import get_column_letter
 except ImportError:
     print("Instale: pip install openpyxl"); sys.exit(1)
@@ -470,7 +470,7 @@ def gerar_desc_tecnica(entrada, info):
             "Ref.: 3M Imperial, Scotch, Fame ou equivalente."
         )
 
-    if "abraçadeira" in entrada_norm or "abraçadeira" in entrada_norm:
+    if "abracadeira" in entrada_norm:  # entrada_norm vem sem acento (norm)
         dim = re.search(r"(\d+)x(\d+)", entrada_norm)
         d = f"{dim.group(1)}×{dim.group(2)} mm" if dim else "200×2,5 mm"
         return (
@@ -784,9 +784,10 @@ def gerar_planilha(processados, arquivo_saida):
             cel(ws2, row, 10, t30,   align=RGT, fmt=FMT_R)
             cel(ws2, row, 11, t50,   align=RGT, fmt=FMT_R)
         else:
+            # células numéricas ficam VAZIAS (texto aqui quebraria Δ% e o total);
+            # a pendência é sinalizada na coluna OBS
             for col in [9, 10, 11]:
-                c = ws2.cell(row, col, "[A PESQUISAR]")
-                c.font = FALERTA; c.border = BDR; c.alignment = CTR
+                cel(ws2, row, col, None, align=RGT, fmt=FMT_R)
 
         # Mediana PNCP — pode já estar preenchida se veio de pesquisa anterior
         if p.get("mediana_pncp"):
@@ -795,7 +796,7 @@ def gerar_planilha(processados, arquivo_saida):
             cel(ws2, row, 12, "", align=RGT, fmt=FMT_R)
 
         # Fórmulas
-        dc = ws2.cell(row, 13, f'=IF(L{row}>0,(L{row}/I{row})-1,"")')
+        dc = ws2.cell(row, 13, f'=IF(AND(L{row}>0,N(I{row})>0),(L{row}/I{row})-1,"")')
         dc.font = F12; dc.border = BDR; dc.alignment = CTR; dc.number_format = FMT_P
 
         tr = ws2.cell(row, 14, f'=IF(L{row}>0,L{row},J{row})')
@@ -806,6 +807,8 @@ def gerar_planilha(processados, arquivo_saida):
             obs_proc = f"PNCP: {p['n_fontes']} fontes | mediana R${p['mediana_pncp']:.2f} | {p['data_pesq']}"
         if p["alerta"]:
             obs_proc = ("⚠ REVISAR antes de publicar. " + obs_proc).strip()
+        if not vmerc:
+            obs_proc = ("[A PESQUISAR] sem preço de referência. " + obs_proc).strip()
         if len(p["itens_origem"]) > 1:
             obs_proc = f"Consolidado dos itens {p['itens_origem']} do pedido. " + obs_proc
 
@@ -861,16 +864,31 @@ def criar_item_pncp(cotacao_id, item):
         return None
     return resp
 
+def _id_de_resposta(resp):
+    """Extrai idItemCotacao da resposta do POST de criação (lista, dict ou página)."""
+    if not resp:
+        return None
+    if isinstance(resp, dict):
+        if resp.get("_err"):
+            return None
+        if resp.get("idItemCotacao"):
+            return resp["idItemCotacao"]
+        resp = resp.get("content") or []
+    if isinstance(resp, list) and resp and isinstance(resp[0], dict):
+        return resp[0].get("idItemCotacao")
+    return None
+
+
 def buscar_id_item(cotacao_id, produto_norm):
-    """Busca o idItemCotacao do item recém-criado."""
+    """Fallback: localiza o item pela descrição. Só aceita match ÚNICO —
+    associar preço ao item errado viola a pesquisa por item (WR-04)."""
     resp = req("GET", f"/v1/itens-cotacao/cotacao/{cotacao_id}?page=0&size=100")
-    for it in resp.get("content", []):
-        if norm(it.get("descricao", ""))[:40] == produto_norm[:40]:
-            return it["idItemCotacao"]
-    # Retornar o mais recente
-    content = resp.get("content", [])
-    if content:
-        return content[-1]["idItemCotacao"]
+    achados = [it["idItemCotacao"] for it in resp.get("content", [])
+               if norm(it.get("descricao", ""))[:40] == produto_norm[:40]]
+    if len(achados) == 1:
+        return achados[0]
+    if len(achados) > 1:
+        log(f"Descrição ambígua na cotação ({len(achados)} itens) — item pulado", "WARN")
     return None
 
 def pesquisar_precos_item(id_item, catmat):
@@ -999,11 +1017,11 @@ def pesquisar_todos_itens(processados, cotacao_id, planilha_path=None):
         log(f"[{i}/{total}] {item['produto'][:50]}")
 
         # 1. Criar item
-        criar_item_pncp(cotacao_id, item)
+        resp_criacao = criar_item_pncp(cotacao_id, item)
         time.sleep(0.5)
 
-        # 2. Buscar ID do item criado
-        id_item = buscar_id_item(cotacao_id, norm(item["produto"]))
+        # 2. ID do item criado: da resposta do POST; busca por descrição só como fallback
+        id_item = _id_de_resposta(resp_criacao) or buscar_id_item(cotacao_id, norm(item["produto"]))
         if not id_item:
             log(f"  ⚠ Não foi possível obter ID do item", "WARN")
             continue

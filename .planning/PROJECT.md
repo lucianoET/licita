@@ -39,7 +39,7 @@ Pesquisa de preços por item, defensável perante auditoria (IN 65/2021), com o 
 - [ ] DFD gerado a partir do pedido processado (referência: `references/dfd.md`)
 - [ ] ETP gerado (referência: `references/etp.md`)
 - [ ] TR gerado com tabela de itens como Anexo I separado (referência: `references/tr.md`)
-- [ ] Saída dupla: .docx (Calibri 12, cor preta/automática, sem cores/preenchimento em tabelas) + texto/markdown limpo para colar no compras.gov
+- [ ] Saída dupla: .docx (Arial 12, cor preta/automática, sem cores/preenchimento em tabelas) + texto/markdown limpo para colar no compras.gov
 - [ ] Linguagem: padrão AGU/INs, objetiva, técnica como engenheiro eletrônico militar; descrições por desempenho + "ou equivalente/superior" (art. 41, I)
 
 ### Out of Scope
@@ -66,7 +66,7 @@ Pesquisa de preços por item, defensável perante auditoria (IN 65/2021), com o 
 - **Autenticação**: SERPRO Bearer ~10min capturado manualmente; Portal Transparência token gratuito server-side only; PNCP/dadosabertos sem token
 - **Dados**: `tamanhoPagina` dadosabertos 10–500; quantidade PNCP em cotação sempre 1; nunca deletar fonte de preço (só desabilitar)
 - **Idioma**: pt-BR em código, docs e interação
-- **Formatação docs**: Calibri 12, preto, sem cores/formas em tabelas — texto será transposto ao compras.gov
+- **Formatação docs**: Arial 12, preto, sem cores/formas em tabelas — texto será transposto ao compras.gov
 
 ## Key Decisions
 

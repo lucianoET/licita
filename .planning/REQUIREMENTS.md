@@ -25,7 +25,7 @@
 - [ ] **DOC-01**: Usuário gera DFD a partir do pedido processado (regras: `references/dfd.md`)
 - [ ] **DOC-02**: Usuário gera ETP a partir do pedido processado (regras: `references/etp.md`)
 - [ ] **DOC-03**: Usuário gera TR com tabela de itens como Anexo I separado (regras: `references/tr.md`)
-- [ ] **DOC-04**: Cada documento sai em .docx (Calibri 12, cor preta/automática, sem cores/preenchimento em tabelas) E markdown/texto limpo para colar no compras.gov
+- [ ] **DOC-04**: Cada documento sai em .docx (Arial 12, cor preta/automática, sem cores/preenchimento em tabelas) E markdown/texto limpo para colar no compras.gov
 - [ ] **DOC-05**: Documentos seguem padrão AGU/INs com descrições por desempenho + "ou equivalente/superior" (art. 41, I) e são marcados como rascunho para revisão do oficial
 
 ## v2 Requirements (deferred)
@@ -48,17 +48,17 @@
 
 | REQ-ID | Phase |
 |--------|-------|
-| PRECO-01 | Phase 2 |
-| PRECO-02 | Phase 2 |
-| PRECO-03 | Phase 2 |
-| PRECO-04 | Phase 2 |
-| PRECO-05 | Phase 2 |
+| PRECO-01 | Phase 3 |
+| PRECO-02 | Phase 3 |
+| PRECO-03 | Phase 3 |
+| PRECO-04 | Phase 3 |
+| PRECO-05 | Phase 3 |
 | LIB-01 | Phase 1 |
-| LIB-02 | Phase 2 |
+| LIB-02 | Phase 3 |
 | LIB-03 | Phase 1 |
 | LIB-04 | Phase 1 |
-| DOC-01 | Phase 3 |
-| DOC-02 | Phase 3 |
-| DOC-03 | Phase 3 |
-| DOC-04 | Phase 3 |
-| DOC-05 | Phase 3 |
+| DOC-01 | Phase 2 |
+| DOC-02 | Phase 2 |
+| DOC-03 | Phase 2 |
+| DOC-04 | Phase 2 |
+| DOC-05 | Phase 2 |

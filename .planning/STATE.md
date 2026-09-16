@@ -3,18 +3,18 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 current_phase: 2
-current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
-status: verifying
-stopped_at: "Plano 01-04 concluído: primeira suíte pytest (29 verdes) — Fase 1 completa 4/4, pronta para verificação"
-last_updated: "2026-07-07T03:08:43.099Z"
-last_activity: 2026-07-07
-last_activity_desc: Phase 1 complete, transitioned to Phase 2
+current_phase_name: Geração de documentos DFD/ETP/TR
+status: planning
+stopped_at: "Fase 1.1 concluída (56 testes verdes); repo limpo; Fase 2 (documentos) antecipada — iniciar planejamento"
+last_updated: "2026-09-16T07:00:00.000Z"
+last_activity: 2026-09-16
+last_activity_desc: Limpeza do repo + Fase 1.1 (correções da revisão) + reordenação das fases
 progress:
-  total_phases: 3
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-  percent: 33
+  total_phases: 4
+  completed_phases: 2
+  total_plans: 5
+  completed_plans: 5
+  percent: 50
 ---
 
 # Project State
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-06)
 
 **Core value:** Pesquisa de preços por item, defensável perante auditoria (IN 65/2021), com o mínimo de trabalho manual — a mediana composta com fontes rastreáveis tem que estar certa.
-**Current focus:** Phase 1 — Fundação — lib de fontes de preço + testes
+**Current focus:** Phase 2 — Geração de documentos DFD/ETP/TR
 
 ## Current Position
 
-Phase: 2 — Pesquisa de Preços 2.0 — fontes oficiais + auditoria
+Phase: 2 — Geração de documentos DFD/ETP/TR
 Plan: Not started
-Status: Phase complete — ready for verification
-Last activity: 2026-07-07 — Phase 1 complete, transitioned to Phase 2
+Status: Ready to plan
+Last activity: 2026-09-16 — limpeza do repo, Fase 1.1 concluída, Fases 2/3 trocadas
 
-Progress: [███░░░░░░░] 33%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01-funda-o-lib-de-fontes-de-pre-o-testes P02 | 12min | 3 tasks | 1 files |
 | Phase 01 P03 | 45min | 3 tasks | 3 files |
 | Phase 01 P04 | 15min | 3 tasks | 3 files |
+| Phase 01.1 | - | 9 achados | 5 files |
 
 ## Accumulated Context
 
@@ -79,14 +80,21 @@ Recent decisions affecting current work:
 - [Phase 1]: Colapso de consolidação sem modelo detectável (M6/M8 mesma chave) fixado como GAP CONHECIDO por teste de caracterização — inverter assert quando corrigido
 - [Phase 1]: _selftest() mantido em precos_abertos.py como smoke check standalone — migração para pytest é aditiva, não substitutiva
 
+- [2026-09-16]: Fases trocadas — Documentos (DFD/ETP/TR) virou Fase 2; Pesquisa de Preços 2.0 virou Fase 3. Motivo: documentos não dependem das fontes novas e a Pesquisa 2.0 tem bloqueios externos.
+- [2026-09-16]: Formatação dos .docx é Arial 12 (instrução do projeto PNCP_Assistant), não Calibri — DOC-04 corrigido.
+- [2026-09-16]: WR-01 resolvido habilitando na API só as fontes da composição; se a composição exclui a governamental, ela volta e a mediana é recalculada sobre o conjunto habilitado (substitui a divergência aceita na Fase 1).
+- [2026-09-16]: Rascunhos soltos arquivados em `_arquivo/2026-09-16/` (ignorado); `build.sh` só empacota skills com SKILL.md versionado; `~/.claude/skills/analise-arp` virou symlink para o repo.
+
 ### Pending Todos
 
-None yet.
+- IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
+- Planilha do srp_main ainda usa Calibri e fonte vermelha de alerta — avaliar alinhar a Arial/preto se for anexada ao processo
+- `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar
 
 ### Blockers/Concerns
 
-- [Fase 2] `api/search` do PNCP não tem documentação oficial — cliente fino isolado + fallback para o scan atual é obrigatório (ver research/SUMMARY.md pitfall 1).
-- [Fase 2] Usuário precisa cadastrar token gratuito do Portal da Transparência antes de iniciar a fonte de NFe.
+- [Fase 3] `api/search` do PNCP não tem documentação oficial — cliente fino isolado + fallback para o scan atual é obrigatório (ver research/SUMMARY.md pitfall 1).
+- [Fase 3] Usuário precisa cadastrar token gratuito do Portal da Transparência antes de iniciar a fonte de NFe.
 - ~~[Fase 1] Estatística de mediana composta hoje sem testes~~ — RESOLVIDO no Plano 01-04 (29 testes pytest verdes cobrindo compor_mediana/estatisticas/simplificar_similares).
 
 ## Deferred Items
@@ -99,6 +107,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-07T02:51:15.939Z
-Stopped at: Plano 01-04 concluído: primeira suíte pytest (29 verdes) — Fase 1 completa 4/4, pronta para verificação
-Resume file: None
+Last session: 2026-09-16
+Stopped at: Fase 1.1 concluída; próxima ação = planejar Fase 2 (documentos)
+Resume file: .planning/phases/02-geracao-documentos/02-CONTEXT.md

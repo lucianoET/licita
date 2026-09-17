@@ -95,6 +95,9 @@ Recent decisions affecting current work:
 - [2026-09-17]: O endpoint 1_consultarMaterial (Dados Abertos) trocou `codigoItemCatalogo` por `tipo`+`codigo` em 2026-09 — toda pesquisa sem token estava voltando 404 silenciosamente. Corrigido e coberto por teste.
 - [2026-09-17]: A trilha de auditoria sai na aba FONTES da planilha e em <planilha>_auditoria.json; alerta quando a mesma CATMAT serve a mais de um item.
 
+- [2026-09-17]: Método confirmado pelo usuário — preço-alvo = preço de mercado x overprice; CATMAT é chave de busca e pode ser similar; a especificação real é a do TR; ao encerrar o item da pesquisa, todos os preços ficam nele (habilitados e desabilitados); um item de pesquisa pode servir a variantes de preço próximo (limite adotado: 30%).
+- [2026-09-17]: compor_mediana passou a escolher a mediana mais próxima do alvo, sem preferir acima nem abaixo.
+
 ### Pending Todos
 
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
@@ -103,6 +106,7 @@ Recent decisions affecting current work:
 - Conferir títulos/ordem de ESTRUTURA contra a tela real do ETP Digital e do TR Digital
 - Ampliar MARCAS_CONHECIDAS com as marcas recorrentes dos processos
 - Rever a identificação de itens do `pedido_exemplo`: 4 itens caem na CATMAT genérica 322027 (a auditoria agora acusa)
+- Refinar o alerta de compartilhamento: hoje o grupo da CATMAT é avaliado inteiro; um item sem alvo faz o grupo todo alertar, mesmo que os demais sejam variantes legítimas
 - Verificar periodicamente se os demais endpoints do Dados Abertos mudaram de contrato como o 1_consultarMaterial
 
 ### Blockers/Concerns

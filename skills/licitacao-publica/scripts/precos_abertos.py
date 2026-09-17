@@ -180,6 +180,123 @@ def compor_mediana(fontes, alvo, margem_outlier=3.0):
             "delta_alvo_pct": round((med / alvo - 1) * 100, 1)}
 
 
+# ─── TRILHA DE AUDITORIA (IN SEGES/ME 65/2021) ───────────────────────────────
+NORMA_PESQUISA = ("IN SEGES/ME 65/2021 — pesquisa de preços por item, com registro das fontes "
+                  "consultadas, das habilitadas/desabilitadas e da mediana resultante")
+MIN_FONTES = 3
+
+
+def _fonte_auditavel(f, preco, habilitada, motivo):
+    return {
+        "preco": preco,
+        "quantidade": f.get("quantidade"),
+        "data_compra": f.get("dataCompra"),
+        "data_resultado": f.get("dataResultado"),
+        "forma": f.get("forma"),                      # SISPP / SISRP
+        "modalidade": f.get("modalidade"),
+        "criterio_julgamento": f.get("criterioJulgamento"),
+        "uasg": f.get("codigoUasg"),
+        "nome_uasg": f.get("nomeUasg"),
+        "orgao": f.get("nomeOrgao"),
+        "uf": f.get("estado"),
+        "municipio": f.get("municipio"),
+        "cnpj_fornecedor": f.get("niFornecedor"),
+        "fornecedor": f.get("nomeFornecedor"),
+        "marca": f.get("marca"),
+        "id_compra": f.get("idCompra"),
+        "item_compra": f.get("numeroItemCompra"),
+        "descricao": f.get("descricaoItem"),
+        "habilitada": habilitada,
+        "motivo": motivo,
+    }
+
+
+def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico=False,
+            descricao=None, item=None):
+    """
+    Registro de auditoria de UMA pesquisa (um item): o que foi consultado, o que
+    entrou na mediana e por quê. Serializável em JSON e exportável junto do xlsx.
+
+    Motivos possíveis por fonte:
+      - "habilitada: compõe a mediana"
+      - "desabilitada: fora da faixa de 0,33 a 3,00 vezes o preço-alvo" (outlier vs alvo)
+      - "desabilitada: não selecionada na composição da mediana"
+      - sem alvo: banda estatística de 3x a mediana bruta
+    """
+    hoje = datetime.date.today().isoformat()
+    registro = {
+        "catalogo": str(catalogo),
+        "item": item,
+        "descricao": descricao,
+        "norma": NORMA_PESQUISA,
+        "data_pesquisa": hoje,
+        "origem": "Compras.gov.br Dados Abertos",
+        "endpoint": BASE + _endpoint(servico),
+        "parametros": parametros or {},
+        "alvo": alvo,
+        "n_consultadas": len(fontes),
+        "alertas": [],
+    }
+    if not fontes:
+        registro.update({"metodo": "sem fontes homologadas no período", "mediana": None,
+                         "n_habilitadas": 0, "fontes": []})
+        registro["alertas"].append("nenhuma fonte encontrada: pesquisar em outra fonte "
+                                   "(SERPRO, contratações similares, fornecedores)")
+        return registro
+
+    restantes = list(fontes)
+
+    def _consumir(valor):
+        for f in restantes:
+            if f.get("precoUnitario") == valor:
+                restantes.remove(f)
+                return f
+        return None
+
+    auditadas = []
+    if composta:
+        registro["metodo"] = "mediana composta ao preço-alvo"
+        registro["mediana"] = composta["mediana"]
+        for v in composta["selecionados"]:
+            f = _consumir(v)
+            if f is not None:
+                auditadas.append(_fonte_auditavel(f, v, True, "habilitada: compõe a mediana"))
+        for f in restantes:
+            v = f.get("precoUnitario")
+            if not isinstance(v, (int, float)) or v <= 0:
+                motivo = "desabilitada: preço ausente ou inválido"
+            elif alvo and (v < alvo / 3.0 or v > alvo * 3.0):
+                motivo = "desabilitada: fora da faixa de 0,33 a 3,00 vezes o preço-alvo"
+            else:
+                motivo = "desabilitada: não selecionada na composição da mediana"
+            auditadas.append(_fonte_auditavel(f, v, False, motivo))
+    else:
+        st = estatisticas(fontes)
+        registro["metodo"] = "mediana dos preços válidos" if st else "sem preços válidos"
+        registro["mediana"] = st["mediana_bruta"] if st else None
+        bruta = st["mediana_bruta"] if st else None
+        for f in fontes:
+            v = f.get("precoUnitario")
+            if not isinstance(v, (int, float)) or v <= 0:
+                ok, motivo = False, "desabilitada: preço ausente ou inválido"
+            elif bruta and (v < bruta / 3.0 or v > bruta * 3.0):
+                ok, motivo = False, "desabilitada: fora da faixa de 3x a mediana dos preços"
+            else:
+                ok, motivo = True, "habilitada: dentro da faixa estatística"
+            auditadas.append(_fonte_auditavel(f, v, ok, motivo))
+
+    registro["fontes"] = auditadas
+    registro["n_habilitadas"] = sum(1 for f in auditadas if f["habilitada"])
+    if registro["n_habilitadas"] < MIN_FONTES:
+        registro["alertas"].append(
+            f"apenas {registro['n_habilitadas']} fonte(s) habilitada(s): a IN 65/2021 pede no "
+            f"mínimo {MIN_FONTES} fontes — justificar ou ampliar a pesquisa")
+    if not any(str(f.get("forma") or "").upper() in ("SISRP", "SISPP")
+               for f in auditadas if f["habilitada"]):
+        registro["alertas"].append("nenhuma fonte governamental (SISRP/SISPP) entre as habilitadas")
+    return registro
+
+
 def simplificar_similares(itens, tol_pct):
     """
     Itens com preço-alvo próximo (<= tol_pct entre vizinhos ordenados) compartilham a mesma

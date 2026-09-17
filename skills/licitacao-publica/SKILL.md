@@ -162,6 +162,12 @@ Critério de seleção de fontes:
 - Desabilitar outliers: acima de 3× o mercado ou abaixo de 50% do mercado
 - Registrar: CATMAT PNCP, mediana, data, nº fontes habilitadas
 
+**Trilha de auditoria (IN 65/2021) — automática no modo `--abertos`:**
+a planilha ganha a aba **FONTES** (uma linha por fonte consultada, com habilitada/desabilitada
+e o motivo) e sai um `<planilha>_auditoria.json` ao lado. Alertas emitidos:
+menos de 3 fontes habilitadas, nenhuma fonte governamental (SISRP/SISPP) e
+CATMAT genérica reutilizada em mais de um item (pesquisa por bloco — corrigir a identificação).
+
 ---
 
 ## ETAPA 5 — Documentos do processo (DFD → ETP → TR)

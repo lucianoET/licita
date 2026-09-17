@@ -695,8 +695,79 @@ def cel(ws, row, col, val, font=None, align=None, fmt=None, alerta=False):
         c.number_format = fmt
     return c
 
-def gerar_planilha(processados, arquivo_saida):
-    """Gera arquivo Excel com abas PEDIDO e PROCESSO."""
+# ─── TRILHA DE AUDITORIA (IN SEGES/ME 65/2021) ───────────────────────────────
+FONTES_CAB = ["ITEM", "CATMAT", "DESCRIÇÃO DO ITEM", "PREÇO (R$)", "HABILITADA", "MOTIVO",
+              "FORNECEDOR", "CNPJ", "MARCA", "UASG", "ÓRGÃO", "UF", "DATA DA COMPRA",
+              "FORMA", "MODALIDADE", "ID COMPRA", "ITEM DA COMPRA", "ORIGEM"]
+
+
+def _aba_fontes(wb, auditoria):
+    """Aba FONTES: uma linha por fonte consultada, com o motivo de entrar ou não na mediana."""
+    ws = wb.create_sheet("FONTES")
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(FONTES_CAB))
+    cel(ws, 1, 1, "TRILHA DE AUDITORIA DA PESQUISA DE PREÇOS — " + pa.NORMA_PESQUISA, F12b, CTR)
+
+    linha = 3
+    for reg in auditoria:
+        resumo = (f"Item {reg.get('item') or '-'} | CATMAT {reg['catalogo']} | "
+                  f"pesquisa em {reg['data_pesquisa']} | {reg['metodo']} | "
+                  f"mediana {'R$ %.2f' % reg['mediana'] if reg.get('mediana') else '-'} | "
+                  f"alvo {'R$ %.2f' % reg['alvo'] if reg.get('alvo') else '-'} | "
+                  f"{reg['n_habilitadas']} de {reg['n_consultadas']} fontes habilitadas | "
+                  f"{reg['origem']}: {reg['endpoint']}")
+        ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=len(FONTES_CAB))
+        cel(ws, linha, 1, resumo, F12b)
+        linha += 1
+        for alerta in reg.get("alertas", []):
+            ws.merge_cells(start_row=linha, start_column=1, end_row=linha,
+                           end_column=len(FONTES_CAB))
+            cel(ws, linha, 1, "ALERTA: " + alerta, alerta=True)
+            linha += 1
+
+        for col, h in enumerate(FONTES_CAB, 1):
+            cel(ws, linha, col, h, F12b, CTR)
+        linha += 1
+        for f in reg["fontes"]:
+            valores = [
+                reg.get("item"), reg["catalogo"], reg.get("descricao") or f.get("descricao"),
+                f.get("preco"), "SIM" if f["habilitada"] else "NÃO", f.get("motivo"),
+                f.get("fornecedor"), f.get("cnpj_fornecedor"), f.get("marca"),
+                f.get("uasg"), f.get("orgao"), f.get("uf"), f.get("data_compra"),
+                f.get("forma"), f.get("modalidade"),
+                str(f.get("id_compra") or ""),   # 17 dígitos: texto, senão vira notação científica
+                f.get("item_compra"), reg["origem"],
+            ]
+            for col, v in enumerate(valores, 1):
+                c = cel(ws, linha, col, v, alerta=not f["habilitada"])
+                if col == 4:
+                    c.number_format = FMT_R
+                    c.alignment = RGT
+            linha += 1
+        linha += 1
+
+    for col, largura in zip(range(1, len(FONTES_CAB) + 1),
+                            (6, 10, 40, 12, 11, 46, 30, 16, 14, 10, 28, 6, 14, 8, 11, 16, 12, 26)):
+        ws.column_dimensions[get_column_letter(col)].width = largura
+    ws.freeze_panes = "A4"
+    return ws
+
+
+def salvar_auditoria(auditoria, arquivo_planilha):
+    """Grava <planilha>_auditoria.json com a trilha completa. Retorna o Path."""
+    destino = Path(arquivo_planilha).with_suffix("")
+    destino = destino.with_name(destino.name + "_auditoria.json")
+    dados = {
+        "norma": pa.NORMA_PESQUISA,
+        "gerado_em": datetime.datetime.now().isoformat(timespec="seconds"),
+        "uasg": CONFIG.get("uasg"),
+        "itens": auditoria,
+    }
+    destino.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+    return destino
+
+
+def gerar_planilha(processados, arquivo_saida, auditoria=None):
+    """Gera o Excel: abas PEDIDO e PROCESSO (+ FONTES com a trilha de auditoria IN 65)."""
     wb = Workbook()
 
     # ── ABA PEDIDO ───────────────────────────────────────────────────
@@ -829,6 +900,9 @@ def gerar_planilha(processados, arquivo_saida):
         ws2.cell(tot_row, col).border = BDR
 
     ws2.freeze_panes = f"A{HDR + 1}"
+
+    if auditoria:
+        _aba_fontes(wb, auditoria)
 
     wb.save(arquivo_saida)
     log(f"Planilha salva: {arquivo_saida}")
@@ -1061,13 +1135,35 @@ def pesquisar_todos_itens(processados, cotacao_id, planilha_path=None):
 # PESQUISA DE PREÇOS — DADOS ABERTOS (sem token), com composição ao teto
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _alertar_catalogo_reutilizado(auditoria):
+    """
+    Mesma CATMAT em itens diferentes = pesquisa por bloco, não por item: a mediana
+    de um produto acaba aplicada a outro (IN SEGES/ME 65/2021; ver
+    docs/pncp_pesquisa_metodologia.md). Marca todos os registros envolvidos.
+    """
+    por_catalogo = {}
+    for reg in auditoria:
+        por_catalogo.setdefault(reg["catalogo"], []).append(reg)
+    for catalogo, regs in por_catalogo.items():
+        itens = sorted({r.get("item") for r in regs if r.get("item") is not None})
+        if len(regs) > 1:
+            for r in regs:
+                r.setdefault("alertas", []).append(
+                    f"CATMAT {catalogo} usada em mais de um item ({itens}): a pesquisa deve ser "
+                    "por item, com CATMAT específica — reveja a identificação do item")
+
+
 def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplificar=None):
     """
     Preenche mediana_pncp via Compras Dados Abertos (sem token), compondo a mediana
     ao teto (V.MERCADO × (1+margem)). Itens similares (alvos próximos) podem compartilhar
     a mesma mediana com `simplificar` (% de tolerância). Cacheia por CATMAT.
+
+    Retorna (processados, auditoria): um registro de auditoria por item, com as fontes
+    consultadas, habilitadas/desabilitadas e o motivo (IN SEGES/ME 65/2021).
     """
     cache = {}
+    auditoria = []
     comp_itens = []  # itens com alvo, p/ eventual unificação
     hoje = datetime.date.today().strftime("%d/%m/%Y")
 
@@ -1090,6 +1186,10 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None
 
         comp = pa.compor_mediana(fontes, alvo) if alvo else None
+        auditoria.append(pa.auditar(
+            cm, fontes, alvo=alvo, composta=comp,
+            parametros=pa._params_pesquisa(cm, pagina=1, estado=estado, meses=meses),
+            item=p.get("num"), descricao=p.get("desc_tecnica") or p.get("produto")))
         if comp:
             p["_comp"] = comp
             comp_itens.append({"catalogo": cm, "alvo": alvo, "composta": comp, "_p": p})
@@ -1116,7 +1216,11 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
 
     n = sum(1 for p in processados if p.get("mediana_pncp"))
     log(f"Dados Abertos: {n}/{len(processados)} itens com mediana.")
-    return processados
+    _alertar_catalogo_reutilizado(auditoria)
+    alertas = sum(len(r.get("alertas", [])) for r in auditoria)
+    if alertas:
+        log(f"Auditoria: {alertas} alerta(s) — ver aba FONTES da planilha.", "WARN")
+    return processados, auditoria
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1239,9 +1343,11 @@ def main():
     # 4a. Pesquisa de preços SEM token (Dados Abertos) — compõe mediana ao teto
     if args.abertos:
         log("Pesquisa de preços via Dados Abertos (sem token)")
-        pesquisar_abertos(processados, estado=args.estado, meses=12,
-                          margem_pct=args.margem, simplificar=args.simplificar)
-        gerar_planilha(processados, saida)
+        processados, auditoria = pesquisar_abertos(
+            processados, estado=args.estado, meses=12,
+            margem_pct=args.margem, simplificar=args.simplificar)
+        gerar_planilha(processados, saida, auditoria=auditoria)
+        log(f"Trilha de auditoria: {salvar_auditoria(auditoria, saida)}")
 
     # 4. Pesquisa PNCP (se cotacao_id informado)
     elif CONFIG["cotacao_id"]:

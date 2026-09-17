@@ -204,3 +204,26 @@ Verificar validade imediatamente: decodificar payload JWT e checar campo exp.
 | Switch gerenciável | UN | UN | 320268 |
 | Nobreak | UN | UN | 481103 |
 | Bateria VRLA | UN | UN | 297526 |
+
+
+---
+
+## Aba FONTES — trilha de auditoria (IN SEGES/ME 65/2021)
+
+Gerada automaticamente por `srp_main.py --abertos` (e por `pa.auditar()` em qualquer script).
+Uma linha por fonte consultada, agrupada por item:
+
+| Campo | Origem |
+|---|---|
+| ITEM, CATMAT, DESCRIÇÃO DO ITEM | item do processo |
+| PREÇO, HABILITADA, MOTIVO | decisão da composição da mediana |
+| FORNECEDOR, CNPJ, MARCA | fonte |
+| UASG, ÓRGÃO, UF, DATA DA COMPRA, FORMA, MODALIDADE | compra de origem |
+| ID COMPRA (texto), ITEM DA COMPRA, ORIGEM | rastreio até o registro público |
+
+Motivos: `habilitada: compõe a mediana` · `desabilitada: fora da faixa de 0,33 a 3,00 vezes o
+preço-alvo` · `desabilitada: não selecionada na composição da mediana` · sem alvo, a faixa é
+3x a mediana dos preços.
+
+O JSON `<planilha>_auditoria.json` traz os mesmos dados mais `endpoint` e `parametros` da consulta —
+é o que sustenta o processo numa auditoria.

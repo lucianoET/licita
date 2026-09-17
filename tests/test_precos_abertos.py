@@ -188,3 +188,20 @@ def test_decode_jwt_exp_token_valido_retorna_segundos_restantes():
 def test_decode_jwt_exp_token_invalido_retorna_negativo():
     assert decode_jwt_exp("nao-e-um-jwt") == -1
     assert decode_jwt_exp("") == -1
+
+
+# ── composição da mediana: proximidade do alvo, para qualquer lado ──────────
+# (decisão do usuário em 2026-09-17: não há preferência por mediana acima nem
+# abaixo do alvo; vale a mais próxima. Empate: mais fontes, depois mais coesa.)
+
+def test_compor_mediana_escolhe_a_mais_proxima_mesmo_abaixo_do_alvo():
+    # abaixo: 9.8 (dist 0,2) vence acima: 11 (dist 1,0)
+    c = compor_mediana(_fontes([9.6, 10.0, 11.0]), alvo=9.8)
+    assert c["mediana"] == pytest.approx(9.8)
+    assert c["selecionados"] == [9.6, 10.0]
+
+
+def test_compor_mediana_empate_prefere_tres_fontes():
+    # alvo 10: trio [9, 10, 11] e par [9, 11] dão mediana 10; vence o trio
+    c = compor_mediana(_fontes([9, 10, 11]), alvo=10)
+    assert c["n"] == 3 and c["mediana"] == pytest.approx(10)

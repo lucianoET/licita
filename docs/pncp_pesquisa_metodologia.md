@@ -4,17 +4,29 @@
 
 ---
 
-## REGRA FUNDAMENTAL: Pesquisa é POR ITEM, não por bloco
+## REGRA FUNDAMENTAL: a pesquisa dá REFERÊNCIA DE PREÇO, não especificação
 
-A pesquisa de preços no Compras.gov.br/SERPRO é realizada item a item.
-Cada item da cotação recebe:
-- CATMAT específico ao tipo de produto
-- Busca de fontes individual
-- Seleção manual de fontes (habilitar/desabilitar)
-- Mediana calculada com as fontes habilitadas daquele item
+O objetivo da pesquisa é obter uma **referência de preço** para o item do processo.
+Quem define o que será comprado é a **especificação do TR** — o CATMAT escolhido na
+pesquisa **não** é a descrição do item e nunca deve ser copiado para o TR.
 
-**Erro crítico a evitar:** usar o mesmo CATMAT genérico (ex: 322027) para todos os itens
-→ o sistema busca o pool inteiro do CATMAT → mediana uniforme e inútil para todos.
+Cada item da cotação recebe busca de fontes própria, seleção própria (habilitar/desabilitar)
+e mediana própria, composta ao seu preço-alvo.
+
+**Preço-alvo = preço de mercado (link/cotação da internet) x overprice.** Ele vem de fora da
+pesquisa; a pesquisa só procura preços públicos que sustentem esse valor.
+
+**CATMAT é chave de busca, e pode ser SIMILAR — não precisa ser exato.** Procura-se pelo termo
+simples ("parafuso"), escolhe-se uma descrição/CATMAT com contratações suficientes e usa-se
+quantidade 1 com a unidade do item (UN, M, CX com 5...).
+
+**Um item de pesquisa pode servir a vários itens do TR** quando são variantes de preço próximo
+(caixa de parafuso M2, M3, M4). O limite prático adotado: preços-alvo dentro de **30%** entre si —
+aí o compartilhamento é registrado como justificativa na trilha de auditoria.
+
+**Erro a evitar:** usar a mesma CATMAT genérica (ex.: 322027) para itens de preços muito
+diferentes (fonte de alimentação de R$ 45 e câmera IP de R$ 585) → mediana uniforme, que não
+representa nenhum dos dois. `srp_main --abertos` alerta nesse caso (aba FONTES).
 
 ---
 
@@ -193,9 +205,14 @@ Comparar `descricao` da fonte com a descrição do item.
 Palavras-chave do produto devem aparecer na fonte habilitada.
 
 **Regra 4 — Mediana = preço de referência:**
-Habilitar 2-3 fontes que produzam mediana mais próxima do preco_alvo.
+Habilitar 2-3 fontes que produzam mediana mais próxima do preco_alvo — **para cima ou para
+baixo, sem preferência de lado** (empate: preferir 3 fontes, depois a combinação mais coesa).
 Com 2 fontes: mediana = média das duas → selecionar par mais próximo do alvo.
 Com 3 fontes: mediana = valor do meio → selecionar triplo onde valor central ≈ alvo.
+
+**Regra 5 — Nunca remover fonte:** ao encerrar a edição do item, TODOS os preços permanecem
+no item, habilitados e desabilitados (`PUT .../itens-cotacao-fonte/{id}` com `true`/`false`).
+A lista completa é a prova documental da pesquisa (IN 65/2021) e é o que a aba FONTES exporta.
 
 ### PASSO 5 — Verificar mediana resultante
 ```
@@ -203,11 +220,10 @@ GET /v1/itens-cotacao/{id}
 → campo mediana
 ```
 
-Comparar com preco_alvo:
-- mediana ≤ preco_alvo → OK (a mediana será o preço de referência do TR)
-- mediana > preco_alvo → atenção — TR vai aceitar mediana como preço máximo?
-  - Se diferença < 20%: aceitar — mercado subiu
-  - Se diferença > 20%: rever seleção de fontes ou revisar preco_alvo
+Comparar com preco_alvo — o que vale é a PROXIMIDADE, não o lado:
+- diferença até 20% (para mais ou para menos) → OK, a mediana vira o preço de referência do TR
+- diferença acima de 20% → rever a seleção de fontes; persistindo, rever o preço-alvo
+  (o mercado mudou) ou trocar a CATMAT de busca por uma com mais contratações
 
 ### PASSO 6 — Registro na planilha
 Para cada item: MED.PNCP | N.FONTES | CV% | STATUS (OK / REVISAR / SEM DADOS)
@@ -240,6 +256,9 @@ Exemplos:
 
 ## SIMILARIDADE ENTRE ITENS (IN SEGES 65/2021)
 
+Um mesmo item de pesquisa pode ser reaproveitado para vários itens do mapa/TR.
+Critério automatizado (`--simplificar` e alerta da aba FONTES): preços-alvo dentro de 30%.
+
 Itens podem compartilhar fontes se:
 1. Mesmo CATMAT de classe
 2. Descrição com palavras-chave em comum ≥ 50%
@@ -270,3 +289,20 @@ Sequência por lote:
 4. Coletar medianas (paralelo)
 
 Salvar estado após cada etapa (JSON) para retomar com novo token.
+
+
+---
+
+## FLUXO MANUAL NO COMPRAS.GOV (o que o código automatiza)
+
+1. Adicionar item na pesquisa.
+2. Buscar pelo termo simples do produto (ex.: `parafuso`) — não pela especificação do TR.
+3. Escolher uma descrição/CATMAT **similar** entre as primeiras; preencher quantidade **1**
+   e a unidade do item (UN, M, CX com 5...).
+4. Abrir o item em **editar**: se houver preços suficientes, ordenar por preço e ir
+   habilitando/desabilitando até a mediana chegar perto do preço-alvo.
+5. Encerrar a edição **mantendo todos os preços no item** (habilitados e desabilitados).
+6. Repetir para cada item — reaproveitando o mesmo item de pesquisa nas variantes de preço próximo.
+
+No código: passos 2-3 = `desc_busca`/CATMAT; passo 4 = `pa.compor_mediana`;
+passo 5 = `PUT` com `true`/`false` (`srp_por_item.planejar_fontes`); passo 6 = `--simplificar`.

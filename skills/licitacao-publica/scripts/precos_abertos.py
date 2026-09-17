@@ -147,8 +147,11 @@ def estatisticas(fontes, margem_outlier=3.0):
 
 def compor_mediana(fontes, alvo, margem_outlier=3.0):
     """
-    Compõe a mediana ao preço-alvo: escolhe 2-3 preços cuja mediana fique próxima e,
-    de preferência, >= ao alvo. Espelha a coluna 'Compor' da cotação.
+    Compõe a mediana ao preço-alvo: escolhe 2-3 preços cuja mediana fique o mais próxima
+    possível do alvo — para cima ou para baixo, sem preferência de lado. Espelha o
+    procedimento manual na cotação (ordenar por preço e habilitar/desabilitar até a
+    mediana se aproximar do alvo); as fontes não escolhidas continuam no item, apenas
+    desabilitadas. Critérios de desempate: mais fontes, depois combinação mais coesa.
     Retorna {mediana, selecionados, n, delta_alvo_pct} ou None.
     """
     precos = _precos(fontes)
@@ -169,10 +172,9 @@ def compor_mediana(fontes, alvo, margem_outlier=3.0):
     for k in ks:
         for combo in itertools.combinations(pool, k):
             med = statistics.median(combo)
-            ge = 0 if med >= alvo else 1          # 1º: preferir mediana >= alvo
-            dist = round(abs(med - alvo), 2)       # 2º: mais próxima do alvo
-            spread = max(combo) - min(combo)       # 4º: combinação mais coesa
-            chave = (ge, dist, -k, spread)         # 3º: preferir 3 fontes
+            dist = round(abs(med - alvo), 2)       # 1º: mais próxima do alvo (qualquer lado)
+            spread = max(combo) - min(combo)       # 3º: combinação mais coesa
+            chave = (dist, -k, spread)             # 2º: preferir 3 fontes
             if melhor is None or chave < melhor[0]:
                 melhor = (chave, sorted(combo), med)
     _, sel, med = melhor
@@ -236,6 +238,7 @@ def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico
         "alvo": alvo,
         "n_consultadas": len(fontes),
         "alertas": [],
+        "observacoes": [],
     }
     if not fontes:
         registro.update({"metodo": "sem fontes homologadas no período", "mediana": None,

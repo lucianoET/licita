@@ -117,13 +117,43 @@ def test_id_compra_vai_como_texto_na_planilha(tmp_path, auditoria):
     assert "15301005900192020" in valores
 
 
-def test_catmat_generica_reutilizada_gera_alerta(monkeypatch):
-    # dois itens diferentes com a mesma CATMAT recebem a mesma mediana: é a
-    # "pesquisa por bloco" que a IN 65 não admite (docs/pncp_pesquisa_metodologia.md)
+def test_item_de_pesquisa_compartilhado_por_variantes_e_legitimo(monkeypatch):
+    # parafuso M2/M3/M4: mesmo item de pesquisa, alvos próximos (<=30%) →
+    # não é erro; a auditoria registra o compartilhamento como justificativa
     fontes = [_fonte(10.0), _fonte(11.0), _fonte(12.0, forma="SISRP")]
     monkeypatch.setattr(pa, "coletar_precos", lambda *a, **k: fontes)
-    itens = [_item(1, 10.0), _item(2, 10.0)]
+    itens = [_item(1, 10.0), _item(2, 11.5)]
+    itens[1]["desc_tecnica"] = "PARAFUSO M4"
+    _, auditoria = sm.pesquisar_abertos(itens)
+    for reg in auditoria:
+        assert not any("mais de um item" in a for a in reg["alertas"])
+        assert any("compartilhado" in o and "[1, 2]" in o for o in reg["observacoes"])
+
+
+def test_catmat_generica_com_alvos_distantes_gera_alerta(monkeypatch):
+    # fonte de alimentação (alvo 45) e câmera IP (alvo 585) na mesma CATMAT:
+    # a mediana única não representa nenhum dos dois → pesquisa por bloco
+    fontes = [_fonte(10.0), _fonte(11.0), _fonte(12.0, forma="SISRP")]
+    monkeypatch.setattr(pa, "coletar_precos", lambda *a, **k: fontes)
+    itens = [_item(1, 35.0), _item(2, 450.0)]
     itens[1]["desc_tecnica"] = "CÂMERA IP 2 MP"
     _, auditoria = sm.pesquisar_abertos(itens)
-    assert all(any("CATMAT" in a and "mais de um item" in a for a in reg["alertas"])
-               for reg in auditoria)
+    for reg in auditoria:
+        assert any("mais de um item" in a and "alvo" in a for a in reg["alertas"])
+
+
+def test_item_sem_alvo_compartilhando_catmat_gera_alerta(monkeypatch):
+    # sem preço-alvo não dá para afirmar que são variantes → alerta
+    fontes = [_fonte(10.0), _fonte(11.0), _fonte(12.0, forma="SISRP")]
+    monkeypatch.setattr(pa, "coletar_precos", lambda *a, **k: fontes)
+    _, auditoria = sm.pesquisar_abertos([_item(1, 10.0), _item(2, None)])
+    assert any("mais de um item" in a for a in auditoria[0]["alertas"])
+
+
+def test_aba_fontes_mostra_observacoes(tmp_path, auditoria):
+    auditoria[0]["observacoes"] = ["item de pesquisa compartilhado com os itens [1, 2]"]
+    arq = tmp_path / "p.xlsx"
+    sm.gerar_planilha([_item(1, 10.0, mediana=11.5)], str(arq), auditoria=auditoria)
+    texto = "\n".join(str(c.value) for row in openpyxl.load_workbook(arq)["FONTES"].iter_rows()
+                      for c in row if c.value)
+    assert "OBSERVAÇÃO: item de pesquisa compartilhado com os itens [1, 2]" in texto

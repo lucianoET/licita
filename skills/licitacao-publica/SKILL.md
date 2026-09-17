@@ -166,7 +166,12 @@ Critério de seleção de fontes:
 a planilha ganha a aba **FONTES** (uma linha por fonte consultada, com habilitada/desabilitada
 e o motivo) e sai um `<planilha>_auditoria.json` ao lado. Alertas emitidos:
 menos de 3 fontes habilitadas, nenhuma fonte governamental (SISRP/SISPP) e
-CATMAT genérica reutilizada em mais de um item (pesquisa por bloco — corrigir a identificação).
+mesma CATMAT servindo a itens com preços-alvo distantes (acima de 30% — pesquisa por bloco).
+Compartilhar o mesmo item de pesquisa entre variantes de preço próximo (parafuso M2/M3/M4) é
+correto e sai registrado como justificativa, não como alerta.
+
+Lembrar: o preço-alvo vem do mercado (preço de internet x overprice); a CATMAT é só chave de
+busca e pode ser similar; a especificação real do item é a do TR, nunca a da CATMAT.
 
 ---
 

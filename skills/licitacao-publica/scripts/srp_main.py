@@ -723,6 +723,11 @@ def _aba_fontes(wb, auditoria):
                            end_column=len(FONTES_CAB))
             cel(ws, linha, 1, "ALERTA: " + alerta, alerta=True)
             linha += 1
+        for obs in reg.get("observacoes", []):
+            ws.merge_cells(start_row=linha, start_column=1, end_row=linha,
+                           end_column=len(FONTES_CAB))
+            cel(ws, linha, 1, "OBSERVAÇÃO: " + obs)
+            linha += 1
 
         for col, h in enumerate(FONTES_CAB, 1):
             cel(ws, linha, col, h, F12b, CTR)
@@ -1135,22 +1140,50 @@ def pesquisar_todos_itens(processados, cotacao_id, planilha_path=None):
 # PESQUISA DE PREÇOS — DADOS ABERTOS (sem token), com composição ao teto
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _alertar_catalogo_reutilizado(auditoria):
+# Até este % de diferença entre os preços-alvo, itens que dividem o mesmo item de
+# pesquisa são tratados como variantes (parafuso M2/M3/M4) — compartilhamento legítimo.
+TOL_COMPARTILHAMENTO_PCT = 30
+
+
+def _alertar_catalogo_reutilizado(auditoria, tol_pct=TOL_COMPARTILHAMENTO_PCT):
     """
-    Mesma CATMAT em itens diferentes = pesquisa por bloco, não por item: a mediana
-    de um produto acaba aplicada a outro (IN SEGES/ME 65/2021; ver
-    docs/pncp_pesquisa_metodologia.md). Marca todos os registros envolvidos.
+    Um mesmo item de pesquisa (CATMAT) pode servir a vários itens do TR quando são
+    variantes de preço próximo (IN SEGES/ME 65/2021; docs/pncp_pesquisa_metodologia.md):
+    nesse caso o compartilhamento é registrado como justificativa.
+
+    Vira ALERTA quando os preços-alvo divergem além de `tol_pct` (ou quando algum item
+    não tem alvo): aí a mediana única não representa os itens e a pesquisa virou "por
+    bloco" — sinal de CATMAT genérica demais ou item mal identificado.
     """
     por_catalogo = {}
     for reg in auditoria:
         por_catalogo.setdefault(reg["catalogo"], []).append(reg)
+
     for catalogo, regs in por_catalogo.items():
-        itens = sorted({r.get("item") for r in regs if r.get("item") is not None})
-        if len(regs) > 1:
+        if len(regs) < 2:
+            continue
+        itens = sorted(r.get("item") for r in regs if r.get("item") is not None)
+        alvos = [r.get("alvo") for r in regs]
+        conhecidos = [a for a in alvos if a]
+        if len(conhecidos) == len(alvos) and min(conhecidos) > 0:
+            desvio_pct = (max(conhecidos) / min(conhecidos) - 1) * 100
+        else:
+            desvio_pct = None
+
+        if desvio_pct is not None and desvio_pct <= tol_pct:
+            for r in regs:
+                r.setdefault("observacoes", []).append(
+                    f"item de pesquisa compartilhado com os itens {itens}: variantes com "
+                    f"preço-alvo dentro de {tol_pct}% (diferença de {desvio_pct:.0f}%) — a mesma "
+                    "mediana serve aos itens, conforme similaridade admitida pela IN 65/2021")
+        else:
+            motivo = (f"preços-alvo divergem {desvio_pct:.0f}%" if desvio_pct is not None
+                      else "há item sem preço-alvo para comparar")
             for r in regs:
                 r.setdefault("alertas", []).append(
-                    f"CATMAT {catalogo} usada em mais de um item ({itens}): a pesquisa deve ser "
-                    "por item, com CATMAT específica — reveja a identificação do item")
+                    f"CATMAT {catalogo} usada em mais de um item {itens} e {motivo} (limite de "
+                    f"{tol_pct}%): a mediana única não representa os itens — reveja a "
+                    "identificação/CATMAT ou pesquise cada item separadamente")
 
 
 def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplificar=None):

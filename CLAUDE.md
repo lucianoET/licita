@@ -29,7 +29,7 @@ Old scratch copies (loose `.py`/`.html`/`.xlsx`, `licitacao-publica-v2/`, `srp_l
 # Ubuntu is PEP 668-managed — use the repo venv, not system pip
 .venv/bin/pip install openpyxl requests pytest python-docx
 
-# Tests (166 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
+# Tests (171 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest tests/test_precos_abertos.py -q                    # one file
 .venv/bin/python -m pytest -q -k compor_mediana                               # one case
@@ -80,10 +80,12 @@ No linter/formatter, no CI. Scripts run directly. `srp_main.py` writes to `outpu
 
 These come from IN SEGES/ME 65/2021 and are baked into the price-research logic:
 
-- **Price research is per-item, never per-block.** Each cotação item gets its own specific CATMAT, own source search, own manual source selection. Reusing one generic CATMAT (e.g. `322027`) across all items pulls the whole CATMAT pool → uniform useless median. This is the central correctness rule; see `docs/pncp_pesquisa_metodologia.md`.
+- **The price research produces a price REFERENCE, not a specification.** The TR spec defines what is bought; the CATMAT picked during research is only a search key and must never be copied into the TR. Target price = market/internet price x overprice, and it comes from outside the research.
+- **CATMAT may be SIMILAR, not exact.** Search the plain product word, pick a CATMAT with enough contracts, quantity is always 1. Each process item still gets its own source selection and its own median composed to its own target.
+- **One research item may serve several TR items** when they are variants with close targets (screw M2/M3/M4). Threshold in code: targets within **30%** (`srp_main.TOL_COMPARTILHAMENTO_PCT`) → logged as justification in the audit trail; beyond that it is block-research and `--abertos` raises an alert. Reusing one generic CATMAT (e.g. `322027`) across items with distant targets is the error to avoid — the single median represents none of them. See `docs/pncp_pesquisa_metodologia.md`.
 - **PNCP item quantity is ALWAYS 1**, regardless of the process quantity.
 - **Never delete a price source** — only disable it with `PUT .../itens-cotacao-fonte/{id}` body `false`.
-- **Source selection:** enable 2–3 sources near the target price (`v_mercado × 1.30`); ≥1 must be governmental (SISRP/SISPP); disable outliers (ratio <0.30 or >3.0). Median should land at/below the target.
+- **Source selection:** enable 2–3 sources near the target price (`v_mercado × (1 + overprice)`); ≥1 must be governmental (SISRP/SISPP); disable outliers (ratio <0.30 or >3.0). The median should land as **close as possible to the target, either side** (ties: prefer 3 sources, then the tightest combination) — `compor_mediana` has no above/below preference.
 - **TR descriptions by performance, not exclusive brand** — always append "ou equivalente/superior" (art. 41, I). Min 3 price sources or it violates the IN.
 
 ## Government APIs & the CORS split (important)

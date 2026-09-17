@@ -511,8 +511,18 @@ def anexo_i(itens, pasta):
                 c.alignment = Alignment(wrap_text=True, vertical="top")
             if c.column in (6, 7) and c.row > 3:
                 c.number_format = "#,##0.00"
-    for letra, largura in zip("ABCDEFG", (7, 10, 70, 10, 12, 16, 16)):
+    for letra, largura in zip("ABCDEFG", (7, 10, 64, 13, 15, 16, 16)):
         ws.column_dimensions[letra].width = largura
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=7)
+    ws.merge_cells(start_row=ultima, start_column=1, end_row=ultima, end_column=6)
+    ws.cell(ultima, 1).alignment = Alignment(horizontal="right", vertical="top")
+    # impressão: paisagem, 1 página de largura, cabeçalho repetido
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.print_title_rows = "3:3"
     xlsx = pasta / "TR_AnexoI.xlsx"
     wb.save(xlsx)
 
@@ -587,7 +597,10 @@ def main(argv=None):
         return 1
 
     itens = [_item(i, n) for n, i in enumerate(doc.get("itens") or [], 1)]
-    if not itens and a.planilha:
+    if a.planilha:
+        # a planilha do processo é a fonte atualizada da pesquisa de preços
+        if itens:
+            pend.append(_p("AVISO", "itens", "--planilha informada: itens do JSON ignorados"))
         itens = ler_planilha(a.planilha)
     total = None
     if itens:

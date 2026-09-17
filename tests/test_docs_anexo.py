@@ -95,3 +95,14 @@ def test_anexo_i_csv_ptbr(tmp_path):
     assert linhas[0][0] == "ITEM"
     assert linhas[2][4:] == ["1000", "1,26", "1.260,00"]
     assert linhas[-1] == ["VALOR TOTAL ESTIMADO", "", "", "", "", "", "1.284,00"]
+
+
+def test_anexo_i_pronto_para_impressao(tmp_path):
+    xlsx, _, _ = dp.anexo_i(ITENS, tmp_path)
+    ws = openpyxl.load_workbook(xlsx).active
+    assert ws.page_setup.orientation == "landscape"
+    assert ws.sheet_properties.pageSetUpPr.fitToPage is True
+    assert ws.page_setup.fitToWidth == 1
+    assert ws.print_title_rows.replace("$", "") == "3:3"
+    mescladas = {str(m) for m in ws.merged_cells.ranges}
+    assert f"A{ws.max_row}:F{ws.max_row}" in mescladas     # rótulo do total não quebra

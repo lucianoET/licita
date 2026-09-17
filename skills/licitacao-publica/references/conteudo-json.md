@@ -34,7 +34,8 @@ Exemplos completos: `examples/conteudo_etp_exemplo.json`, `examples/conteudo_tr_
   cidade). Marcadores como `[NUMERO DO PROCESSO]` geram AVISO (ERRO com `--estrito`).
 - `valor_total`: conferido com a soma de `qtd x valor_unit` (unitário arredondado a 2 casas).
 - `itens`: opcional no DFD/ETP; obrigatório no TR (ou `--planilha`, que lê a aba PROCESSO do
-  `srp_main.py`: V.UNIT.TR > MED.PNCP > TETO). Item sem preço = ERRO.
+  `srp_main.py`: V.UNIT.TR > MED.PNCP > TETO). Com `--planilha`, os itens do JSON são ignorados
+  (AVISO) e `valor_total` é conferido contra a planilha. Item sem preço = ERRO.
 - `secoes`: chave desconhecida = ERRO. Parágrafos separados por linha em branco. Sem tabelas,
   sem negrito, sem marcadores do Word; símbolos (× ≥ – etc.) são convertidos automaticamente.
 - Marca ou "Ref.:" sem "ou equivalente/similar/superior" na mesma frase = ERRO (art. 41, I).

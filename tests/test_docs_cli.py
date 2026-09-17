@@ -161,3 +161,18 @@ def test_skill_usa_arial_e_docs_processo():
     skill = (RAIZ / "skills" / "licitacao-publica" / "SKILL.md").read_text(encoding="utf-8")
     assert "Calibri" not in skill
     assert "Arial 12" in skill and "docs_processo.py" in skill
+
+
+def test_planilha_prevalece_sobre_itens_do_json(tmp_path, capsys):
+    # a planilha do processo é a fonte atualizada da pesquisa; itens do JSON
+    # ficam para trás com AVISO, e o valor_total é conferido contra a planilha
+    sm = pytest.importorskip("srp_main")
+    from test_docs_anexo import _item
+    planilha = tmp_path / "SRP.xlsx"
+    sm.gerar_planilha([_item(1, 2, 10.0, mediana=15.0)], str(planilha))   # total 30
+    entrada = _json(tmp_path, _tr())                                        # JSON diz 24
+    rc = dp.main(["tr", str(entrada), "--planilha", str(planilha), "--saida", str(tmp_path / "o")])
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert "--planilha" in err and "ignorados" in err
+    assert "[ERRO] valor_total" in err

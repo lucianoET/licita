@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""
+docs_processo.py — monta DFD, ETP e TR a partir de conteúdo JSON já redigido.
+
+Fluxo: a skill licitacao-publica redige o texto de cada seção num JSON
+(references/conteudo-json.md); este script VALIDA o conteúdo contra a norma e GERA:
+  <TIPO>_campos.txt     um bloco por campo do Compras.gov (texto puro)
+  <TIPO>.docx           Arial 12, cor automática, margens 2 cm, cabeçalho RASCUNHO
+  TR_AnexoI.xlsx/.csv   tabela de itens (somente TR)
+
+Nada é gerado se houver pendência de nível ERRO. O script não redige texto,
+não chama IA e não acessa a rede.
+
+Uso:
+  python docs_processo.py etp conteudo_etp.json [--saida DIR] [--estrito]
+  python docs_processo.py tr  conteudo_tr.json  [--planilha SRP_PROCESSO.xlsx]
+  python docs_processo.py dfd conteudo_dfd.json
+
+Base legal das estruturas (conferida em 2026-09-17):
+  DFD  Decreto nº 10.947/2022, art. 8º, I a VIII
+  ETP  IN SEGES/ME nº 58/2022, art. 9º (obrigatórios: §1º, incisos I, V, VI, VII e XIII)
+       = Lei nº 14.133/2021, art. 18, §§1º e 2º
+  TR   Lei nº 14.133/2021, art. 6º, XXIII, "a" a "j", e art. 40, §1º
+"""
+import argparse
+import csv
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+# ─── DEFAULTS DA OM ──────────────────────────────────────────────────────────
+CMASM = {
+    "om": "Centro de Mísseis e Armas Submarinas Almirante Luiz Antonio Pinto de Neves",
+    "sigla": "CMASM",
+    "uasg": "744030",
+    "local_entrega": "Ilha do Engenho, s/nº, Porto Velho, São Gonçalo/RJ, "
+                     "de segunda a sexta-feira, das 9h às 15h",
+    "cidade": "São Gonçalo/RJ",
+    "foro": "Justiça Federal, Seção Judiciária do Rio de Janeiro",
+}
+
+# ─── ESTRUTURA NORMATIVA ─────────────────────────────────────────────────────
+# Ponto ÚNICO de ajuste de ordem/títulos. Cada seção:
+#   (chave, título do campo, obrigatória, mínimo de caracteres)
+# A posição na lista é o número do campo (estável mesmo se faltar seção).
+ESTRUTURA = {
+    "dfd": {
+        "titulo": "DOCUMENTO DE FORMALIZAÇÃO DA DEMANDA",
+        "base": "Decreto nº 10.947/2022, art. 8º",
+        "secoes": [
+            ("necessidade", "JUSTIFICATIVA DA NECESSIDADE DA CONTRATAÇÃO", True, 40),
+            ("objeto", "DESCRIÇÃO SUCINTA DO OBJETO", True, 15),
+            ("quantidade", "QUANTIDADE A SER CONTRATADA", True, 3),
+            ("valor", "ESTIMATIVA PRELIMINAR DO VALOR DA CONTRATAÇÃO", True, 3),
+            ("data_pretendida", "DATA PRETENDIDA PARA A CONCLUSÃO DA CONTRATAÇÃO", True, 6),
+            ("prioridade", "GRAU DE PRIORIDADE", True, 4),
+            ("vinculacao", "VINCULAÇÃO OU DEPENDÊNCIA COM OUTRA DEMANDA", True, 3),
+            ("area_requisitante", "ÁREA REQUISITANTE E RESPONSÁVEL", True, 10),
+        ],
+    },
+    "etp": {
+        "titulo": "ESTUDO TÉCNICO PRELIMINAR",
+        "base": "IN SEGES/ME nº 58/2022, art. 9º; Lei nº 14.133/2021, art. 18",
+        "secoes": [
+            ("necessidade", "DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO", True, 40),
+            ("requisitos", "REQUISITOS DA CONTRATAÇÃO", False, 40),
+            ("levantamento_mercado", "LEVANTAMENTO DE MERCADO E JUSTIFICATIVA DA ESCOLHA DA SOLUÇÃO", False, 40),
+            ("solucao", "DESCRIÇÃO DA SOLUÇÃO COMO UM TODO", False, 40),
+            ("quantidades", "ESTIMATIVA DAS QUANTIDADES", True, 40),
+            ("valor", "ESTIMATIVA DO VALOR DA CONTRATAÇÃO", True, 40),
+            ("parcelamento", "JUSTIFICATIVA PARA O PARCELAMENTO OU NÃO DA SOLUÇÃO", True, 40),
+            ("correlatas", "CONTRATAÇÕES CORRELATAS E/OU INTERDEPENDENTES", False, 5),
+            ("pca", "ALINHAMENTO ENTRE A CONTRATAÇÃO E O PLANEJAMENTO (PCA)", False, 5),
+            ("resultados", "RESULTADOS PRETENDIDOS", False, 40),
+            ("providencias", "PROVIDÊNCIAS A SEREM ADOTADAS PREVIAMENTE À CELEBRAÇÃO DO CONTRATO", False, 20),
+            ("impactos_ambientais", "POSSÍVEIS IMPACTOS AMBIENTAIS E MEDIDAS MITIGADORAS", False, 20),
+            ("viabilidade", "POSICIONAMENTO CONCLUSIVO SOBRE A ADEQUAÇÃO DA CONTRATAÇÃO", True, 40),
+        ],
+    },
+    "tr": {
+        "titulo": "TERMO DE REFERÊNCIA",
+        "base": "Lei nº 14.133/2021, art. 6º, XXIII, e art. 40, §1º",
+        "secoes": [
+            ("objeto", "CONDIÇÕES GERAIS DA CONTRATAÇÃO (OBJETO, QUANTITATIVOS E PRAZO)", True, 40),
+            ("fundamentacao", "FUNDAMENTAÇÃO E DESCRIÇÃO DA NECESSIDADE", True, 40),
+            ("solucao", "DESCRIÇÃO DA SOLUÇÃO COMO UM TODO", True, 40),
+            ("requisitos", "REQUISITOS DA CONTRATAÇÃO", True, 40),
+            ("execucao", "MODELO DE EXECUÇÃO DO OBJETO (ENTREGA E RECEBIMENTO)", True, 40),
+            ("gestao", "MODELO DE GESTÃO DO CONTRATO", True, 40),
+            ("pagamento", "CRITÉRIOS DE MEDIÇÃO E DE PAGAMENTO", True, 40),
+            ("selecao", "FORMA E CRITÉRIOS DE SELEÇÃO DO FORNECEDOR", True, 40),
+            ("valor", "ESTIMATIVAS DO VALOR DA CONTRATAÇÃO", True, 40),
+            ("orcamento", "ADEQUAÇÃO ORÇAMENTÁRIA", True, 20),
+            ("garantia", "GARANTIA, MANUTENÇÃO E ASSISTÊNCIA TÉCNICA", False, 20),
+            ("obrigacoes", "OBRIGAÇÕES DA CONTRATANTE E DA CONTRATADA", False, 40),
+            ("sancoes", "SANÇÕES ADMINISTRATIVAS", False, 40),
+        ],
+    },
+}
+
+LIMITE_CAMPO = 4000          # ~limite dos campos de justificativa no Compras.gov
+PRIORIDADES = {"baixo", "baixa", "medio", "media", "alto", "alta"}
+
+# marcas recorrentes nos processos da OM (sem termos ambíguos: HP, 3M, Coral, Tigre)
+MARCAS_CONHECIDAS = (
+    "intelbras", "hikvision", "tp-link", "tplink", "furukawa", "tramontina",
+    "stanley", "bosch", "makita", "dewalt", "suvinil", "sherwin-williams",
+    "legrand", "schneider", "siemens", "weg", "fluke", "ubiquiti", "cisco",
+    "mikrotik", "vonder", "gedore", "epson", "lenovo", "dell", "pial",
+)
+_RE_MARCA = re.compile(
+    r"\b(?:" + "|".join(re.escape(m) for m in MARCAS_CONHECIDAS) + r")\b"
+    r"|\bref(?:er[êe]ncia)?\.?\s*:"
+    r"|\bmarca\s+(?-i:[A-Z0-9])",
+    re.I,
+)
+_RE_EQUIV = re.compile(r"equivalente|similar|superior", re.I)
+_RE_FRASE = re.compile(r"(?<=[.;!?])\s+|\n+")
+_RE_TABELA = re.compile(r"^[^\n]*\|[^\n]*\|[^\n]*$|\t", re.M)
+# case-sensitive de propósito: "todo" (pt) não é marcador; TODO/TBD/XXX são
+_RE_PLACEHOLDER = re.compile(r"\[\s*(?i:preencher|n[uú]mero|data|nome)|\bTBD\b|\bXXX+\b|\bTODO\b")
+
+
+# ─── HELPERS ─────────────────────────────────────────────────────────────────
+def _p(nivel, secao, msg):
+    return {"nivel": nivel, "secao": secao, "msg": msg}
+
+
+def _sem_acento(s):
+    return "".join(c for c in unicodedata.normalize("NFKD", str(s or ""))
+                   if not unicodedata.combining(c))
+
+
+def _num(x):
+    """float de célula/JSON; None se vazio ou não numérico. Aceita '1.234,56'."""
+    if x is None or isinstance(x, bool):
+        return None
+    if isinstance(x, (int, float)):
+        return float(x)
+    s = str(x).strip().replace("R$", "").strip()
+    if not s:
+        return None
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _br(v):
+    """1234.5 -> '1.234,50'"""
+    return f"{float(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _brl(v):
+    return "R$ " + _br(v)
+
+
+def cabecalho(doc):
+    """Cabeçalho do documento com os defaults da OM para campos ausentes/vazios."""
+    proprios = {k: v for k, v in (doc.get("cabecalho") or {}).items() if v not in (None, "")}
+    return {**CMASM, **proprios}
+
+
+# ─── VALIDAÇÃO ───────────────────────────────────────────────────────────────
+def validar(doc, estrito=False, total_anexo=None):
+    """
+    Confere o conteúdo contra a estrutura normativa. Retorna lista de
+    pendências {nivel: 'ERRO'|'AVISO', secao, msg}. Lista vazia = pronto.
+    total_anexo: soma dos itens (qtd x valor unitário) para conferir valor_total.
+    """
+    tipo = doc.get("tipo")
+    if tipo not in ESTRUTURA:
+        return [_p("ERRO", "tipo", f"tipo deve ser um de {sorted(ESTRUTURA)} (recebido: {tipo!r})")]
+    est = ESTRUTURA[tipo]
+    secoes = doc.get("secoes") or {}
+    pend = []
+
+    conhecidas = {s[0] for s in est["secoes"]}
+    for k in sorted(set(secoes) - conhecidas):
+        pend.append(_p("ERRO", k, f"seção desconhecida para {tipo.upper()}: confira o nome da chave"))
+
+    for k, titulo, obrig, minimo in est["secoes"]:
+        txt = str(secoes.get(k) or "").strip()
+        if len(txt) < minimo:
+            if obrig:
+                pend.append(_p("ERRO", k, f"seção obrigatória ausente ou incompleta: {titulo}"))
+            elif tipo == "etp":
+                pend.append(_p("AVISO", k, f"seção ausente: {titulo}. Justificar a não aplicação "
+                                           "(Lei 14.133, art. 18, §2º)"))
+            else:
+                pend.append(_p("AVISO", k, f"seção ausente: {titulo}"))
+            continue
+        if len(txt) > LIMITE_CAMPO:
+            pend.append(_p("AVISO", k, f"{len(txt)} caracteres: pode exceder o limite do campo "
+                                       f"no sistema (~{LIMITE_CAMPO})"))
+        pend += _checar_texto(tipo, k, txt, estrito)
+
+    for campo, valor in (doc.get("cabecalho") or {}).items():
+        pend += _checar_placeholder(f"cabecalho.{campo}", str(valor or ""), estrito)
+
+    if tipo == "dfd":
+        pr = _sem_acento(str(secoes.get("prioridade") or "")).strip().lower()
+        palavras = re.findall(r"[a-z]+", pr)
+        if pr and (not palavras or palavras[0] not in PRIORIDADES):
+            pend.append(_p("ERRO", "prioridade", "grau de prioridade deve ser Baixo, Médio ou Alto "
+                                                 "(Decreto 10.947/2022, art. 8º, VI)"))
+
+    if total_anexo is not None:
+        vt = _num(doc.get("valor_total"))
+        if vt is None:
+            pend.append(_p("AVISO", "valor_total", "valor_total não informado: não foi possível "
+                                                   "conferir com a soma dos itens"))
+        elif abs(vt - total_anexo) > 0.01:
+            pend.append(_p("ERRO", "valor_total", f"valor_total {_brl(vt)} difere da soma dos itens "
+                                                  f"{_brl(total_anexo)}"))
+    return pend
+
+
+def _checar_texto(tipo, secao, txt, estrito):
+    pend = []
+    for frase in _RE_FRASE.split(txt):
+        if _RE_MARCA.search(frase) and not _RE_EQUIV.search(frase):
+            pend.append(_p("ERRO", secao, "marca ou referência sem 'ou equivalente' "
+                                          f"(Lei 14.133, art. 41, I): \"{frase.strip()[:80]}\""))
+    if _RE_TABELA.search(txt):
+        pend.append(_p("ERRO" if tipo == "tr" else "AVISO", secao,
+                       "tabela no corpo do texto: itens vão no Anexo I; o sistema não preserva tabelas"))
+    pend += _checar_placeholder(secao, txt, estrito)
+    return pend
+
+
+def _checar_placeholder(secao, txt, estrito):
+    m = _RE_PLACEHOLDER.search(txt or "")
+    if not m:
+        return []
+    return [_p("ERRO" if estrito else "AVISO", secao, f"marcador pendente: {m.group(0)}")]

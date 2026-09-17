@@ -22,11 +22,11 @@
 
 ### Documentos (DOC)
 
-- [ ] **DOC-01**: Usuário gera DFD a partir do pedido processado (regras: `references/dfd.md`)
-- [ ] **DOC-02**: Usuário gera ETP a partir do pedido processado (regras: `references/etp.md`)
-- [ ] **DOC-03**: Usuário gera TR com tabela de itens como Anexo I separado (regras: `references/tr.md`)
-- [ ] **DOC-04**: Cada documento sai em .docx (Arial 12, cor preta/automática, sem cores/preenchimento em tabelas) E markdown/texto limpo para colar no compras.gov
-- [ ] **DOC-05**: Documentos seguem padrão AGU/INs com descrições por desempenho + "ou equivalente/superior" (art. 41, I) e são marcados como rascunho para revisão do oficial
+- [x] **DOC-01**: Usuário gera DFD a partir do pedido processado (regras: `references/dfd.md`)
+- [x] **DOC-02**: Usuário gera ETP a partir do pedido processado (regras: `references/etp.md`)
+- [x] **DOC-03**: Usuário gera TR com tabela de itens como Anexo I separado (regras: `references/tr.md`)
+- [x] **DOC-04**: Cada documento sai em .docx (Arial 12, cor preta/automática, sem cores/preenchimento em tabelas) E markdown/texto limpo para colar no compras.gov
+- [x] **DOC-05**: Documentos seguem padrão AGU/INs com descrições por desempenho + "ou equivalente/superior" (art. 41, I) e são marcados como rascunho para revisão do oficial
 
 ## v2 Requirements (deferred)
 

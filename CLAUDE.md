@@ -27,9 +27,9 @@ Old scratch copies (loose `.py`/`.html`/`.xlsx`, `licitacao-publica-v2/`, `srp_l
 
 ```bash
 # Ubuntu is PEP 668-managed — use the repo venv, not system pip
-.venv/bin/pip install openpyxl unidecode requests pytest
+.venv/bin/pip install openpyxl requests pytest python-docx
 
-# Tests (56 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
+# Tests (145 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest tests/test_precos_abertos.py -q                    # one file
 .venv/bin/python -m pytest -q -k compor_mediana                               # one case
@@ -52,6 +52,10 @@ python skills/licitacao-publica/scripts/precos_abertos.py --selftest   # offline
 python skills/analise-arp/scripts/arp_abertos.py --uasg 744030 --ano 2024 [--json out.json]
 python skills/analise-arp/scripts/arp_abertos.py --selftest
 
+# DFD/ETP/TR from Claude-written JSON (validates; writes nothing on ERRO)
+python skills/licitacao-publica/scripts/docs_processo.py etp examples/conteudo_etp_exemplo.json --saida output/
+python skills/licitacao-publica/scripts/docs_processo.py tr  conteudo_tr.json --planilha output/SRP_PROCESSO.xlsx
+
 ./build.sh                                        # package skills → dist/*.skill
 ```
 
@@ -65,6 +69,8 @@ No linter/formatter, no CI. Scripts run directly. `srp_main.py` writes to `outpu
 `ler_pedido_*` → `processar_pedido` (identifies CATMAT/packaging via the local `CATALOGO`/`PRECOS_REFERENCIA` dicts, consolidates duplicate items by extracted model number) → `gerar_planilha` (openpyxl, two sheets PEDIDO + PROCESSO with live Excel formulas) → `pesquisar_todos_itens` (SERPRO price API). Spreadsheet is re-saved after every item as a checkpoint.
 
 **`srp_por_item.py`** — the *correct* per-item methodology (uses `requests`). Hard-coded `ITENS` table of `(catmat, desc, un, v_mercado, overhead)`. `planejar_fontes()` is the pure source-selection rule (enabled sources == composed-median sources, ≥1 governmental kept). Flow runs only in `main()` (import is side-effect free). Resumable via JSON state file (`srp_state_<cot>.json` in cwd, override `SRP_STATE`; corrupted state aborts), prioritizes high-value items, watches token expiry. Token for `fase1_carpintaria_precos.py` comes from `SERPRO_TOKEN` or argv — never paste it in the source. Use this pattern over `srp_main.py`'s generic-CATMAT approach when accuracy matters.
+
+**`docs_processo.py`** — DFD/ETP/TR assembler (Phase 2). Claude *writes* the section texts into a JSON (`references/conteudo-json.md`); the script validates and renders: `<TIPO>_campos.txt` (one plain-text block per Compras.gov field), `<TIPO>.docx` (Arial 12, 2 cm, RASCUNHO header), and for TR `TR_AnexoI.xlsx/.csv`. `ESTRUTURA` is the single source of section order/titles/mandatory flags — ETP follows **IN SEGES/ME 58/2022 art. 9º** (mandatory I, V, VI, VII, XIII; law art. 18 uses a different order), DFD Decreto 10.947/2022 art. 8º, TR Lei 14.133 art. 6º XXIII a–j. Any ERRO (missing mandatory section, brand without "ou equivalente", table in TR body, item without price, valor_total ≠ items) blocks all output. `--planilha` overrides JSON items. No AI/network inside the script. `references/conteudo-json.md` and `etp.md` are tested against `ESTRUTURA` — change both together.
 
 **`analise-arp/scripts/arp_coleta.py`** — read-side: parametrized CLI that pulls homologated items/results/ATAs from the public PNCP API and execution data (empenhada/saldo) from Contratos.gov.br. `scraper_execucao_pregao90028.py` sits beside it as the hardcoded single-pregão predecessor — kept for reference, prefer `arp_coleta.py`.
 

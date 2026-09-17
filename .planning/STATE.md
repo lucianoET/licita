@@ -2,19 +2,19 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 2
-current_phase_name: Geração de documentos DFD/ETP/TR
-status: planning
-stopped_at: "Fase 1.1 concluída (56 testes verdes); repo limpo; Fase 2 (documentos) antecipada — iniciar planejamento"
-last_updated: "2026-09-16T07:00:00.000Z"
-last_activity: 2026-09-16
-last_activity_desc: Limpeza do repo + Fase 1.1 (correções da revisão) + reordenação das fases
+current_phase: 3
+current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
+status: blocked
+stopped_at: "Fase 2 concluída (145 testes). Fase 3 aguarda token do Portal da Transparência e decisão sobre api/search"
+last_updated: "2026-09-17T03:00:00.000Z"
+last_activity: 2026-09-17
+last_activity_desc: Fase 2 (docs_processo.py) concluída
 progress:
   total_phases: 4
-  completed_phases: 2
-  total_plans: 5
-  completed_plans: 5
-  percent: 50
+  completed_phases: 3
+  total_plans: 6
+  completed_plans: 6
+  percent: 75
 ---
 
 # Project State
@@ -24,16 +24,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-06)
 
 **Core value:** Pesquisa de preços por item, defensável perante auditoria (IN 65/2021), com o mínimo de trabalho manual — a mediana composta com fontes rastreáveis tem que estar certa.
-**Current focus:** Phase 2 — Geração de documentos DFD/ETP/TR
+**Current focus:** Phase 3 — Pesquisa de Preços 2.0 (bloqueada por insumos externos)
 
 ## Current Position
 
-Phase: 2 — Geração de documentos DFD/ETP/TR
+Phase: 3 — Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 Plan: Not started
-Status: Ready to plan
-Last activity: 2026-09-16 — limpeza do repo, Fase 1.1 concluída, Fases 2/3 trocadas
+Status: Blocked — precisa do token gratuito do Portal da Transparência (PRECO-02); api/search do PNCP sem documentação (PRECO-01)
+Last activity: 2026-09-17 — Fase 2 concluída (docs_processo.py, 145 testes)
 
-Progress: [█████░░░░░] 50%
+Progress: [████████░░] 75%
+
+Pode começar sem bloqueio: PRECO-03 (SICAF), PRECO-04 (adesões ARP), PRECO-05 (modulo-contratacoes) e LIB-02 (trilha de auditoria).
 
 ## Performance Metrics
 
@@ -60,6 +62,7 @@ Progress: [█████░░░░░] 50%
 | Phase 01 P03 | 45min | 3 tasks | 3 files |
 | Phase 01 P04 | 15min | 3 tasks | 3 files |
 | Phase 01.1 | - | 9 achados | 5 files |
+| Phase 02 P01 | - | 8 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -85,11 +88,17 @@ Recent decisions affecting current work:
 - [2026-09-16]: WR-01 resolvido habilitando na API só as fontes da composição; se a composição exclui a governamental, ela volta e a mediana é recalculada sobre o conjunto habilitado (substitui a divergência aceita na Fase 1).
 - [2026-09-16]: Rascunhos soltos arquivados em `_arquivo/2026-09-16/` (ignorado); `build.sh` só empacota skills com SKILL.md versionado; `~/.claude/skills/analise-arp` virou symlink para o repo.
 
+- [2026-09-17]: ETP segue a IN SEGES/ME 58/2022 art. 9º (ordem do ETP Digital), não a ordem do art. 18 da Lei; obrigatórios I, V, VI, VII, XIII.
+- [2026-09-17]: docs_processo.py não redige nem chama IA — Claude escreve o JSON; o script valida e monta. Qualquer ERRO bloqueia toda a saída.
+- [2026-09-17]: --planilha prevalece sobre itens do JSON (planilha = fonte atualizada da pesquisa).
+
 ### Pending Todos
 
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
 - Planilha do srp_main ainda usa Calibri e fonte vermelha de alerta — avaliar alinhar a Arial/preto se for anexada ao processo
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar
+- Conferir títulos/ordem de ESTRUTURA contra a tela real do ETP Digital e do TR Digital
+- Ampliar MARCAS_CONHECIDAS com as marcas recorrentes dos processos
 
 ### Blockers/Concerns
 
@@ -107,6 +116,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-16
-Stopped at: Fase 1.1 concluída; próxima ação = planejar Fase 2 (documentos)
-Resume file: .planning/phases/02-geracao-documentos/02-CONTEXT.md
+Last session: 2026-09-17
+Stopped at: Fase 2 concluída; próxima = Fase 3 (começar por PRECO-03/04/05 + LIB-02, que não dependem de insumo externo)
+Resume file: None

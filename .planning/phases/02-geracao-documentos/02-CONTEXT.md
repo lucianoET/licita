@@ -1,6 +1,6 @@
 # Fase 2 — Geração de documentos DFD/ETP/TR — Design
 
-**Data:** 2026-09-16 · **Status:** design aprovado em conversa; aguardando revisão do spec
+**Data:** 2026-09-16 · **Status:** implementado (ver 02-01-SUMMARY.md, que registra os desvios; em especial, o ETP segue a IN 58/2022 art. 9º)
 **Requisitos:** DOC-01..DOC-05 (REQUIREMENTS.md) · **Depende de:** Fase 1 (lib) e Fase 1.1
 
 ## 1. Objetivo

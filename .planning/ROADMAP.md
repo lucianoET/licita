@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Fundação — lib de fontes de preço + testes** - Consolida as 4 implementações duplicadas numa lib Python testada e remove a skill global obsoleta (completed 2026-07-07)
 - [x] **Phase 1.1: Correções da revisão da Fase 1** *(INSERTED)* - CR-01 + WR-01..07 corrigidos com testes (completed 2026-09-16)
-- [ ] **Phase 2: Geração de documentos DFD/ETP/TR** - Gera DFD/ETP/TR a partir do pedido processado, em .docx e texto limpo, como rascunho para revisão *(antecipada em 2026-09-16)*
+- [x] **Phase 2: Geração de documentos DFD/ETP/TR** - Gera DFD/ETP/TR a partir do pedido processado, em .docx e texto limpo, como rascunho para revisão *(antecipada em 2026-09-16; completed 2026-09-17)*
 - [ ] **Phase 3: Pesquisa de Preços 2.0 — fontes oficiais + auditoria** - Adiciona fontes novas (PNCP busca textual, NFe, SICAF, caronas, contratações 14.133) com trilha de auditoria IN 65
 
 ## Phase Details
@@ -75,7 +75,9 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Cada documento (DFD, ETP, TR) sai em dois formatos: .docx (Arial 12, cor preta/automática, sem cores/preenchimento em tabelas) e markdown/texto limpo pronto para colar no compras.gov
   5. Os documentos usam descrições por desempenho com "ou equivalente/superior" (art. 41, I) e são explicitamente marcados como rascunho para revisão do oficial antes de qualquer uso oficial
 
-**Plans**: TBD
+**Plans**: 1/1 complete
+
+- [x] 02-01-PLAN.md — docs_processo.py (validar, texto puro, docx, Anexo I, CLI) + skill/referências
 
 ### Phase 3: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 
@@ -101,5 +103,5 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3
 |-------|----------------|--------|-----------|
 | 1. Fundação — lib de fontes de preço + testes | 4/4 | Complete    | 2026-07-07 |
 | 1.1 Correções da revisão da Fase 1 | 1/1 | Complete | 2026-09-16 |
-| 2. Geração de documentos DFD/ETP/TR | 0/TBD | Not started | - |
+| 2. Geração de documentos DFD/ETP/TR | 1/1 | Complete | 2026-09-17 |
 | 3. Pesquisa de Preços 2.0 — fontes oficiais + auditoria | 0/TBD | Not started | - |

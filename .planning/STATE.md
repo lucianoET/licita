@@ -4,11 +4,11 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 3
 current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
-status: blocked
-stopped_at: "Fase 2 concluída (145 testes). Fase 3 aguarda token do Portal da Transparência e decisão sobre api/search"
-last_updated: "2026-09-17T03:00:00.000Z"
+status: executing
+stopped_at: "LIB-02 (trilha de auditoria) concluída; próximo: PRECO-05, PRECO-04, PRECO-03"
+last_updated: "2026-09-17T20:30:00.000Z"
 last_activity: 2026-09-17
-last_activity_desc: Fase 2 (docs_processo.py) concluída
+last_activity_desc: Fase 3 iniciada — correção do 404 da pesquisa de preços + LIB-02
 progress:
   total_phases: 4
   completed_phases: 3
@@ -30,12 +30,12 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 
 Phase: 3 — Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 Plan: Not started
-Status: Blocked — precisa do token gratuito do Portal da Transparência (PRECO-02); api/search do PNCP sem documentação (PRECO-01)
-Last activity: 2026-09-17 — Fase 2 concluída (docs_processo.py, 145 testes)
+Status: Em execução pelas frentes sem bloqueio — LIB-02 concluída; PRECO-02 segue esperando o token do Portal da Transparência e PRECO-01 depende de decidir sobre a api/search
+Last activity: 2026-09-17 — LIB-02 concluída (166 testes)
 
 Progress: [████████░░] 75%
 
-Pode começar sem bloqueio: PRECO-03 (SICAF), PRECO-04 (adesões ARP), PRECO-05 (modulo-contratacoes) e LIB-02 (trilha de auditoria).
+Feito: LIB-02. Pode seguir sem bloqueio: PRECO-05 (modulo-contratacoes), PRECO-04 (adesões de ARP por item), PRECO-03 (SICAF).
 
 ## Performance Metrics
 
@@ -92,6 +92,9 @@ Recent decisions affecting current work:
 - [2026-09-17]: docs_processo.py não redige nem chama IA — Claude escreve o JSON; o script valida e monta. Qualquer ERRO bloqueia toda a saída.
 - [2026-09-17]: --planilha prevalece sobre itens do JSON (planilha = fonte atualizada da pesquisa).
 
+- [2026-09-17]: O endpoint 1_consultarMaterial (Dados Abertos) trocou `codigoItemCatalogo` por `tipo`+`codigo` em 2026-09 — toda pesquisa sem token estava voltando 404 silenciosamente. Corrigido e coberto por teste.
+- [2026-09-17]: A trilha de auditoria sai na aba FONTES da planilha e em <planilha>_auditoria.json; alerta quando a mesma CATMAT serve a mais de um item.
+
 ### Pending Todos
 
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
@@ -99,6 +102,8 @@ Recent decisions affecting current work:
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar
 - Conferir títulos/ordem de ESTRUTURA contra a tela real do ETP Digital e do TR Digital
 - Ampliar MARCAS_CONHECIDAS com as marcas recorrentes dos processos
+- Rever a identificação de itens do `pedido_exemplo`: 4 itens caem na CATMAT genérica 322027 (a auditoria agora acusa)
+- Verificar periodicamente se os demais endpoints do Dados Abertos mudaram de contrato como o 1_consultarMaterial
 
 ### Blockers/Concerns
 

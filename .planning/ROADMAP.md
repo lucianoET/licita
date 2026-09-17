@@ -92,7 +92,15 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Usuário obtém itens e resultados homologados de contratações sob a Lei 14.133 via `modulo-contratacoes`, sem depender de scan no browser
   5. Toda pesquisa de preço concluída gera um registro de auditoria (fontes consultadas, habilitadas/desabilitadas com justificativa, mediana resultante) persistido e exportado junto do xlsx do processo
 
-**Plans**: TBD
+**Plans**: em execução (sem plano formal por enquanto)
+
+- [x] Correção: `modulo-pesquisa-preco/1_consultarMaterial` exige `tipo`+`codigo` (404 desde 2026-09)
+- [x] LIB-02 — trilha de auditoria IN 65 (aba FONTES + JSON)
+- [ ] PRECO-05 — itens/resultados homologados via `modulo-contratacoes`
+- [ ] PRECO-04 — adesões de ARP por item
+- [ ] PRECO-03 — situação SICAF do fornecedor
+- [ ] PRECO-01 — busca textual PNCP (risco: sem documentação)
+- [ ] PRECO-02 — NFe do Portal da Transparência (bloqueado: token)
 
 ## Progress
 
@@ -104,4 +112,4 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3
 | 1. Fundação — lib de fontes de preço + testes | 4/4 | Complete    | 2026-07-07 |
 | 1.1 Correções da revisão da Fase 1 | 1/1 | Complete | 2026-09-16 |
 | 2. Geração de documentos DFD/ETP/TR | 1/1 | Complete | 2026-09-17 |
-| 3. Pesquisa de Preços 2.0 — fontes oficiais + auditoria | 0/TBD | Not started | - |
+| 3. Pesquisa de Preços 2.0 — fontes oficiais + auditoria | 2/7 | In progress | - |

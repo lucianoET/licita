@@ -467,6 +467,11 @@ def ler_planilha(caminho):
     return itens
 
 
+def total_itens(itens):
+    """Soma de quantidade x unitário (2 casas), igual à exibida no Anexo I."""
+    return round(sum(round(i["qtd"] * _unit(i["valor_unit"]), 2) for i in itens), 2)
+
+
 ANEXO_CAB = ["ITEM", "CATMAT", "DESCRIÇÃO", "UNIDADE", "QUANTIDADE",
              "VALOR UNITÁRIO (R$)", "VALOR TOTAL (R$)"]
 
@@ -482,7 +487,7 @@ def anexo_i(itens, pasta):
         unit = _unit(i["valor_unit"])
         linhas.append((i["num"], i["catmat"], texto_puro(i["descricao"]), i["un"],
                        _qtd(i["qtd"]), unit, round(i["qtd"] * unit, 2)))
-    total = round(sum(l[6] for l in linhas), 2)
+    total = total_itens(itens)
 
     wb = Workbook()
     ws = wb.active
@@ -519,3 +524,109 @@ def anexo_i(itens, pasta):
             w.writerow([num, catmat, desc, un, str(qtd).replace(".", ","), _br(unit), _br(tot)])
         w.writerow(["VALOR TOTAL ESTIMADO", "", "", "", "", "", _br(total)])
     return xlsx, csvp, total
+
+
+# ─── CLI ─────────────────────────────────────────────────────────────────────
+def carregar(caminho):
+    try:
+        dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"JSON inválido em {caminho}: linha {e.lineno}, coluna {e.colno}: {e.msg}")
+    if not isinstance(dados, dict):
+        raise SystemExit(f"{caminho}: o conteúdo deve ser um objeto JSON")
+    return dados
+
+
+def _item(i, n):
+    return {
+        "num": int(_num(i.get("num")) or n),
+        "catmat": str(i.get("catmat") or ""),
+        "descricao": str(i.get("descricao") or ""),
+        "un": str(i.get("un") or ""),
+        "qtd": _num(i.get("qtd")),
+        "valor_unit": _num(i.get("valor_unit")),
+    }
+
+
+def _validar_itens(itens):
+    pend = []
+    for i in itens:
+        if not i["qtd"] or i["qtd"] <= 0:
+            pend.append(_p("ERRO", f"item {i['num']}", "item sem quantidade"))
+        if not i["valor_unit"] or i["valor_unit"] <= 0:
+            pend.append(_p("ERRO", f"item {i['num']}", "item sem preço: concluir a pesquisa antes do documento"))
+        if not i["descricao"].strip():
+            pend.append(_p("ERRO", f"item {i['num']}", "item sem descrição"))
+    return pend
+
+
+def _imprimir(pend, trocas):
+    for p in sorted(pend, key=lambda p: p["nivel"] != "ERRO"):
+        print(f"[{p['nivel']}] {p['secao']}: {p['msg']}", file=sys.stderr)
+    if trocas:
+        print("Símbolos convertidos para texto puro: " + " ".join(trocas), file=sys.stderr)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Valida e gera DFD/ETP/TR (texto por campo + .docx + Anexo I) a partir de JSON.")
+    ap.add_argument("tipo", choices=sorted(ESTRUTURA))
+    ap.add_argument("conteudo", help="JSON redigido (ver references/conteudo-json.md)")
+    ap.add_argument("--planilha", help="xlsx do srp_main (aba PROCESSO) para o Anexo I")
+    ap.add_argument("--saida", help="pasta de saída (padrão: pasta do JSON)")
+    ap.add_argument("--estrito", action="store_true", help="marcadores pendentes viram ERRO")
+    a = ap.parse_args(argv)
+
+    doc = carregar(a.conteudo)
+    doc.setdefault("tipo", a.tipo)
+    pend = []
+    if doc["tipo"] != a.tipo:
+        pend.append(_p("ERRO", "tipo", f"o JSON é {doc['tipo']!r}, mas o comando pediu {a.tipo!r}"))
+        _imprimir(pend, [])
+        print("Nada gerado: corrija os ERROS acima.", file=sys.stderr)
+        return 1
+
+    itens = [_item(i, n) for n, i in enumerate(doc.get("itens") or [], 1)]
+    if not itens and a.planilha:
+        itens = ler_planilha(a.planilha)
+    total = None
+    if itens:
+        erros_itens = _validar_itens(itens)
+        pend += erros_itens
+        if not erros_itens:
+            total = total_itens(itens)
+    elif a.tipo == "tr":
+        pend.append(_p("ERRO", "itens", "TR sem itens: informe 'itens' no JSON ou --planilha "
+                                        "(Anexo I obrigatório)"))
+    if Document is None:
+        pend.append(_p("ERRO", "ambiente", "python-docx não instalado: .venv/bin/pip install python-docx"))
+    pend += validar(doc, a.estrito, total)
+    _imprimir(pend, simbolos_trocados(json.dumps(doc.get("secoes"), ensure_ascii=False)))
+    if any(p["nivel"] == "ERRO" for p in pend):
+        print("Nada gerado: corrija os ERROS acima.", file=sys.stderr)
+        return 1
+
+    pasta = Path(a.saida) if a.saida else Path(a.conteudo).resolve().parent
+    pasta.mkdir(parents=True, exist_ok=True)
+    pref = a.tipo.upper()
+    gerados = []
+    txt = pasta / f"{pref}_campos.txt"
+    txt.write_text(blocos_txt(doc), encoding="utf-8")
+    gerados.append(txt)
+    nome_anexo = None
+    if a.tipo == "tr":
+        xlsx, csvp, _ = anexo_i(itens, pasta)
+        gerados += [xlsx, csvp]
+        nome_anexo = xlsx.name
+    gerados.append(gerar_docx(doc, pasta / f"{pref}.docx", nome_anexo))
+
+    for g in gerados:
+        print(f"OK {g}")
+    avisos = sum(p["nivel"] == "AVISO" for p in pend)
+    if avisos:
+        print(f"{avisos} aviso(s): revisar antes de inserir no sistema.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

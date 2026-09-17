@@ -301,3 +301,93 @@ def blocos_txt(doc):
     for n, _k, titulo, txt in _secoes_presentes(doc):
         linhas += [f"=== {n} {titulo} ===", txt, ""]
     return "\n".join(linhas).rstrip() + "\n"
+
+
+# ─── SAÍDA: .DOCX ────────────────────────────────────────────────────────────
+# python-docx é opcional: validação e blocos de texto funcionam sem ela.
+try:
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt
+except ImportError:  # pragma: no cover
+    Document = None
+
+FONTE, TAMANHO = "Arial", 12
+
+
+def _run(p, texto, bold=False):
+    """Run em Arial 12, cor automática (explícito em cada run: o texto é copiado)."""
+    r = p.add_run(texto)
+    r.bold = True if bold else None
+    r.font.name = FONTE
+    r.font.size = Pt(TAMANHO)
+    r._element.rPr.rFonts.set(qn("w:eastAsia"), FONTE)
+    return r
+
+
+def gerar_docx(doc, caminho, arquivo_anexo=None):
+    """Documento para arquivo/assinatura: Arial 12, margens 2 cm, sem cores."""
+    if Document is None:
+        raise SystemExit("python-docx não instalado: .venv/bin/pip install python-docx")
+    est = ESTRUTURA[doc["tipo"]]
+    cab = cabecalho(doc)
+    d = Document()
+
+    normal = d.styles["Normal"]
+    normal.font.name = FONTE
+    normal.font.size = Pt(TAMANHO)
+    normal.element.rPr.rFonts.set(qn("w:eastAsia"), FONTE)
+
+    for s in d.sections:
+        s.top_margin = s.bottom_margin = s.left_margin = s.right_margin = Cm(2)
+        _run(s.header.paragraphs[0], f"RASCUNHO PARA REVISÃO - {est['titulo']}", bold=True)
+
+    def par(texto="", bold=False, centro=False):
+        p = d.add_paragraph()
+        _run(p, texto, bold)
+        if centro:
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        return p
+
+    par(cab["om"].upper(), bold=True, centro=True)
+    par(f"UASG {cab['uasg']}", centro=True)
+    par()
+    par(est["titulo"], bold=True, centro=True)
+    if cab.get("objeto"):
+        par(texto_puro(cab["objeto"]), centro=True)
+    par()
+
+    identificacao = [
+        ("Órgão", cab["om"]), ("Sigla", cab["sigla"]), ("UASG", cab["uasg"]),
+        ("Modalidade", cab.get("modalidade", "")),
+        ("Processo administrativo", cab.get("processo", "")),
+        ("Item no PCA", cab.get("item_pca", "")),
+        ("Elaborado por", cab.get("elaborado_por", "")),
+        ("Data", cab.get("data", "")),
+    ]
+    tabela = d.add_table(rows=0, cols=2)
+    tabela.style = "Table Grid"
+    for rotulo, valor in identificacao:
+        c1, c2 = tabela.add_row().cells
+        _run(c1.paragraphs[0], rotulo, bold=True)
+        _run(c2.paragraphs[0], texto_puro(valor))
+    par()
+
+    for n, _k, titulo, txt in _secoes_presentes(doc):
+        par(f"{n}. {titulo}", bold=True)
+        for bloco in re.split(r"\n\s*\n", txt):
+            par(bloco)
+
+    if doc["tipo"] == "tr":
+        par(f"{len(est['secoes']) + 1}. ANEXOS", bold=True)
+        par("Anexo I - Relação de itens, quantitativos e valores estimados "
+            f"(arquivo {arquivo_anexo or 'TR_AnexoI.xlsx'}).")
+
+    par()
+    par(f"{cab['cidade']}, {cab.get('data') or '____ de ____________ de ______'}.", centro=True)
+    par()
+    par("_______________________________________", centro=True)
+    par(cab.get("elaborado_por") or "Responsável pela elaboração", centro=True)
+    d.save(str(caminho))
+    return caminho

@@ -391,3 +391,131 @@ def gerar_docx(doc, caminho, arquivo_anexo=None):
     par(cab.get("elaborado_por") or "Responsável pela elaboração", centro=True)
     d.save(str(caminho))
     return caminho
+
+
+# ─── ANEXO I (TR) ────────────────────────────────────────────────────────────
+def _unit(v):
+    """Preço unitário com 2 casas, arredondamento comercial (1,255 -> 1,26)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    return float(Decimal(str(v)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def _qtd(v):
+    return int(v) if float(v).is_integer() else v
+
+
+def _norm_hdr(s):
+    return re.sub(r"\s+", " ", _sem_acento(s).upper()).strip()
+
+
+def ler_planilha(caminho):
+    """
+    Itens da aba PROCESSO gerada por srp_main.gerar_planilha. Colunas achadas
+    pelo nome do cabeçalho. valor_unit = V.UNIT.TR (se houver valor calculado
+    em cache) > MED.PNCP > TETO; None quando nada disso existe.
+    """
+    from openpyxl import load_workbook
+    wb = load_workbook(caminho, data_only=True)
+    if "PROCESSO" not in wb.sheetnames:
+        raise ValueError(f"{caminho}: aba PROCESSO não encontrada")
+    ws = wb["PROCESSO"]
+
+    hdr_linha, cols = None, {}
+    for r in range(1, 11):
+        nomes = {_norm_hdr(c.value): c.column for c in ws[r] if c.value is not None}
+        if "CATMAT" in nomes:
+            hdr_linha, cols = r, nomes
+            break
+    if not hdr_linha:
+        raise ValueError(f"{caminho}: cabeçalho com CATMAT não encontrado na aba PROCESSO")
+
+    def col(exatos=(), prefixo=None):
+        for n in exatos:
+            if n in cols:
+                return cols[n]
+        if prefixo:
+            for n, i in cols.items():
+                if n.startswith(prefixo):
+                    return i
+        return None
+
+    idx = {
+        "num": col(("NO", "N", "Nº", "ITEM")) or 1,
+        "catmat": col(("CATMAT",)),
+        "qtd": col(("QTD", "QUANTIDADE")),
+        "un": col(("UN", "UNIDADE")),
+        "desc": col(prefixo="DESCRICAO"),
+        "teto": col(prefixo="TETO"),
+        "med": col(prefixo="MED"),
+        "vunit": col(("V.UNIT.TR",)),
+    }
+    itens = []
+    for row in ws.iter_rows(min_row=hdr_linha + 1):
+        def v(k):
+            return row[idx[k] - 1].value if idx[k] else None
+        if not v("catmat") and not v("desc"):
+            continue                       # linha vazia ou de total
+        valor = _num(v("vunit")) or _num(v("med")) or _num(v("teto"))
+        itens.append({
+            "num": int(_num(v("num")) or len(itens) + 1),
+            "catmat": str(v("catmat") or ""),
+            "descricao": str(v("desc") or ""),
+            "un": str(v("un") or ""),
+            "qtd": _num(v("qtd")),
+            "valor_unit": valor,
+        })
+    return itens
+
+
+ANEXO_CAB = ["ITEM", "CATMAT", "DESCRIÇÃO", "UNIDADE", "QUANTIDADE",
+             "VALOR UNITÁRIO (R$)", "VALOR TOTAL (R$)"]
+
+
+def anexo_i(itens, pasta):
+    """Grava TR_AnexoI.xlsx e .csv (pt-BR). Retorna (xlsx, csv, total)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, Side
+
+    pasta = Path(pasta)
+    linhas = []
+    for i in itens:
+        unit = _unit(i["valor_unit"])
+        linhas.append((i["num"], i["catmat"], texto_puro(i["descricao"]), i["un"],
+                       _qtd(i["qtd"]), unit, round(i["qtd"] * unit, 2)))
+    total = round(sum(l[6] for l in linhas), 2)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "ANEXO I"
+    ws.append(["ANEXO I DO TERMO DE REFERÊNCIA - RELAÇÃO DE ITENS"])
+    ws.append([])
+    ws.append(ANEXO_CAB)
+    for l in linhas:
+        ws.append(list(l))
+    ws.append(["VALOR TOTAL ESTIMADO", None, None, None, None, None, total])
+
+    fonte, negrito = Font(name=FONTE, size=TAMANHO), Font(name=FONTE, size=TAMANHO, bold=True)
+    lado = Side(style="thin", color="000000")
+    borda = Border(left=lado, right=lado, top=lado, bottom=lado)
+    ultima = ws.max_row
+    for row in ws.iter_rows():
+        for c in row:
+            c.font = negrito if c.row in (1, 3, ultima) else fonte
+            if c.row >= 3:
+                c.border = borda
+                c.alignment = Alignment(wrap_text=True, vertical="top")
+            if c.column in (6, 7) and c.row > 3:
+                c.number_format = "#,##0.00"
+    for letra, largura in zip("ABCDEFG", (7, 10, 70, 10, 12, 16, 16)):
+        ws.column_dimensions[letra].width = largura
+    xlsx = pasta / "TR_AnexoI.xlsx"
+    wb.save(xlsx)
+
+    csvp = pasta / "TR_AnexoI.csv"
+    with open(csvp, "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.writer(fh, delimiter=";")
+        w.writerow(ANEXO_CAB)
+        for num, catmat, desc, un, qtd, unit, tot in linhas:
+            w.writerow([num, catmat, desc, un, str(qtd).replace(".", ","), _br(unit), _br(tot)])
+        w.writerow(["VALOR TOTAL ESTIMADO", "", "", "", "", "", _br(total)])
+    return xlsx, csvp, total

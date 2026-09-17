@@ -1,6 +1,9 @@
 # Referência: DFD – Documento de Formalização da Demanda
 
-**Base legal:** Art. 12, VII e art. 18, §1º, Lei 14.133/2021 | IN SEGES/ME 1/2019 (PCA)
+**Base legal:** Art. 12, VII e art. 18, §1º, Lei 14.133/2021 | Decreto nº 10.947/2022, art. 8º (PCA)
+**Gerador:** `scripts/docs_processo.py dfd`. Campos do PGC (art. 8º, I a VIII), na ordem:
+`necessidade`, `objeto`, `quantidade`, `valor`, `data_pretendida`, `prioridade` (Baixo/Médio/Alto),
+`vinculacao`, `area_requisitante`. A estrutura abaixo é o guia de redação.
 
 ---
 

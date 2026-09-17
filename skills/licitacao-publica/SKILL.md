@@ -164,13 +164,25 @@ Critério de seleção de fontes:
 
 ---
 
-## ETAPA 5 — Documentos do processo (.docx)
+## ETAPA 5 — Documentos do processo (DFD → ETP → TR)
 
 Ordem: DFD → ETP → TR (com Anexo I = tabela de itens separada)
 
-Ler a referência específica antes de redigir cada documento.
-Formatação: Calibri 12, cor preta, sem cores/preenchimentos.
-Para compras.gov.br: texto plano, sem tabelas complexas, sem símbolos especiais.
+1. Ler a referência do documento (`dfd.md`, `etp.md`, `tr.md`) e `conteudo-json.md`.
+2. **Redigir** o conteúdo em `conteudo_<doc>.json`: linguagem técnica e objetiva, de engenheiro
+   e oficial de Marinha; especificação por desempenho; marca só como referência "ou equivalente".
+3. Gerar e validar:
+   ```bash
+   python3 scripts/docs_processo.py etp conteudo_etp.json --planilha output/SRP_PROCESSO.xlsx
+   python3 scripts/docs_processo.py tr  conteudo_tr.json  --planilha output/SRP_PROCESSO.xlsx
+   ```
+4. Corrigir todo **ERRO** (nada é gerado enquanto houver) e tratar os AVISOS
+   (elemento omitido do ETP exige justificativa).
+5. Entregar `<DOC>_campos.txt` (colar campo a campo no Compras.gov), `<DOC>.docx`
+   e, no TR, `TR_AnexoI.xlsx/.csv`. Tudo sai marcado como RASCUNHO para revisão do oficial.
+
+Formatação do .docx: Arial 12, cor preta/automática, margens 2 cm, sem cores ou preenchimentos.
+Para compras.gov.br: texto plano, sem tabelas, sem símbolos especiais (o gerador converte).
 
 ---
 
@@ -178,9 +190,10 @@ Para compras.gov.br: texto plano, sem tabelas complexas, sem símbolos especiais
 
 references/pedido.md   — processamento do pedido, consolidação, itens genéricos
 references/planilha.md — CATMAT, metodologia de preços, estrutura xlsx, embalagens
-references/etp.md      — estrutura ETP, base legal, checklist
+references/etp.md      — 13 elementos do ETP (IN 58/2022 art. 9º), exceções, checklist
+references/conteudo-json.md — formato do JSON e chaves para docs_processo.py
 references/tr.md       — estrutura TR, campos obrigatórios, checklist
-references/dfd.md      — estrutura DFD, alinhamento ao PCA
+references/dfd.md      — campos do DFD (Decreto 10.947/2022 art. 8º), PCA
 references/checklist.md — conformidade e alertas críticos
 references/normas.md   — legislação e formatação compras.gov.br
 

@@ -130,3 +130,34 @@ def test_informa_simbolos_convertidos(tmp_path, capsys):
     entrada = _json(tmp_path, d)
     assert dp.main(["etp", str(entrada), "--saida", str(tmp_path / "o")]) == 0
     assert "≥" in capsys.readouterr().err
+
+
+# ── Tarefa 7: documentação amarrada ao código ───────────────────────────────
+REF = RAIZ / "skills" / "licitacao-publica" / "references"
+
+
+def test_exemplo_tr_valida_sem_erro():
+    d = dp.carregar(RAIZ / "examples" / "conteudo_tr_exemplo.json")
+    itens = [dp._item(i, n) for n, i in enumerate(d["itens"], 1)]
+    pend = dp.validar(d, total_anexo=dp.total_itens(itens))
+    assert [p for p in pend if p["nivel"] == "ERRO"] == []
+
+
+def test_conteudo_json_md_documenta_todas_as_chaves():
+    texto = (REF / "conteudo-json.md").read_text(encoding="utf-8")
+    for tipo, est in dp.ESTRUTURA.items():
+        for chave, *_ in est["secoes"]:
+            assert f"`{chave}`" in texto, f"{tipo}.{chave} não documentada"
+
+
+def test_referencia_etp_tem_13_elementos_da_in58():
+    texto = (REF / "etp.md").read_text(encoding="utf-8")
+    assert "IN SEGES/ME nº 58/2022, art. 9º" in texto
+    for _, titulo, *_ in dp.ESTRUTURA["etp"]["secoes"]:
+        assert titulo in texto, titulo
+
+
+def test_skill_usa_arial_e_docs_processo():
+    skill = (RAIZ / "skills" / "licitacao-publica" / "SKILL.md").read_text(encoding="utf-8")
+    assert "Calibri" not in skill
+    assert "Arial 12" in skill and "docs_processo.py" in skill

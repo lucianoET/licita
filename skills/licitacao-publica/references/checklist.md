@@ -32,7 +32,7 @@ controle interno. Executar automaticamente ao concluir ETP, TR ou planilha.
 - [ ] Sem negrito decorativo; negrito apenas para títulos de seção
 - [ ] Sem cores, preenchimentos ou formatações especiais
 - [ ] Sem caracteres especiais problemáticos (→, ●, ±, use >=, -, +/-)
-- [ ] Fonte Calibri 12 (para exportação DOCX)
+- [ ] Fonte Arial 12, cor automática (docs_processo.py já aplica)
 - [ ] Parágrafos separados por linha em branco
 
 ---

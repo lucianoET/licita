@@ -1,6 +1,12 @@
 # Referência: TR – Termo de Referência
 
 **Base legal:** Art. 6º, XXIII e art. 40, Lei 14.133/2021 | IN SEGES/ME nº 65/2021
+**Gerador:** `scripts/docs_processo.py tr`. A numeração dos campos gerados segue as alíneas
+"a" a "j" do art. 6º, XXIII (ver tabela de chaves em `conteudo-json.md`). As seções abaixo
+continuam valendo como guia de redação; a correspondência é: 1→`objeto`, 2→`fundamentacao`,
+3→`solucao`, 4→`requisitos`, 5→`execucao`, 6→`gestao`, 7→`pagamento`, 8→`selecao`,
+12→`valor`, 14→`garantia`, 9 e 10→`obrigacoes`, 11→`sancoes`, 13→dentro de `execucao`;
+adequação orçamentária (alínea j) → `orcamento`.
 
 ---
 

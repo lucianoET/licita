@@ -1,115 +1,94 @@
 # Referência: ETP – Estudo Técnico Preliminar
 
-**Base legal:** Art. 18, Lei 14.133/2021 | IN SEGES/ME nº 58/2022 | Decreto 10.947/2022
+**Base legal:** IN SEGES/ME nº 58/2022, art. 9º (elementos) e art. 14 (exceções) |
+Lei nº 14.133/2021, art. 18, §§1º e 2º
+**Gerador:** `scripts/docs_processo.py etp` (chaves do JSON em `conteudo-json.md`)
 
 ---
 
-## O que é e quando é obrigatório
+## Quando é exigido (IN 58/2022, art. 14)
 
-O ETP é o documento que **materializa o planejamento da contratação** antes da elaboração
-do TR. É obrigatório quando:
+O ETP é a regra em toda contratação. Exceções:
 
-- Contratação de bens ≥ R$ 57.900,41 (Pregão) ou ≥ R$ 1.737.012,08 (Concorrência)
-- Contratação de serviços ≥ R$ 176.000,00 (Pregão) ou ≥ R$ 1.737.012,08 (Concorrência)
-- Dispensa de licitação com valores acima dos limiares (facultativo, mas recomendado)
+- **Facultado:** art. 75, I e II (dispensa por valor), VII e VIII (guerra/calamidade, emergência)
+  da Lei 14.133, e art. 90, §7º.
+- **Dispensado:** art. 75, III (licitação deserta/fracassada mantidas as condições) e
+  prorrogações de contratos de serviços e fornecimentos contínuos.
 
-Para o SRP: o ETP é o ponto de partida. A ata de registro de preços não dispensa o ETP.
-
----
-
-## Estrutura obrigatória (IN SEGES 58/2022, art. 7º)
-
-### 1. Descrição da necessidade da contratação
-
-- Qual problema ou necessidade operacional motiva a contratação?
-- Qual é a vinculação ao planejamento estratégico da unidade (PCA / Plano Diretor)?
-- Qual é o impacto caso a contratação não ocorra?
-
-**Redação modelo:**
-> "A presente contratação visa suprir a necessidade de [objeto] destinado ao
-> [setor/missão], em razão de [justificativa técnica/operacional], cujo não
-> atendimento implicará [consequência]."
+SRP: o ETP é o ponto de partida; a ata de registro de preços não dispensa o ETP.
+Não há limiar de valor para exigir o ETP.
 
 ---
 
-### 2. Estimativa da quantidade e prazo
+## Estrutura — 13 elementos, na ordem do ETP Digital (IN 58/2022, art. 9º)
 
-- Quantidade prevista para o período contratual (ou para a vigência da ata SRP)
-- Metodologia de estimativa (histórico de consumo, número de pontos, metragem, etc.)
-- Prazo de vigência esperado do contrato ou da ata
+Obrigatórios (art. 9º, §1º; Lei 14.133, art. 18, §2º): **1, 5, 6, 7 e 13**.
+Os demais podem ser omitidos **com justificativa** (o gerador emite AVISO).
 
-**Nota SRP:** indicar a quantidade máxima estimada e informar que não há obrigação
-de aquisição total.
+| Nº | Chave JSON | Título do campo | Obrig. |
+|----|-----------|-----------------|--------|
+| 1 | `necessidade` | DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO | Sim |
+| 2 | `requisitos` | REQUISITOS DA CONTRATAÇÃO | |
+| 3 | `levantamento_mercado` | LEVANTAMENTO DE MERCADO E JUSTIFICATIVA DA ESCOLHA DA SOLUÇÃO | |
+| 4 | `solucao` | DESCRIÇÃO DA SOLUÇÃO COMO UM TODO | |
+| 5 | `quantidades` | ESTIMATIVA DAS QUANTIDADES | Sim |
+| 6 | `valor` | ESTIMATIVA DO VALOR DA CONTRATAÇÃO | Sim |
+| 7 | `parcelamento` | JUSTIFICATIVA PARA O PARCELAMENTO OU NÃO DA SOLUÇÃO | Sim |
+| 8 | `correlatas` | CONTRATAÇÕES CORRELATAS E/OU INTERDEPENDENTES | |
+| 9 | `pca` | ALINHAMENTO ENTRE A CONTRATAÇÃO E O PLANEJAMENTO (PCA) | |
+| 10 | `resultados` | RESULTADOS PRETENDIDOS | |
+| 11 | `providencias` | PROVIDÊNCIAS A SEREM ADOTADAS PREVIAMENTE À CELEBRAÇÃO DO CONTRATO | |
+| 12 | `impactos_ambientais` | POSSÍVEIS IMPACTOS AMBIENTAIS E MEDIDAS MITIGADORAS | |
+| 13 | `viabilidade` | POSICIONAMENTO CONCLUSIVO SOBRE A ADEQUAÇÃO DA CONTRATAÇÃO | Sim |
 
----
-
-### 3. Levantamento de mercado e soluções disponíveis
-
-- Descrever as alternativas tecnológicas ou de fornecimento analisadas
-- Justificar a solução escolhida frente às alternativas
-- Indicar se há soluções padronizadas por catálogos de compras compartilhadas (BNDES, CIASC, etc.)
-- Para TIC: verificar portfólio do Catálogo de TIC (SETICS/SEGES)
-
-**Obrigação:** mínimo de 2 alternativas analisadas, mesmo que descartadas.
-
----
-
-### 4. Estimativa do valor da contratação
-
-- Metodologia de pesquisa de preços (ver `planilha.md`)
-- Valor total estimado (mediana das pesquisas)
-- Indicar se há previsão orçamentária (PA/PE/LOA)
-- Para SRP: valor estimado de referência (não vinculante ao orçamento)
+> A ordem da Lei (art. 18, §1º) é diferente: lá, PCA é o II e quantidades o IV. O sistema segue a IN.
 
 ---
 
-### 5. Justificativa para o parcelamento ou não parcelamento
+## O que escrever em cada elemento
 
-- O objeto é divisível em lotes? (art. 40, Lei 14.133)
-- Se não parcelado: justificar por que a divisão comprometeria o objeto ou a economia de escala
-- Se parcelado: indicar critério de divisão (por categoria, por localidade, por especificidade)
+**1. Necessidade** — problema a resolver sob a ótica do interesse público; missão/setor afetado;
+consequência da não contratação.
+> "A presente contratação visa suprir a necessidade de [objeto] destinado ao [setor/missão],
+> em razão de [justificativa técnica/operacional], cujo não atendimento implicará [consequência]."
 
----
+**2. Requisitos** — requisitos necessários à escolha da solução, por desempenho (sem marca;
+se citar referência, "ou equivalente"), normas técnicas, certificações, critérios de
+sustentabilidade. Habilitação técnica pretendida pode ser antecipada aqui, proporcional ao objeto
+(Súmula 272 TCU).
 
-### 6. Contratações correlatas e/ou interdependentes
+**3. Levantamento de mercado** — no mínimo 2 alternativas analisadas (compra, locação, adesão a
+ata, outra tecnologia), com justificativa técnica e econômica da escolhida. Se houver poucos
+fornecedores, rever requisitos restritivos (art. 9º, §2º).
 
-- Há outros contratos em vigor que dependem desta contratação?
-- Há risco de sobreposição com objeto de contrato existente?
+**4. Solução como um todo** — o que será contratado, ciclo de vida, manutenção e assistência técnica
+quando houver.
 
----
+**5. Quantidades** — memória de cálculo (histórico de consumo, pontos, metragem) e interdependências
+que gerem economia de escala. SRP: quantidades máximas, sem obrigação de aquisição total.
 
-### 7. Alinhamento estratégico e previsão no PCA
+**6. Valor** — metodologia da pesquisa (IN SEGES/ME 65/2021, ver `planilha.md`), mediana de no mínimo
+3 fontes por item, valor total. Preços unitários ficam no anexo (pode ser sigiloso até a licitação).
+Informe `valor_total` no JSON: o gerador confere com a soma dos itens.
 
-- Número do item no PCA (Plano de Contratações Anuais) do exercício
-- Classificação por unidade orçamentária / programa / ação
+**7. Parcelamento** — por item/lote/global e por quê (princípio do parcelamento, art. 40, V, "b").
+Agrupamento em lote exige justificativa técnica ou econômica.
 
----
+**8. Contratações correlatas** — contratos vigentes que dependem desta, ou sobreposição de objeto.
+"Não há" é resposta válida.
 
-### 8. Possível impacto ambiental
+**9. PCA** — item do Plano de Contratações Anual do exercício, ou justificativa de demanda extra-PCA.
 
-- O objeto tem impacto ambiental relevante? (produtos químicos, eletrônicos, descarte)
-- Requisitos de sustentabilidade aplicáveis (IN SLTI 01/2010, Decreto 7.746/2012)
-- Para TIC: verificar critérios de eficiência energética (Energy Star, EPEAT)
+**10. Resultados pretendidos** — economicidade e melhor aproveitamento de recursos humanos, materiais
+e financeiros.
 
----
+**11. Providências prévias** — designação de gestor/fiscais, capacitação, adequação de ambiente.
 
-### 9. Requisitos de habilitação previstos
+**12. Impactos ambientais** — resíduos, baixo consumo de energia, logística reversa (Decreto 7.746/2012).
 
-- Listar as habilitações que serão exigidas no TR
-- Justificar cada exigência (deve ser proporcional ao objeto)
-- Alertar se alguma exigência pode restringir competitividade (Súmula 272 TCU)
-
----
-
-### 10. Declaração de viabilidade
-
-Concluir com declaração formal:
-
-> "Com base nos elementos constantes neste Estudo Técnico Preliminar, declaramos
-> VIÁVEL a contratação de [objeto], conforme justificativas acima, e recomendamos
-> o prosseguimento com a elaboração do Termo de Referência."
-
-Assinatura do responsável técnico e do ordenador de despesas.
+**13. Posicionamento conclusivo**
+> "Com base nos elementos deste Estudo Técnico Preliminar, declara-se VIÁVEL a contratação
+> pretendida, recomendando-se o prosseguimento com a elaboração do Termo de Referência."
 
 ---
 
@@ -120,20 +99,19 @@ Assinatura do responsável técnico e do ordenador de despesas.
 | Copiar o TR no ETP | ETP perde função de planejamento | ETP é análise; TR é prescrição |
 | Omitir análise de alternativas | TCU pode questionar a escolha | Documentar pelo menos 2 alternativas |
 | Usar preço de fornecedor único | Estimativa irreal | Mínimo 3 fontes distintas |
-| Não vincular ao PCA | Processo sem previsão orçamentária | Incluir número do item no PCA |
-| ETP genérico sem dados da unidade | Não atende art. 18 da Lei 14.133 | Personalizar para a necessidade real |
+| Omitir elemento não obrigatório sem justificar | Descumpre art. 18, §2º | Escrever por que não se aplica |
+| ETP genérico sem dados da unidade | Não atende o art. 18 | Personalizar para a necessidade real |
+| Tabela de itens no corpo | Sistema não preserva tabelas | Itens no anexo / Anexo I do TR |
 
 ---
 
 ## Checklist ETP
 
-- [ ] Necessidade descrita com vinculação ao PCA
-- [ ] Quantidade estimada com metodologia documentada
+- [ ] Elementos 1, 5, 6, 7 e 13 preenchidos
+- [ ] Elementos omitidos com justificativa
 - [ ] Mínimo 2 alternativas de solução analisadas
-- [ ] Mínimo 3 fontes de preços (mediana calculada)
-- [ ] Parcelamento justificado ou descartado com fundamento
-- [ ] Contratos correlatos identificados
-- [ ] Impacto ambiental avaliado
-- [ ] Habilitações listadas e justificadas
-- [ ] Declaração de viabilidade assinada
-- [ ] Número do item no PCA registrado
+- [ ] Mínimo 3 fontes de preços por item (mediana)
+- [ ] `valor_total` igual à soma dos itens
+- [ ] Nenhuma marca sem "ou equivalente"
+- [ ] Item do PCA registrado
+- [ ] `docs_processo.py etp` sem ERRO

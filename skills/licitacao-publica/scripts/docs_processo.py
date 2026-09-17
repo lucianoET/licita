@@ -238,3 +238,66 @@ def _checar_placeholder(secao, txt, estrito):
     if not m:
         return []
     return [_p("ERRO" if estrito else "AVISO", secao, f"marcador pendente: {m.group(0)}")]
+
+
+# ─── TEXTO PURO (Compras.gov) ────────────────────────────────────────────────
+# Ordem importa: "°C" antes de "°". Ordinal "º" (nº, 9º) é preservado.
+SIMBOLOS = [
+    ("**", ""),
+    ("×", "x"), ("≥", ">="), ("≤", "<="), ("±", "+/-"),
+    ("→", "->"), ("←", "<-"), ("−", "-"), ("–", "-"), ("—", "-"),
+    ("“", '"'), ("”", '"'), ("‘", "'"), ("’", "'"),
+    ("•", "-"), ("●", "-"), ("▪", "-"), ("◦", "-"), ("…", "..."),
+    ("°C", " graus C"), ("°", " graus"), ("Ω", " ohm"), ("µ", "u"), ("μ", "u"),
+    ("²", "2"), ("³", "3"), ("®", ""), ("©", ""), ("™", ""),
+    (" ", " "),
+]
+
+
+def texto_puro(s):
+    """Texto sem formatação nem símbolos que o Compras.gov corrompe (normas.md)."""
+    if not s:
+        return ""
+    s = unicodedata.normalize("NFC", str(s)).replace("\r\n", "\n")
+    for a, b in SIMBOLOS:
+        s = s.replace(a, b)
+    s = re.sub(r"[ \t]+\n", "\n", s)
+    s = re.sub(r"\n[ \t]+", "\n", s)
+    s = re.sub(r"[ ]{2,}", " ", s)
+    s = re.sub(r"\n{3,}", "\n\n", s)
+    return s.strip()
+
+
+def simbolos_trocados(s):
+    """Símbolos de SIMBOLOS presentes em s (para informar o usuário)."""
+    s = s or ""
+    return [a for a, _ in SIMBOLOS if a in s and a.strip()]
+
+
+# ─── SAÍDA: BLOCOS DE TEXTO POR CAMPO ────────────────────────────────────────
+AVISO_RASCUNHO = "RASCUNHO - REVISAR ANTES DE INSERIR NO SISTEMA"
+
+
+def _secoes_presentes(doc):
+    """[(número do campo, chave, título, texto puro)] das seções preenchidas."""
+    est = ESTRUTURA[doc["tipo"]]
+    secoes = doc.get("secoes") or {}
+    saida = []
+    for n, (k, titulo, _obrig, _min) in enumerate(est["secoes"], 1):
+        txt = texto_puro(secoes.get(k))
+        if txt:
+            saida.append((n, k, titulo, txt))
+    return saida
+
+
+def blocos_txt(doc):
+    """Um bloco '=== n TÍTULO ===' por campo, na ordem do sistema, em texto puro."""
+    est = ESTRUTURA[doc["tipo"]]
+    cab = cabecalho(doc)
+    linhas = [AVISO_RASCUNHO, "", f"{est['titulo']} - {cab['sigla']} (UASG {cab['uasg']})"]
+    if cab.get("objeto"):
+        linhas.append(f"Objeto: {texto_puro(cab['objeto'])}")
+    linhas.append("")
+    for n, _k, titulo, txt in _secoes_presentes(doc):
+        linhas += [f"=== {n} {titulo} ===", txt, ""]
+    return "\n".join(linhas).rstrip() + "\n"

@@ -43,23 +43,46 @@ def _get(path, params):
         return {"_err": str(e)}
 
 
+def _endpoint(servico):
+    return ("/modulo-pesquisa-preco/3_consultarServico" if servico
+            else "/modulo-pesquisa-preco/1_consultarMaterial")
+
+
+def _params_pesquisa(catalogo, servico=False, pagina=1, estado=None, uasg=None,
+                     meses=12, tam=TAM):
+    """
+    Query do modulo-pesquisa-preco.
+
+    MATERIAL (verificado em 2026-09-17): o endpoint passou a exigir
+    `tipo=codigoItemCatalogo` + `codigo=<catmat>`; mandar o antigo
+    `codigoItemCatalogo` devolve 404 "Resource not found".
+    SERVIÇO: continua com `codigoItemCatalogo`.
+    """
+    hoje = datetime.date.today()
+    p = {
+        "pagina": pagina, "tamanhoPagina": tam,
+        "estado": estado, "codigoUasg": uasg,
+        "dataCompraInicio": (hoje - datetime.timedelta(days=int(meses * 30.5))).isoformat(),
+        "dataCompraFim": hoje.isoformat(),
+        "dataResultado": "true",
+    }
+    if servico:
+        p["codigoItemCatalogo"] = catalogo
+    else:
+        p["tipo"] = "codigoItemCatalogo"
+        p["codigo"] = catalogo
+    return p
+
+
 def coletar_precos(catalogo, servico=False, estado=None, meses=12, uasg=None, max_paginas=5):
     """Coleta todas as fontes de preço de um CATMAT/CATSER. Retorna lista de dicts."""
-    hoje = datetime.date.today()
-    ini = (hoje - datetime.timedelta(days=int(meses * 30.5))).isoformat()
-    endpoint = "/modulo-pesquisa-preco/3_consultarServico" if servico \
-        else "/modulo-pesquisa-preco/1_consultarMaterial"
-    chave = "codigoServico" if servico else "codigoItemCatalogo"
+    endpoint = _endpoint(servico)
     fontes = []
     for pagina in range(1, max_paginas + 1):
-        d = _get(endpoint, {
-            "pagina": pagina, "tamanhoPagina": TAM, chave: catalogo,
-            "estado": estado, "codigoUasg": uasg,
-            "dataCompraInicio": ini, "dataCompraFim": hoje.isoformat(),
-            "dataResultado": "true",
-        })
+        d = _get(endpoint, _params_pesquisa(catalogo, servico, pagina=pagina,
+                                            estado=estado, uasg=uasg, meses=meses))
         if d.get("_err"):
-            print(f"  ! erro {chave}={catalogo}: {d['_err']} {d.get('_msg','')}", file=sys.stderr)
+            print(f"  ! erro catalogo={catalogo}: {d['_err']} {d.get('_msg','')}", file=sys.stderr)
             break
         res = d.get("resultado") or []
         fontes += res

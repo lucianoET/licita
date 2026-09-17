@@ -1,6 +1,6 @@
 # APIs do governo federal para licitações (Lei 14.133/2021)
 
-Endpoints verificados ao vivo (2026-06). Datas PNCP em `AAAAMMDD`; Portal da Transparência em `DD/MM/AAAA`.
+Endpoints verificados ao vivo (2026-06; modulo-pesquisa-preco reverificado em 2026-09-17). Datas PNCP em `AAAAMMDD`; Portal da Transparência em `DD/MM/AAAA`.
 Paginação Dados Abertos: `tamanhoPagina` entre **10 e 500** (fora disso = erro); chamar sem o filtro
 obrigatório → `404`.
 
@@ -35,8 +35,8 @@ Swagger: `/v3/api-docs` (77 endpoints). Muitos têm gêmeo `_CSV`.
 
 | Módulo / endpoint | Uso |
 |---|---|
-| `modulo-pesquisa-preco/1_consultarMaterial?codigoItemCatalogo={catmat}` | **Preço homologado por CATMAT** (sem token). Filtros: `estado`, `codigoUasg`, `dataCompraInicio/Fim`, `codigoClasse`, `esfera`. → `scripts/precos_abertos.py` |
-| `modulo-pesquisa-preco/3_consultarServico?codigoServico={catser}` | Idem para serviços (CATSER). |
+| `modulo-pesquisa-preco/1_consultarMaterial?tipo=codigoItemCatalogo&codigo={catmat}` | **Preço homologado por CATMAT** (sem token). ⚠ Mudou em 2026-09: `tipo` (`codigoItemCatalogo`\|`codigoPdm`) + `codigo` são obrigatórios; o antigo `codigoItemCatalogo` devolve **404 "Resource not found"**. Filtros: `estado`, `codigoUasg`, `dataCompraInicio/Fim` (ISO), `codigoClasse`, `esfera`. → `scripts/precos_abertos.py` |
+| `modulo-pesquisa-preco/3_consultarServico?codigoItemCatalogo={catser}` | Idem para serviços (CATSER) — este **não** mudou: segue com `codigoItemCatalogo`. |
 | `modulo-material/4_consultarItemMaterial?codigoClasse=` / `3_consultarPdmMaterial` | Catálogo CATMAT (grupo→classe→PDM→item). `descricaoItem` **não** é busca textual; use classe/PDM. |
 | `modulo-servico/6_consultarItemServico` | Catálogo CATSER. |
 | `modulo-arp/2_consultarARPItem?codigoUnidadeGerenciadora=&dataVigenciaInicialMin=&dataVigenciaInicialMax=` | Itens de ARP: valor, fornecedor, qtd homologada. (empenho vem zerado aqui) |
@@ -78,3 +78,13 @@ Respostas em **ISO-8859-1**. Rate: 400–700 req/min conforme horário; estouro 
 | Validar fornecedor / sanções | Dados Abertos `modulo-fornecedor` + Transparência CEIS/CNEP |
 
 Fluxo de licitações tem cobertura **100% sem autenticação** entre PNCP + Dados Abertos. Token só p/ Portal da Transparência.
+
+---
+
+## Campos retornados por `modulo-pesquisa-preco/1_consultarMaterial` (2026-09-17)
+
+Úteis para a trilha de auditoria (IN 65/2021): `precoUnitario`, `quantidade`, `dataCompra`,
+`dataResultado`, `forma` (SISPP/SISRP), `modalidade`, `criterioJulgamento`, `idCompra`,
+`numeroItemCompra`, `codigoUasg`, `nomeUasg`, `nomeOrgao`, `estado`, `municipio`, `esfera`,
+`poder`, `niFornecedor`, `nomeFornecedor`, `marca`, `codigoItemCatalogo`, `descricaoItem`,
+`siglaUnidadeFornecimento`, `codigoClasse`, `nomeClasse`, `codigoPdm`, `nomePdm`.

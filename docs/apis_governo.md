@@ -13,6 +13,35 @@ cara de completo.
 
 **Contrato dos endpoints:** `https://dadosabertos.compras.gov.br/v3/api-docs` devolve o OpenAPI completo (77 rotas, com os parâmetros obrigatórios de cada uma). Consultar ali antes de supor assinatura — foi assim que apareceram o `tipo`+`codigo` do `1_consultarMaterial` e o `ativo` obrigatório do `1_consultarFornecedor`.
 
+## PNCP — busca textual `/api/search/` (sem documentação oficial)
+
+Verificado ao vivo em 2026-09-18. É o buscador do portal; não há contrato publicado, então
+**trate tudo abaixo como observado, não como garantido** — e por isso `buscar_pncp()` cai no scan
+de `contratacoes/publicacao` quando ele falha.
+
+| Parâmetro | Observado |
+|---|---|
+| `q` | texto livre — **obrigatório** |
+| `tipos_documento` | `edital` \| `ata` \| `contrato` — **obrigatório** (sem ele: HTTP 400 "O filtro tipos_documento é obrigatório"). `ata_registro_preco` devolve 0 |
+| `ufs`, `modalidades`, `status` | filtram de verdade (`ufs` em MAIÚSCULAS; `rj` devolve 0). `status=encerradas` reduz o total |
+| `pagina`, `tam_pagina` | funcionam; `tam_pagina=500` retorna 500 |
+| `tem_resultado` | **aceito e IGNORADO** — o total não muda. Filtrar no cliente pelo campo `tem_resultado` de cada item |
+| qualquer outro nome | **ignorado em silêncio**: `xpto=1` devolve o total cheio, como se fosse busca sem filtro |
+
+Resposta: `{"total": n, "items": [...]}`; cada item traz `numero_controle_pncp`, `orgao_cnpj`,
+`ano`, `numero_sequencial`, `uf`, `modalidade_licitacao_nome`, `tem_resultado`, `item_url`.
+A conexão **cai com frequência** ("Remote end closed connection without response") sem padrão —
+repetir resolve.
+
+Do hit ao preço: `/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{seq}/itens` →
+`/itens/{n}/resultados` (`valorUnitarioHomologado`, `quantidadeHomologada`, `niFornecedor`).
+Cuidado: há contratações em que o `/itens` leva **mais de 90 s** ou devolve 502 — daí o timeout
+menor (`TIMEOUT_PNCP`), sem repetição, e o teto de tempo por termo (`LIMITE_BUSCA_S`).
+
+**Fallback:** `/api/consulta/v1/contratacoes/publicacao` (documentado) exige
+`codigoModalidadeContratacao` e datas `AAAAMMDD`; o filtro do objeto é por **qualquer** palavra —
+exigir todas zera o resultado.
+
 ## Regra de CORS — onde cada API pode ser chamada
 
 | Origem da chamada | Pode usar |

@@ -1176,6 +1176,15 @@ TOL_COMPARTILHAMENTO_PCT = 30
 # A mediana composta pode ficar a até este % do preço-alvo; acima disso a CATMAT
 # escolhida não sustenta a referência de preço (docs/pncp_pesquisa_metodologia.md,
 # PASSO 5) e o script sugere alternativas.
+def _termo_de_busca(p):
+    """Texto do item para a busca no PNCP: o produto pedido, não a CATMAT."""
+    for chave in ("produto", "desc_tecnica", "entrada_original"):
+        termo = str(p.get(chave) or "").strip()
+        if termo and not termo.lower().startswith("http"):
+            return termo[:120]
+    return ""
+
+
 LIMITE_SICAF = 10          # sem mediana composta, confere o SICAF das N primeiras fontes
 TOL_MEDIANA_ALVO_PCT = 20
 
@@ -1192,6 +1201,11 @@ def _avaliar_catmat(p, catmat, fontes, composta, alvo, meses=12):
     termo = p.get("produto") or p.get("desc_tecnica") or ""
     if not fontes:
         motivo = "sem fonte de preço no período"
+    elif alvo and not (composta and composta.get("mediana")):
+        # há preços, mas nenhum na faixa de 0,33 a 3x o alvo: a CATMAT não sustenta
+        # o preço-alvo (compor a mediana com esses preços não se sustenta em auditoria)
+        motivo = (f"{len(fontes)} fonte(s) encontrada(s), nenhuma na faixa do preço-alvo "
+                  f"R$ {alvo:.2f} (0,33 a 3x)")
     elif alvo and composta and composta.get("mediana"):
         desvio = abs(composta["mediana"] / alvo - 1) * 100
         if desvio <= TOL_MEDIANA_ALVO_PCT:
@@ -1264,7 +1278,8 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
     Retorna (processados, auditoria): um registro de auditoria por item, com as fontes
     consultadas, habilitadas/desabilitadas e o motivo (IN SEGES/ME 65/2021).
     """
-    cache = {}
+    cache = {}          # fontes por CATMAT
+    cache_texto = {}    # fontes por termo de busca (PRECO-01)
     auditoria = []
     comp_itens = []  # itens com alvo, p/ eventual unificação
     hoje = datetime.date.today().strftime("%d/%m/%Y")
@@ -1294,6 +1309,20 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
                     f = f + extras
             cache[cm] = f
         fontes = cache[cm]
+        # PRECO-01: ainda sem preço? a CATMAT não serve para este item — procura a
+        # contratação pelo TEXTO no PNCP. O cache aqui é POR TERMO, não por CATMAT:
+        # itens que dividem uma CATMAT genérica (322027) têm produtos diferentes e
+        # não podem herdar as fontes achadas pelo texto de outro item.
+        if len(fontes) < MIN_COMPLEMENTAR:
+            termo = _termo_de_busca(p)
+            if termo:
+                if termo not in cache_texto:
+                    cache_texto[termo] = pa.coletar_pncp_texto(termo, ufs=estado)
+                achadas = cache_texto[termo]
+                if achadas:
+                    log(f"  [{p['num']}] {cm}: {len(fontes)} fonte(s) por CATMAT → "
+                        f"+{len(achadas)} por busca textual ({termo!r})")
+                    fontes = fontes + achadas
         vmerc = p.get("vmerc")
         alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None
 
@@ -1319,6 +1348,11 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
             reg["observacoes"].append(
                 "pesquisa complementada com contratações Lei 14.133: fontes de "
                 + " e ".join(origens))
+        if pa.ORIGEM_BUSCA_PNCP in origens:
+            reg["observacoes"].append(
+                f"a CATMAT {cm} não devolveu preço suficiente: fontes obtidas por busca "
+                f"textual no PNCP com o termo {_termo_de_busca(p)!r} — conferir se o item "
+                "encontrado corresponde ao objeto (a busca casa qualquer palavra do termo)")
         auditoria.append(reg)
         if comp:
             p["_comp"] = comp

@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 3
 current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 status: executing
-stopped_at: "PRECO-03/04/05 e tratamento de HTTP 429 concluídos; restam PRECO-01 (api/search) e PRECO-02 (token do Transparência)"
+stopped_at: "PRECO-01/03/04/05 concluídos; resta PRECO-02, bloqueado pelo token do Portal da Transparência"
 last_updated: "2026-09-18T12:00:00.000Z"
 last_activity: 2026-09-18
-last_activity_desc: PRECO-04 (adesões de ARP), tratamento de HTTP 429 e PRECO-03 (SICAF do fornecedor)
+last_activity_desc: PRECO-01 (busca textual no PNCP) e correção da faixa da mediana composta
 progress:
   total_phases: 4
   completed_phases: 3
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 Phase: 3 — Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 Plan: Not started
 Status: Em execução pelas frentes sem bloqueio — LIB-02, PRECO-05 e PRECO-04 concluídos; PRECO-02 segue esperando o token do Portal da Transparência e PRECO-01 depende de decidir sobre a api/search
-Last activity: 2026-09-18 — PRECO-04, 429 e PRECO-03 (235 testes)
+Last activity: 2026-09-18 — PRECO-01 + faixa da mediana (278 testes)
 
 Progress: [████████░░] 75%
 
@@ -100,6 +100,8 @@ Recent decisions affecting current work:
 - [2026-09-18]: PRECO-04 — adesões por item (modulo-arp/5) com os limites do art. 86 (50% por órgão, 200% no total). Na UASG 744030/2024: 144 itens com carona, R$656.439,79 aderidos, 1 estouro real de 60% (ata 00605/2024 item 00063).
 - [2026-09-18]: Estrutura do ETP conferida contra ETP real do ETP Digital (41/2026): entra `area_requisitante` (campo 3), títulos passam a ser os da tela e a numeração dos blocos começa em 2 (campo 1 = Informações Básicas, do sistema).
 - [2026-09-18]: Estrutura do TR corrigida contra documento real assinado (modelo CGU/AGU DEZ/2025): sanções é a seção 7 e obrigatória, entra DISPOSIÇÕES FINAIS, garantia vira subtítulo de MODELO DE EXECUÇÃO e obrigações das partes saem do corpo para o anexo.
+- [2026-09-18]: PRECO-01 — busca textual no PNCP como última fonte quando a CATMAT não devolve preço. No pedido_exemplo a pesquisa passou de 5/7 para 7/7 itens com mediana. Cache por TERMO, não por CATMAT.
+- [2026-09-18]: `compor_mediana` não compõe mais com fonte fora da faixa de 0,33 a 3x o alvo (antes voltava a usar todos os preços quando sobrava menos de duas na faixa). Sem fonte comparável não há mediana — e o alerta diz que a CATMAT não sustenta o alvo.
 - [2026-09-18]: PRECO-03 — SICAF conferido só das fontes que compõem a mediana (o painel devolve até 100 fontes por item); fornecedor sem cadastro ativo vira alerta, nunca descarte automático.
 - [2026-09-18]: `https://dadosabertos.compras.gov.br/v3/api-docs` publica o OpenAPI das 77 rotas — é a fonte para conferir parâmetros obrigatórios antes de supor assinatura.
 - [2026-09-18]: Dados Abertos devolve HTTP 429 em rajadas e o relatório saía parcial parecendo completo (388 itens viravam 111). Regra adotada: repetir respeitando a espera anunciada e, se não recuperar, marcar `coleta_incompleta()` e avisar — número errado em relatório de execução é pior que erro.

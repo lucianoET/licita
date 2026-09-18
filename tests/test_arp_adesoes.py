@@ -24,7 +24,7 @@ ADESOES = {
 
 @pytest.fixture
 def api(monkeypatch):
-    def falso_get(path, params):
+    def falso_get(path, params, base=None):
         if "5_consultarAdesoesItem" in path:
             chave = (params["numeroAta"], params["numeroItem"])
             return {"resultado": ADESOES.get(chave, []), "paginasRestantes": 0}

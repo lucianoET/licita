@@ -45,7 +45,7 @@ def test_normalizar_fornecedor():
 
 def test_consultar_fornecedor_usa_cnpj_e_exige_ativo(monkeypatch):
     vistos = []
-    monkeypatch.setattr(pa, "_get", lambda p, params: vistos.append((p, params))
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None: vistos.append((p, params))
                         or {"resultado": [REGISTRO]})
     f = pa.consultar_fornecedor("01.968.236/0001-89")
     path, params = vistos[0]
@@ -57,20 +57,20 @@ def test_consultar_fornecedor_usa_cnpj_e_exige_ativo(monkeypatch):
 
 def test_consultar_fornecedor_cpf_para_11_digitos(monkeypatch):
     vistos = []
-    monkeypatch.setattr(pa, "_get", lambda p, params: vistos.append(params) or {"resultado": []})
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None: vistos.append(params) or {"resultado": []})
     pa.consultar_fornecedor("123.456.789-09")
     assert vistos[0]["cpf"] == "12345678909" and "cnpj" not in vistos[0]
 
 
 def test_consultar_fornecedor_sem_cadastro_ativo(monkeypatch):
-    monkeypatch.setattr(pa, "_get", lambda p, params: {"resultado": []})
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None: {"resultado": []})
     f = pa.consultar_fornecedor("01968236000189")
     assert f == {"ni": "01968236000189", "encontrado": False, "ativo": False, "habilitado": False}
 
 
 def test_consultar_fornecedor_usa_cache(monkeypatch):
     chamadas = []
-    monkeypatch.setattr(pa, "_get", lambda p, params: chamadas.append(params)
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None: chamadas.append(params)
                         or {"resultado": [REGISTRO]})
     pa.consultar_fornecedor("01968236000189")
     pa.consultar_fornecedor("01968236000189")
@@ -79,7 +79,7 @@ def test_consultar_fornecedor_usa_cache(monkeypatch):
 
 def test_anotar_sicaf_consulta_cada_fornecedor_uma_vez(monkeypatch):
     chamadas = []
-    monkeypatch.setattr(pa, "_get", lambda p, params: chamadas.append(params)
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None: chamadas.append(params)
                         or {"resultado": [REGISTRO]})
     fontes = [{"niFornecedor": "01968236000189"}, {"niFornecedor": "01968236000189"},
               {"niFornecedor": None}]

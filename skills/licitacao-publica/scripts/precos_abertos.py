@@ -28,16 +28,20 @@ import urllib.parse, urllib.request, urllib.error
 
 BASE = "https://dadosabertos.compras.gov.br"
 TIMEOUT = 30
+TIMEOUT_PNCP = 15   # pncp.gov.br/api: contratação grande trava o /itens
+BASE_PNCP = "https://pncp.gov.br"
 TAM = 100  # tamanhoPagina; API exige 10..500
 
 
-def _get(path, params):
-    params = {k: v for k, v in params.items() if v is not None and v != ""}
-    url = f"{BASE}{path}?{urllib.parse.urlencode(params)}"
+def _get(path, params, base=None):
+    params = {k: v for k, v in (params or {}).items() if v is not None and v != ""}
+    url = f"{base or BASE}{path}?{urllib.parse.urlencode(params)}"
     req = urllib.request.Request(url, headers={"User-Agent": "precos-abertos/1.0",
                                                "Accept": "application/json"})
+    # o PNCP tem contratações que levam minutos para listar itens: desiste antes
+    tempo = TIMEOUT_PNCP if (base or BASE) == BASE_PNCP else TIMEOUT
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=tempo) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         return {"_err": e.code, "_msg": e.read().decode("utf-8", "ignore")[:200]}
@@ -50,6 +54,7 @@ def _get(path, params):
 # perdida = pesquisa de preços com menos fontes do que existem, sem avisar.
 TENTATIVAS = 4
 ESPERA_PADRAO = 10  # s, quando a API não informa o tempo
+ESPERA_REDE = 2     # s, entre tentativas de erro de rede/5xx
 _RE_429 = re.compile(r"try\s+again\s+in\s+(\d+)\s*second", re.I)
 _FALHAS = []
 
@@ -81,15 +86,35 @@ def _registrar_falha(descricao):
     print(f"  ! {descricao}", file=sys.stderr)
 
 
-def _obter(path, params):
-    """_get com repetição em 429 (respeita a espera anunciada)."""
-    d = _get(path, params)
-    for _ in range(TENTATIVAS - 1):
-        if not (isinstance(d, dict) and d.get("_err")) or not _e_limite(d):
+def _e_transitorio(d):
+    """429, 5xx ou queda de conexão (o /api/search do PNCP derruba com frequência)."""
+    if _e_limite(d):
+        return True
+    err = d.get("_err")
+    return isinstance(err, str) or err in (500, 502, 503, 504)
+
+
+def _e_timeout(d):
+    return "timed out" in str(d.get("_err") or "").lower()
+
+
+def _obter(path, params, base=None, tentativas=TENTATIVAS):
+    """
+    _get com repetição em 429, 5xx e queda de conexão (respeitando a espera anunciada).
+    Timeout repete UMA vez só: a tentativa já custou o tempo inteiro do timeout e
+    insistir deixa o pipeline parado por minutos quando a API está lenta.
+    """
+    d = _get(path, params, base)
+    for tentativa in range(tentativas - 1):
+        if not (isinstance(d, dict) and d.get("_err")) or not _e_transitorio(d):
+            return d
+        if _e_timeout(d) and tentativa >= 1:
             return d
         espera = _segundos_do_429(d.get("_msg"))
-        time.sleep(espera if espera is not None else ESPERA_PADRAO)
-        d = _get(path, params)
+        if espera is None:
+            espera = ESPERA_PADRAO if _e_limite(d) else ESPERA_REDE
+        time.sleep(espera)
+        d = _get(path, params, base)
     return d
 
 
@@ -207,14 +232,17 @@ def compor_mediana(fontes, alvo, margem_outlier=3.0):
     precos = _precos(fontes)
     if not precos or not alvo:
         return None
-    if len(precos) == 1:
-        v = precos[0]
-        return {"mediana": round(v, 4), "selecionados": [v], "n": 1,
-                "delta_alvo_pct": round((v / alvo - 1) * 100, 1)}
     # descarta outliers grosseiros vs alvo; limita combinatória aos 40 mais próximos
     pool = [v for v in precos if alvo / margem_outlier <= v <= alvo * margem_outlier]
-    if len(pool) < 2:           # 0 ou 1 na faixa → usa todos (precisa >=2 p/ combinar)
-        pool = precos
+    # Sem duas fontes comparáveis não se compõe mediana: montar a partir de preços
+    # fora da faixa "acerta" o alvo com fontes que não representam o item e não se
+    # sustenta em auditoria. Com uma, devolve essa; com nenhuma, devolve None.
+    if len(pool) == 1:
+        v = pool[0]
+        return {"mediana": round(v, 4), "selecionados": [v], "n": 1,
+                "delta_alvo_pct": round((v / alvo - 1) * 100, 1)}
+    if not pool:
+        return None
     if len(pool) > 40:
         pool = sorted(pool, key=lambda v: abs(v - alvo))[:40]
     melhor = None
@@ -509,6 +537,238 @@ def coletar_contratacoes(catalogo, servico=False, estado=None, meses=12, uasg=No
     return fontes
 
 
+# ─── BUSCA TEXTUAL NO PNCP (PRECO-01) ────────────────────────────────────────
+# pncp.gov.br/api/search — sem token, sem documentação oficial. Contrato verificado
+# ao vivo em 2026-09-18 (ver docs/apis_governo.md):
+#   * `q` e `tipos_documento` são obrigatórios (sem tipos_documento → HTTP 400);
+#   * filtros aceitos: ufs (maiúsculas), modalidades, status, pagina, tam_pagina;
+#   * `tem_resultado` é aceito e IGNORADO — o total não muda: filtramos no cliente;
+#   * parâmetro com nome errado é ignorado em silêncio e devolve TUDO — daí a lista
+#     branca abaixo, que estoura em vez de mascarar a busca;
+#   * a conexão cai de vez em quando: `_obter` repete.
+# Serve para item sem CATMAT bom: acha a contratação pelo texto e lê o preço
+# homologado (busca → itens da compra → resultados do item).
+END_BUSCA_PNCP = "/api/search/"
+ORIGEM_BUSCA_PNCP = "PNCP — busca textual"
+TIPOS_DOC_PNCP = ("edital", "ata", "contrato")
+FILTROS_BUSCA = {"ufs", "modalidades", "status", "municipios", "esferas", "poderes", "orgaos"}
+MAX_COMPRAS_PNCP = 5       # compras consultadas por termo
+TAM_ITENS_PNCP = 100       # página de itens da compra (500 derruba o tempo)
+LIMITE_BUSCA_S = 40        # teto de tempo por termo pesquisado
+MAX_ITENS_POR_COMPRA = 4   # um edital grande casa dezenas de itens: só os mais
+                           # aderentes viram consulta de resultado (1 requisição cada)
+
+
+def _params_busca(texto, tipos="edital", pagina=1, tam=20, **filtros):
+    if tipos not in TIPOS_DOC_PNCP:
+        raise ValueError(f"tipos_documento deve ser um de {TIPOS_DOC_PNCP} (recebido: {tipos!r})")
+    desconhecidos = sorted(set(filtros) - FILTROS_BUSCA)
+    if desconhecidos:
+        raise ValueError(f"filtro(s) não suportado(s) pelo /api/search: {desconhecidos} — "
+                         f"a API ignora nome errado em silêncio e devolveria tudo")
+    p = {"q": texto, "tipos_documento": tipos, "pagina": pagina, "tam_pagina": tam}
+    for k, v in filtros.items():
+        if v not in (None, ""):
+            p[k] = ",".join(str(x) for x in v) if isinstance(v, (list, tuple)) else str(v)
+    return p
+
+
+def _normalizar_busca(hit):
+    return {
+        "controle_pncp": hit.get("numero_controle_pncp"),
+        "cnpj": hit.get("orgao_cnpj"),
+        "ano": hit.get("ano"),
+        "sequencial": hit.get("numero_sequencial"),
+        "orgao": hit.get("orgao_nome"),
+        "unidade": hit.get("unidade_nome"),
+        "codigo_unidade": hit.get("unidade_codigo"),
+        "uf": hit.get("uf"),
+        "municipio": hit.get("municipio_nome"),
+        "modalidade": hit.get("modalidade_licitacao_nome"),
+        "modalidade_id": hit.get("modalidade_licitacao_id"),
+        "data": str(hit.get("data_publicacao_pncp") or "")[:10] or None,
+        "tem_resultado": bool(hit.get("tem_resultado")),
+        "titulo": hit.get("title"),
+        "objeto": hit.get("description"),
+        "url": BASE_PNCP + (hit.get("item_url") or ""),
+    }
+
+
+def buscar_pncp(texto, tipos="edital", pagina=1, tam=20, com_resultado=False, **filtros):
+    """
+    Contratações do PNCP que casam com o texto. com_resultado filtra no cliente
+    (a API aceita e ignora tem_resultado). Se o /api/search — que não tem
+    documentação e já saiu do ar — falhar, cai no scan público de
+    contratacoes/publicacao, que é documentado e estável.
+    """
+    d = _obter(END_BUSCA_PNCP, _params_busca(texto, tipos, pagina, tam, **filtros),
+               base=BASE_PNCP)
+    if not isinstance(d, dict) or d.get("_err"):
+        achados = _scan_publicacao(texto, uf=filtros.get("ufs"), tam=tam)
+        if not achados:
+            _registrar_falha(f"busca PNCP {texto!r}: {d.get('_err')} {d.get('_msg', '')} "
+                             "(o scan de contratacoes/publicacao também não trouxe nada)".strip())
+        return achados
+    achados = [_normalizar_busca(h) for h in (d.get("items") or [])]
+    return [c for c in achados if c["tem_resultado"]] if com_resultado else achados
+
+
+# Fallback documentado: /api/consulta/v1/contratacoes/publicacao. Exige
+# `codigoModalidadeContratacao` (sem ele, HTTP 400) e datas AAAAMMDD, então varre
+# uma modalidade por vez. O filtro do objeto é por QUALQUER palavra — exigir todas
+# zera o resultado (mesmo erro que já derrubou a busca das ferramentas HTML).
+END_SCAN_PNCP = "/api/consulta/v1/contratacoes/publicacao"
+MODALIDADES_SCAN = (6, 8)     # 6 pregão eletrônico, 8 dispensa eletrônica
+DIAS_SCAN = 180
+
+
+def _normalizar_scan(c):
+    orgao = c.get("orgaoEntidade") or {}
+    unidade = c.get("unidadeOrgao") or {}
+    return {
+        "controle_pncp": c.get("numeroControlePNCP"),
+        "cnpj": orgao.get("cnpj"),
+        "ano": c.get("anoCompra"),
+        "sequencial": c.get("sequencialCompra"),
+        "orgao": orgao.get("razaoSocial"),
+        "unidade": unidade.get("nomeUnidade"),
+        "codigo_unidade": unidade.get("codigoUnidade"),
+        "uf": unidade.get("ufSigla"),
+        "municipio": unidade.get("municipioNome"),
+        "modalidade": c.get("modalidadeNome"),
+        "modalidade_id": c.get("modalidadeId"),
+        "data": str(c.get("dataPublicacaoPncp") or "")[:10] or None,
+        "tem_resultado": True,      # o scan não informa: quem sabe é o item
+        "titulo": c.get("numeroCompra"),
+        "objeto": c.get("objetoCompra"),
+        "url": f"{BASE_PNCP}/app/editais/{orgao.get('cnpj')}/{c.get('anoCompra')}"
+               f"/{c.get('sequencialCompra')}",
+    }
+
+
+def _scan_publicacao(texto, uf=None, tam=20, dias=DIAS_SCAN, modalidades=MODALIDADES_SCAN):
+    """Varredura das contratações publicadas, filtrando o objeto pelo texto."""
+    termos = set(_palavras(texto))
+    hoje = datetime.date.today()
+    inicio = (hoje - datetime.timedelta(days=dias)).strftime("%Y%m%d")
+    fim = hoje.strftime("%Y%m%d")
+    achados, vistos = [], set()
+    for modalidade in modalidades:
+        d = _obter(END_SCAN_PNCP, {"dataInicial": inicio, "dataFinal": fim,
+                                   "codigoModalidadeContratacao": modalidade,
+                                   "uf": uf, "pagina": 1, "tamanhoPagina": 50},
+                   base=BASE_PNCP, tentativas=2)
+        if not isinstance(d, dict) or d.get("_err"):
+            continue
+        for c in d.get("data") or []:
+            chave = c.get("numeroControlePNCP")
+            if chave in vistos or not _casa_palavras(c.get("objetoCompra"), termos):
+                continue
+            vistos.add(chave)
+            achados.append(_normalizar_scan(c))
+    return achados[:tam]
+
+
+def itens_da_compra(cnpj, ano, sequencial, tam=TAM_ITENS_PNCP):
+    """Itens da contratação. Sem repetição: há compras que levam minutos e é melhor
+    pular para a próxima do que insistir na mesma."""
+    d = _obter(f"/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/itens",
+               {"pagina": 1, "tamanhoPagina": tam}, base=BASE_PNCP, tentativas=1)
+    return d if isinstance(d, list) else []
+
+
+def resultados_do_item(cnpj, ano, sequencial, numero_item):
+    d = _obter(f"/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}"
+               f"/itens/{numero_item}/resultados", {}, base=BASE_PNCP, tentativas=1)
+    return d if isinstance(d, list) else []
+
+
+def _relevancia(descricao, termos):
+    """Quantas palavras do termo aparecem na descrição do item."""
+    return len(set(_palavras(descricao or "")) & set(termos))
+
+
+def _casa_palavras(descricao, termos):
+    """QUALQUER palavra do termo basta. Exigir todas zera o resultado (bug conhecido)."""
+    return _relevancia(descricao, termos) > 0 if termos else True
+
+
+def _fonte_do_resultado(compra, item, res):
+    preco = res.get("valorUnitarioHomologado")
+    if not isinstance(preco, (int, float)) or preco <= 0:
+        return None
+    data = str(res.get("dataInclusao") or compra.get("data") or "")[:10] or None
+    return {
+        "precoUnitario": float(preco),
+        "quantidade": res.get("quantidadeHomologada") or item.get("quantidade"),
+        "dataCompra": compra.get("data"),
+        "dataResultado": data,
+        "forma": "PNCP-14133",
+        "governamental": True,
+        "modalidade": compra.get("modalidade"),
+        "criterioJulgamento": item.get("criterioJulgamentoNome"),
+        "codigoUasg": compra.get("codigo_unidade"),
+        "nomeUasg": compra.get("unidade"),
+        "nomeOrgao": compra.get("orgao"),
+        "estado": compra.get("uf"),
+        "municipio": compra.get("municipio"),
+        "niFornecedor": res.get("niFornecedor"),
+        "nomeFornecedor": res.get("nomeRazaoSocialFornecedor"),
+        "marca": None,
+        "idCompra": compra.get("controle_pncp"),
+        "numeroItemCompra": item.get("numeroItem"),
+        "descricaoItem": item.get("descricao"),
+        "siglaUnidadeFornecimento": item.get("unidadeMedida"),
+        "capacidadeUnidadeFornecimento": None,
+        "origem": ORIGEM_BUSCA_PNCP,
+        "url": compra.get("url"),
+    }
+
+
+def coletar_pncp_texto(texto, tipos="edital", max_compras=MAX_COMPRAS_PNCP, tam=20, **filtros):
+    """
+    Preços homologados achados pelo TEXTO do item (sem CATMAT). Formato de fonte
+    igual ao de coletar_precos/coletar_contratacoes: entra em compor_mediana e auditar.
+    """
+    termos = set(_palavras(texto))
+    fontes = []
+    inicio = time.monotonic()
+    for compra in buscar_pncp(texto, tipos=tipos, tam=tam, com_resultado=True,
+                              **filtros)[:max_compras]:
+        if time.monotonic() - inicio > LIMITE_BUSCA_S:
+            _registrar_falha(f"busca textual {texto!r}: tempo esgotado ({LIMITE_BUSCA_S}s) — "
+                             "contratações restantes não foram consultadas")
+            break
+        candidatos = []
+        for item in itens_da_compra(compra["cnpj"], compra["ano"], compra["sequencial"]):
+            rel = _relevancia(item.get("descricao"), termos) if termos else 1
+            if item.get("temResultado") and rel:
+                candidatos.append((rel, item))
+        candidatos.sort(key=lambda c: -c[0])
+        for rel, item in candidatos[:MAX_ITENS_POR_COMPRA]:
+            if time.monotonic() - inicio > LIMITE_BUSCA_S:
+                _registrar_falha(f"busca textual {texto!r}: tempo esgotado ({LIMITE_BUSCA_S}s) "
+                                 f"na compra {compra['controle_pncp']} — itens restantes não "
+                                 "foram consultados")
+                break
+            for res in resultados_do_item(compra["cnpj"], compra["ano"], compra["sequencial"],
+                                          item.get("numeroItem")):
+                f = _fonte_do_resultado(compra, item, res)
+                if f:
+                    f["palavras_casadas"] = rel
+                    fontes.append(f)
+
+    # a busca é por QUALQUER palavra, então "fita veda rosca" entra junto de "fita
+    # isolante": se houver fontes suficientes no topo da aderência, as fracas saem
+    fontes.sort(key=lambda f: -f["palavras_casadas"])
+    if fontes:
+        topo = fontes[0]["palavras_casadas"]
+        aderentes = [f for f in fontes if f["palavras_casadas"] == topo]
+        if len(aderentes) >= MIN_FONTES:
+            return aderentes
+    return fontes
+
+
 # ─── SITUAÇÃO DO FORNECEDOR — SICAF (PRECO-03) ───────────────────────────────
 # /modulo-fornecedor/1_consultarFornecedor (sem token) exige `ativo` e aceita
 # `cnpj` OU `cpf`. Serve para responder à auditoria se a fonte que compôs a
@@ -614,6 +874,7 @@ def _fonte_auditavel(f, preco, habilitada, motivo):
         "origem": f.get("origem") or ORIGEM_PADRAO,
         "governamental": _eh_governamental(f),
         "sicaf": f.get("sicaf"),
+        "palavras_casadas": f.get("palavras_casadas"),   # busca textual (PRECO-01)
         "habilitada": habilitada,
         "motivo": motivo,
     }
@@ -697,6 +958,10 @@ def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico
 
     registro["fontes"] = auditadas
     registro["n_habilitadas"] = sum(1 for f in auditadas if f["habilitada"])
+    if registro["n_habilitadas"] == 1:
+        registro["alertas"].append(
+            "mediana apoiada em 1 fonte comparável: as demais ficaram fora da faixa de "
+            f"0,33 a {3.0:.2f} vezes o preço-alvo — ampliar a pesquisa antes de usar o valor")
     if registro["n_habilitadas"] < MIN_FONTES:
         registro["alertas"].append(
             f"apenas {registro['n_habilitadas']} fonte(s) habilitada(s): a IN 65/2021 pede no "

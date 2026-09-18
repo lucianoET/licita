@@ -28,7 +28,7 @@ def test_paginar_repete_apos_429(monkeypatch):
         {"_err": 429, "_msg": "Rate limit is exceeded. Try again in 1 seconds."},
         {"resultado": [{"a": 1}], "paginasRestantes": 0},
     ]
-    monkeypatch.setattr(aa, "_get", lambda p, params: chamadas.append(params) or respostas.pop(0))
+    monkeypatch.setattr(aa, "_get", lambda p, params, base=None: chamadas.append(params) or respostas.pop(0))
     monkeypatch.setattr(aa.time, "sleep", lambda s: chamadas.append(("dormiu", s)))
     aa.limpar_falhas()
     out = aa._paginar("/x", {})
@@ -38,7 +38,7 @@ def test_paginar_repete_apos_429(monkeypatch):
 
 
 def test_paginar_marca_incompleto_quando_nao_recupera(monkeypatch):
-    monkeypatch.setattr(aa, "_get", lambda p, params: {"_err": 429, "_msg": "Rate limit is exceeded."})
+    monkeypatch.setattr(aa, "_get", lambda p, params, base=None: {"_err": 429, "_msg": "Rate limit is exceeded."})
     monkeypatch.setattr(aa.time, "sleep", lambda s: None)
     aa.limpar_falhas()
     assert aa._paginar("/x", {}) == []
@@ -47,7 +47,7 @@ def test_paginar_marca_incompleto_quando_nao_recupera(monkeypatch):
 
 
 def test_erro_comum_tambem_marca_incompleto(monkeypatch):
-    monkeypatch.setattr(aa, "_get", lambda p, params: {"_err": 500, "_msg": "boom"})
+    monkeypatch.setattr(aa, "_get", lambda p, params, base=None: {"_err": 500, "_msg": "boom"})
     monkeypatch.setattr(aa.time, "sleep", lambda s: None)
     aa.limpar_falhas()
     aa._paginar("/x", {})
@@ -60,8 +60,27 @@ def test_precos_abertos_tambem_repete_apos_429(monkeypatch):
         {"resultado": [{"precoUnitario": 10.0}], "paginasRestantes": 0},
     ]
     dormiu = []
-    monkeypatch.setattr(pa, "_get", lambda p, params: respostas.pop(0))
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None: respostas.pop(0))
     monkeypatch.setattr(pa.time, "sleep", lambda s: dormiu.append(s))
     fontes = pa.coletar_precos("467549")
     assert [f["precoUnitario"] for f in fontes] == [10.0]
     assert dormiu == [2]
+
+
+def test_timeout_repete_uma_vez_so(monkeypatch):
+    """Timeout já custou 30 s: repetir 3x deixa o pipeline parado por minutos."""
+    chamadas = []
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None:
+                        chamadas.append(p) or {"_err": "The read operation timed out"})
+    monkeypatch.setattr(pa.time, "sleep", lambda s: None)
+    pa._obter("/x", {})
+    assert len(chamadas) == 2
+
+
+def test_queda_de_conexao_ainda_repete_ate_o_limite(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(pa, "_get", lambda p, params, base=None:
+                        chamadas.append(p) or {"_err": "Remote end closed connection"})
+    monkeypatch.setattr(pa.time, "sleep", lambda s: None)
+    pa._obter("/x", {})
+    assert len(chamadas) == pa.TENTATIVAS

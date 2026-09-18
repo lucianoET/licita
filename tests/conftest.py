@@ -24,7 +24,7 @@ def _sem_rede(monkeypatch):
     """
     import precos_abertos as pa
 
-    def bloqueado(path, params=None):
+    def bloqueado(path, params=None, base=None):
         raise AssertionError(f"teste tentou acessar a rede: {path}")
 
     monkeypatch.setattr(pa, "_get", bloqueado)
@@ -34,3 +34,5 @@ def _sem_rede(monkeypatch):
     monkeypatch.setattr(pa, "sugerir_catmat", lambda *a, **k: [])
     # consulta SICAF do fornecedor (PRECO-03) idem: neutra por padrão
     monkeypatch.setattr(pa, "consultar_fornecedor", lambda *a, **k: None)
+    # busca textual no PNCP (PRECO-01): neutra por padrão
+    monkeypatch.setattr(pa, "coletar_pncp_texto", lambda *a, **k: [])

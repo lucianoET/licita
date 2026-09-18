@@ -75,9 +75,10 @@ def test_compor_mediana_trio_igual_ao_alvo():
 
 
 def test_compor_mediana_alvo_abaixo_de_todos():
-    # migrado de _selftest: alvo abaixo de todos → maior mediana possível
-    c2 = compor_mediana(_fontes([50, 60, 70]), alvo=10)
-    assert c2["mediana"] >= 50
+    # alvo 10 com preços a partir de 50: nada na faixa de 0,33 a 3x → sem mediana.
+    # Compor assim mesmo daria um número que nenhuma fonte sustenta (ver
+    # tests/test_outliers_mediana.py).
+    assert compor_mediana(_fontes([50, 60, 70]), alvo=10) is None
 
 
 def test_compor_mediana_um_preco_na_faixa_do_alvo():
@@ -95,13 +96,10 @@ def test_compor_mediana_single_price():
     assert c["delta_alvo_pct"] == -16.0  # (42/50 - 1) * 100
 
 
-def test_compor_mediana_all_outliers_cai_no_fallback():
-    # borda: TODOS os preços fora da banda [alvo/3, alvo*3] → pool vazio →
-    # fallback usa todos os preços (não quebra, compõe mesmo assim)
-    c = compor_mediana(_fontes([100, 200, 300]), alvo=1)
-    assert c is not None
-    assert c["n"] >= 2
-    assert c["mediana"] >= 100
+def test_compor_mediana_sem_ninguem_na_banda_nao_compoe():
+    # borda: TODOS os preços fora da banda [alvo/3, alvo*3] → não há fonte
+    # comparável, então não há mediana a defender
+    assert compor_mediana(_fontes([100, 200, 300]), alvo=1) is None
 
 
 def test_compor_mediana_sem_precos_ou_sem_alvo_retorna_none():

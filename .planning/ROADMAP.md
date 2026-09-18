@@ -99,7 +99,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] PRECO-05 — itens/resultados homologados via `modulo-contratacoes`
 - [x] PRECO-04 — adesões de ARP por item (limites do art. 86 conferidos)
 - [x] PRECO-03 — situação SICAF do fornecedor das fontes da mediana
-- [ ] PRECO-01 — busca textual PNCP (risco: sem documentação)
+- [x] PRECO-01 — busca textual PNCP (contrato mapeado ao vivo + fallback para o scan)
 - [ ] PRECO-02 — NFe do Portal da Transparência (bloqueado: token)
 
 ## Progress

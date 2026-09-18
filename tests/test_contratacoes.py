@@ -103,7 +103,7 @@ def test_coletar_contratacoes_pagina_e_normaliza(monkeypatch):
     ]
     chamadas = []
 
-    def falso_get(path, params):
+    def falso_get(path, params, base=None):
         chamadas.append((path, params))
         return paginas[params["pagina"] - 1]
 
@@ -200,7 +200,7 @@ def test_janelas_periodo_curto_e_uma_so():
 def test_coletar_contratacoes_consulta_todas_as_janelas(monkeypatch):
     vistos = []
 
-    def falso_get(path, params):
+    def falso_get(path, params, base=None):
         vistos.append((params["dataInclusaoPncpInicial"], params["dataInclusaoPncpFinal"]))
         return {"resultado": [dict(ITEM, valorUnitarioResultado=100.0 + len(vistos))],
                 "paginasRestantes": 0}

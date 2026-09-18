@@ -44,7 +44,7 @@ REAL_CONFERIR = pa.conferir_catmat
 def api(monkeypatch, tmp_path):
     monkeypatch.setenv("CATALOGO_PDM_CACHE", str(tmp_path / "pdm.json"))
 
-    def falso_get(path, params):
+    def falso_get(path, params, base=None):
         if "3_consultarPdmMaterial" in path:
             return {"resultado": PDMS if params.get("pagina", 1) == 1 else [],
                     "paginasRestantes": 0}
@@ -125,7 +125,7 @@ def test_conferir_catmat_olha_o_substantivo_e_nao_a_especificacao(monkeypatch):
     monkeypatch.setattr(pa, "conferir_catmat", REAL_CONFERIR)
     # 410467 é SACOLA; a palavra "fita" pode aparecer no meio da especificação,
     # mas o produto é outro — a conferência compara o substantivo (antes da vírgula)
-    monkeypatch.setattr(pa, "_get", lambda path, params: {"resultado": [{
+    monkeypatch.setattr(pa, "_get", lambda path, params, base=None: {"resultado": [{
         "codigoItem": 410467,
         "descricaoItem": "SACOLA, MATERIAL: PLÁSTICO BIODEGRADÁVEL, LARGURA: 50 CM, "
                          "CARACTERÍSTICAS ADICIONAIS: COM FITA DE VEDAÇÃO"}]})
@@ -154,7 +154,7 @@ def test_alerta_quando_a_mediana_nao_chega_perto_do_alvo(monkeypatch, api):
             "desc_tecnica": "CÂMERA IP DOME 4 MP", "produto": "camera ip"}
     _, auditoria = sm.pesquisar_abertos([item], margem_pct=30)
     alertas = " ".join(auditoria[0]["alertas"])
-    assert "longe do preço-alvo" in alertas
+    assert "faixa do preço-alvo" in alertas or "longe do preço-alvo" in alertas
     assert "604559" in alertas and "82" in alertas
     assert "FONTE ALIMENTAÇÃO" in alertas          # contexto, não acusação
 

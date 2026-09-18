@@ -332,3 +332,64 @@ def test_captura_ignora_post_no_caminho_errado(tmp_path):
             os.environ.pop("DEV_LICITA_SESSAO", None)
         else:
             os.environ["DEV_LICITA_SESSAO"] = guardado
+
+
+# ------------------------------------------------------------------ contrato local
+
+def test_contrato_do_repo_e_o_openapi_do_backend():
+    """O OpenAPI versionado é a fonte de verdade dos corpos da etapa 3."""
+    doc = cs.contrato_local()
+    assert doc is not None, "docs/serpro_pesqpreco_openapi.json sumiu do repo"
+    assert "/v1/itens-cotacao/cotacao/{idCotacao}" in doc["paths"]
+    assert "NovaCotacaoManualCommand" in doc["components"]["schemas"]
+
+
+def test_contrato_local_ausente_devolve_none(tmp_path):
+    assert cs.contrato_local(tmp_path / "nao-existe.json") is None
+
+
+def test_contrato_local_corrompido_devolve_none(tmp_path):
+    ruim = tmp_path / "contrato.json"
+    ruim.write_text("{nao e json", encoding="utf-8")
+    assert cs.contrato_local(ruim) is None
+
+
+def test_campos_da_fonte_manual_batem_com_o_contrato():
+    """
+    A fonte manual é por onde o preço de internet do MCP entra na cotação.
+    Se o backend mudar o schema, é aqui que se descobre — antes de o script
+    mandar um corpo inválido para o sistema do governo.
+    """
+    campos = cs.campos_do_corpo("NovaCotacaoManualCommand")
+    obrigatorios = {c for c, d in campos.items() if d["obrigatorio"]}
+    assert obrigatorios == {"nome", "quantidade", "precoUnitario",
+                            "dataCotacao", "referencia", "fonte"}
+    # o link da loja vai em 'referencia': precisa caber
+    assert campos["referencia"]["maxLength"] == 500
+    assert campos["nome"]["maxLength"] == 150
+    assert set(campos["fonte"]["enum"]) == set("BCAFMOST")
+
+
+def test_campos_do_novo_item_batem_com_o_contrato():
+    campos = cs.campos_do_corpo("NovoItemCotacaoCommand")
+    assert campos["tipo"]["enum"] == ["M", "S"]          # material / serviço
+    assert campos["descricao"]["maxLength"] == 1000
+    assert "codigo" in campos and "quantidade" in campos
+
+
+def test_excluir_fonte_exige_motivo_no_contrato():
+    """Tirar preço da composição é ato auditável: o sistema pede motivo."""
+    campos = cs.campos_do_corpo("ExcluirItemCotacaoFonteCommand")
+    assert campos["motivoExclusaoCotacao"]["enum"] == list("1234567")
+    assert campos["justificativaExclusaoCotacao"]["maxLength"] == 1000
+
+
+def test_campos_do_corpo_com_schema_inexistente_nao_quebra():
+    assert cs.campos_do_corpo("SchemaQueNaoExiste") == {}
+
+
+def test_cotacao_usa_informacoes_basicas(monkeypatch):
+    """GET /v1/cotacoes/{id} responde 405; a cotação vem de informacoes-basicas."""
+    vistas = _capturar_requisicao(monkeypatch)
+    cs.Sessao("t").cotacao(1445924)
+    assert vistas[0].full_url.endswith("/v1/cotacoes/1445924/informacoes-basicas")

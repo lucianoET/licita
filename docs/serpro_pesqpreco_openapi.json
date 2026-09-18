@@ -1,0 +1,6421 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpenAPI definition",
+    "version": "v0"
+  },
+  "servers": [
+    {
+      "url": "https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend",
+      "description": "Generated server url"
+    }
+  ],
+  "paths": {
+    "/v1/tabelas/preferencias-usuario": {
+      "get": {
+        "tags": [
+          "tabelas-resource"
+        ],
+        "description": "Retorna as preferências do usuário logado",
+        "operationId": "obterPreferenciasUsuario",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenciasUsuarioDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "tabelas-resource"
+        ],
+        "description": "Define as preferências do usuário logado",
+        "operationId": "definirPreferenciasUsuario",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenciasUsuarioDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenciasUsuarioDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/{idItemCotacao}": {
+      "get": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Obter detalhes do item de cotação",
+        "operationId": "detalharItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "id do item de Cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Alterar item a um artefato de cotação. Além de alterar o item, realiza a exclusão de todas as cotações realizadas anteriormente para o item, tendo em vista que a partir da alteração, estas tornam-se iválidas.",
+        "operationId": "alterarItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "número do item a ser alterado",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlteracaoItemCotacaoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Realiza a exclusão lógica de um Item de Cotação",
+        "operationId": "excluirItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "número do item a ser excluído",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/{idItemCotacao}/{codigoItemCatalogo}/{tipoItem}": {
+      "put": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Retornar a quantidade de itens de compras válodos de acordo com o codigoItemCatalogo, tipoItem, Unidade Fornecimento, Capacidade e Unidade de Medida.",
+        "operationId": "consultaUnidadeItemCatalogo",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "id do item de Cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "tipoItem",
+            "in": "path",
+            "description": "tipo do item",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "description": "informações das unidades do item a ser buscado",
+                "items": {
+                  "$ref": "#/components/schemas/BuscaItemCatalogoUnidadeCommand"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnidadeItemCatalogoRepresentation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/{idItemCotacao}/metodo/{metodoSelecionado}": {
+      "put": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Seleciona o método escolhido para a fixação do preço deste item nas cotações.",
+        "operationId": "selecionarMetodo",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "número do item",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "metodoSelecionado",
+            "in": "path",
+            "description": "método escolhido: MENOR, MEDIA, MEDIANA",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MENOR",
+                "MEDIA",
+                "MEDIANA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/recalculo/{idItemCotacao}": {
+      "put": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Recalcula a consolidação de um Item de Cotação.",
+        "operationId": "recalcularItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "número do item a ser recalculado",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte/{idItemCotacaoFonte}": {
+      "put": {
+        "tags": [
+          "item-cotacao-fonte-resource"
+        ],
+        "description": "Atualiza a situação do item para compor ou não a Cotação. Passar true para compor e false para não compor",
+        "operationId": "indicarComporCotacaoItemCotacaoFonte",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonte",
+            "in": "path",
+            "description": "identificador do item de cotação de fonte",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "boolean",
+                "description": "indica se utiliza na cotacao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComposicaoCotacaoItemCotacaoFonteRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "item-cotacao-fonte-resource"
+        ],
+        "description": "Realiza a exclusão lógica de um Item Cotado em uma Fonte de um Item do Artefato de Cotação",
+        "operationId": "excluirItemCotacaoFonte",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonte",
+            "in": "path",
+            "description": "identificador do item de cotação de fonte",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcluirItemCotacaoFonteCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoFonteExclusaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-manual/{idItemCotacaoFonte}": {
+      "get": {
+        "tags": [
+          "item-cotacao-fonte-manual-resource"
+        ],
+        "description": "Detalhar as informações para um item de cotação manual",
+        "operationId": "detalharItemCotacaoManual",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonte",
+            "in": "path",
+            "description": "identificador do item de cotação de fonte manual",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoFonteManualDetalheRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "item-cotacao-fonte-manual-resource"
+        ],
+        "description": "Altera uma cotação manual",
+        "operationId": "alterarCotacaoManual",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonte",
+            "in": "path",
+            "description": "identificador do item de cotação de fonte manual",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarCotacaoManualCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoFonteManualPersistidoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-compra/excluir-indice": {
+      "put": {
+        "tags": [
+          "item-cotacao-fonte-compra-resource"
+        ],
+        "description": "Exclui os índices aplicados de um conjunto de itens cotados",
+        "operationId": "excluirIndicesAplicados",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcluirIndiceCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-compra/aplicar-indice": {
+      "put": {
+        "tags": [
+          "item-cotacao-fonte-compra-resource"
+        ],
+        "description": "Aplica um valor de índice a um conjunto de itens cotados",
+        "operationId": "aplicarIndice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AplicarIndiceCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/retornar-para-rascunho": {
+      "put": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Retorna uma Cotação Concluída ou Excluída para o estado de Rascunho, segundo critérios de negócio",
+        "operationId": "retornarCotacaoParaRascunho",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CotacaoStatusRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/parecer": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Obtém o Parecer de uma Cotação",
+        "operationId": "obterParecer",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser alterada",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParecerRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Salva o Parecer de uma Cotação",
+        "operationId": "salvarParecer",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser alterada",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParecerRepresentation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParecerRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/informacoes-basicas": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Obtém as informações básicas (título e observações) de uma Cotação",
+        "operationId": "obterInformacoesBasicas",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser alterada",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InformacoesBasicasCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Salva as informações básicas (título e observações) de uma Cotação",
+        "operationId": "salvarInformacoesBasicas",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser alterada",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformacoesBasicasCotacaoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InformacoesBasicasCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/concluir": {
+      "put": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Realiza a conclusão de uma Cotação, ou seja, leva a Cotação ao status Concluída, segundo critérios de negócio",
+        "operationId": "concluirCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser concluída",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CotacaoStatusRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/anexo-manual/item-cotacao-fonte-manual/{idItemCotacaoFonteManual}": {
+      "get": {
+        "tags": [
+          "anexo-manual-resource"
+        ],
+        "description": "Lista os anexos de uma cotação manual",
+        "operationId": "listarAnexosManuais",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonteManual",
+            "in": "path",
+            "description": "id do item de cotação de fonte manual",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AnexoManualRepresentation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "anexo-manual-resource"
+        ],
+        "description": "Cria um anexo à cotação manual",
+        "operationId": "uploadAnexoManual",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonteManual",
+            "in": "path",
+            "description": "id do item de cotação de fonte manual",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "arquivo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnexoManualRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/cotacao/{idCotacao}": {
+      "get": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Lista os itens de um artefato de cotação",
+        "operationId": "obterPorFiltro",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação do item",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "itemCotacaoFiltroPesquisa",
+            "in": "query",
+            "description": "parâmetros de filtro a serem utilizadas na pesquisa",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ItemCotacaoFiltroPesquisa"
+            }
+          },
+          {
+            "name": "paginacao",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Pageable"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageItemCotacaoListaRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Adiciona itens a um artefato de cotação",
+        "operationId": "adicionarItensCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser alterada",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "description": "itens a serem adicionados à cotação",
+                "items": {
+                  "$ref": "#/components/schemas/NovoItemCotacaoCommand"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PesquisaComprasRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-manual/item-cotacao/{idItemCotacao}": {
+      "post": {
+        "tags": [
+          "item-cotacao-fonte-manual-resource"
+        ],
+        "description": "Cria uma cotação manual ao item informado",
+        "operationId": "criarCotacaoManual",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "id do item de cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaCotacaoManualCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoFonteManualPersistidoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-compra/item-cotacao/{idItemCotacao}": {
+      "post": {
+        "tags": [
+          "item-cotacao-fonte-compra-resource"
+        ],
+        "description": "Aplica ao item informado o resultado da pesquisa feita ao Compras",
+        "operationId": "aplicarPesquisaCompras",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "número do item",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiltroPesquisaComprasDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PesquisaComprasRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Lista os artefatos de cotação, a partir dos critérios de filtro passados como parâmetros",
+        "operationId": "obterPorFiltro_1",
+        "parameters": [
+          {
+            "name": "cotacaoFiltroPesquisa",
+            "in": "query",
+            "description": "parâmetros de filtro a serem utilizadas na pesquisa",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CotacaoFiltroPesquisa"
+            }
+          },
+          {
+            "name": "paginacao",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Pageable"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageCotacaoListaRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Cria uma nova Cotação a partir dos dados do usuário logado (CPF e UASG) e ano corrente",
+        "operationId": "criarNovaCotacao",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InformacoesBasicasCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/copiar": {
+      "post": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Copia uma Cotação a partir dos dados de outra Cotação, usuário logado (CPF e UASG) e ano corrente",
+        "operationId": "copiarCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser copiada",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InformacoesBasicasCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/compartilhamento": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Retorna os compartilhamentos de uma determinada cotação",
+        "operationId": "getCompartilharCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "Identificação da cotação.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "uasgCompartilhada",
+            "in": "query",
+            "description": "Identificador da UASG que recebe o compartilhamento da cotação.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "revogada",
+            "in": "query",
+            "description": "Indica se o compartilhamento de cotação de revogada.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompartilhamentoCotacaoRepresentation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Cria um novo compartilhamento de cotação",
+        "operationId": "compartilharCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser alterada",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CompartilhamentoCotacaoDTO"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompartilhamentoCotacaoRepresentation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/uasgs-compras": {
+      "get": {
+        "tags": [
+          "uasg-compra-resource"
+        ],
+        "operationId": "getAll",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UasgRepresentation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer Authentication": []
+          }
+        ]
+      }
+    },
+    "/v1/tabelas/orgaos-cotacaoes-compra/item-cotacao/{idItemCotacao}": {
+      "get": {
+        "tags": [
+          "tabelas-resource"
+        ],
+        "description": "Lista os órgãos das compras de um item de cotação, segundo o filtro",
+        "operationId": "obterOrgaosComprasPorItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "identificador do item da cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "nomeParcialOrgao",
+            "in": "query",
+            "description": "nome parcioal do órgão",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrgaoDTO"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/tabelas/municipios-uasg/uf/{codigoUF}": {
+      "get": {
+        "tags": [
+          "tabelas-resource"
+        ],
+        "description": "Lista os municípios das Uasgs, segundo a UF",
+        "operationId": "obterMunicipiosUasgPorUF",
+        "parameters": [
+          {
+            "name": "codigoUF",
+            "in": "path",
+            "description": "código da UF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MunicipioDTO"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/tabelas/dataCargaComprasGovBr": {
+      "get": {
+        "tags": [
+          "tabelas-resource"
+        ],
+        "description": "Data da Última Carga de dados do Compras.Gov.Br",
+        "operationId": "dataCargaComprasGovBr",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/{idItemCovaluetacao}/consolidacoes": {
+      "get": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Lista as consolidações por fontes de pesquisa",
+        "operationId": "obterConsolidacoes",
+        "parameters": [],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemCotacaoConsolidacaoListaRepresentation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/{idItemCotacao}/{direcaoVizinho}": {
+      "get": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Obter detalhes do item de cotação vizinho",
+        "operationId": "obterItemCotacaoVizinho",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "id do item de Cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "direcaoVizinho",
+            "in": "path",
+            "description": "vizinho do item de Cotação vizinho",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "anterior",
+                "proximo"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/cotacao/{idCotacao}/valorTotal": {
+      "get": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Recupera valor total da Pesquisa e se algum item não possui método de cálculo selecionado",
+        "operationId": "recuperValorTotalPesquisa",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValorTotalRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao/cotacao/unidade-secundaria/{idItemCotacao}": {
+      "get": {
+        "tags": [
+          "item-cotacao-resource"
+        ],
+        "description": "Retornar a unidades secundárias, selecionadas anteriormente, para o item da cotação.",
+        "operationId": "consultaUnidadeSecundariasItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "id do item de Cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnidadeSecundariaAnteriorDTO"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte/item-cotacao/{idItemCotacao}": {
+      "get": {
+        "tags": [
+          "item-cotacao-fonte-resource"
+        ],
+        "description": "Lista cotações realizadas para um item",
+        "operationId": "obterItensCotadosPorItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "identificador do item de cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "itemCotacaoFonteCompraFiltro",
+            "in": "query",
+            "description": "parâmetros de filtro a serem utilizadas na pesquisa",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ItemCotacaoFonteFiltro"
+            }
+          },
+          {
+            "name": "paginacao",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Pageable"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageItemCotacaoFonteRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-compra/{idItemCotacaoFonteCompra}": {
+      "get": {
+        "tags": [
+          "item-cotacao-fonte-compra-resource"
+        ],
+        "description": "Detalhar as informações para um item de compra",
+        "operationId": "detalharItemCompra",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonteCompra",
+            "in": "path",
+            "description": "identificador do item de cotação de fonte compra",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemCotacaoFonteCompraDetalheRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-compra/{idItemCotacaoFonteCompra}/indice": {
+      "get": {
+        "tags": [
+          "item-cotacao-fonte-compra-resource"
+        ],
+        "description": "Obtém informções de índice",
+        "operationId": "obterDadosIndice",
+        "parameters": [
+          {
+            "name": "idItemCotacaoFonteCompra",
+            "in": "path",
+            "description": "identificador do item de cotação de fonte compra",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndiceItemCotacaoFonteCompraRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/itens-cotacao-fonte-compra/item-cotacao/{idItemCotacao}/ultimo-filtro": {
+      "get": {
+        "tags": [
+          "item-cotacao-fonte-compra-resource"
+        ],
+        "description": "Informa o último filtro aplicado para cotação ao compras para um item",
+        "operationId": "obterUltimoFiltroCompraPorItemCotacao",
+        "parameters": [
+          {
+            "name": "idItemCotacao",
+            "in": "path",
+            "description": "identificador do item de cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiltroPesquisaComprasRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/info": {
+      "get": {
+        "tags": [
+          "info-resource"
+        ],
+        "operationId": "listaPorFiltro",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/info/exemplo": {
+      "get": {
+        "tags": [
+          "info-resource"
+        ],
+        "description": "API Exemplo",
+        "operationId": "apiExemplo",
+        "parameters": [
+          {
+            "name": "exemplo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/fornecedor/{identificadorFornecedor}": {
+      "get": {
+        "tags": [
+          "fornecedor-resource"
+        ],
+        "description": "Retorna Dados do Fornecedor do Sicaf",
+        "operationId": "dadosFornecedorSicaf",
+        "parameters": [
+          {
+            "name": "identificadorFornecedor",
+            "in": "path",
+            "description": "Identificador do Fornecedor",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FornecedorSicafResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/relatorio": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Obtém os dados de uma Cotação para fins de relatório",
+        "operationId": "obterRelatorioCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatorioCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/relatorio/pdf": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Obtém o relatório da Cotação em PDF",
+        "operationId": "obterRelatorioPdf",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "detalhado",
+            "in": "query",
+            "description": "indicador para detalhar relatório",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/relatorio/csv": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Obtém os dados de uma Cotação para fins de relatório (em formato CSV)",
+        "operationId": "obterRelatorioCSVCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv;charset=ISO-8859-1": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              },
+              "text/csv; charset=ISO-8859-1": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}/item-cotacao-sem-item-cotado": {
+      "get": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Verifica se existe item sem item cotado",
+        "operationId": "existeItemCotacaoSemItemCotado",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExisteItemCotacaoSemItemCotacaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/anexo-manual/{idArquivo}/download": {
+      "get": {
+        "tags": [
+          "anexo-manual-resource"
+        ],
+        "description": "Realiza o download de um anexo",
+        "operationId": "downloadAnexoManual",
+        "parameters": [
+          {
+            "name": "idArquivo",
+            "in": "path",
+            "description": "identificador do arquivo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/cotacoes/{idCotacao}": {
+      "delete": {
+        "tags": [
+          "cotacao-resource"
+        ],
+        "description": "Realiza a exclusão de uma Cotação, ou seja, leva a Cotação ao status Excluída, segundo critérios de negócio",
+        "operationId": "excluirCotacao",
+        "parameters": [
+          {
+            "name": "idCotacao",
+            "in": "path",
+            "description": "identificador da cotação a ser excluída",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CotacaoStatusRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/anexo-manual/item-cotado-manual/{idItemCotadoManual}/arquivo/{idArquivo}": {
+      "delete": {
+        "tags": [
+          "anexo-manual-resource"
+        ],
+        "description": "Excluir um anexo manual",
+        "operationId": "excluirAnexoManual",
+        "parameters": [
+          {
+            "name": "idItemCotadoManual",
+            "in": "path",
+            "description": "identificador do item cotado manual",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "idArquivo",
+            "in": "path",
+            "description": "identificador do arquivo",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ErroFormularioDTO"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErroDTO"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroDTO"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnexoManualExclusaoRepresentation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErroDTO": {
+        "type": "object",
+        "properties": {
+          "mensagem": {
+            "type": "string"
+          }
+        }
+      },
+      "ErroFormularioDTO": {
+        "type": "object",
+        "properties": {
+          "campo": {
+            "type": "string"
+          },
+          "mensagem": {
+            "type": "string"
+          }
+        }
+      },
+      "PreferenciasUsuarioDTO": {
+        "type": "object",
+        "properties": {
+          "exibeIncisosFontes": {
+            "type": "boolean"
+          },
+          "exibeInformativoEditarItem": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AlteracaoItemCotacaoCommand": {
+        "type": "object",
+        "description": "informações do item a serem alteradas",
+        "properties": {
+          "siglaUnidadeFornecimento": {
+            "type": "string"
+          },
+          "nomeUnidadeFornecimento": {
+            "type": "string"
+          },
+          "capacidadeUnidadeFornecimento": {
+            "type": "number"
+          },
+          "siglaUnidadeMedida": {
+            "type": "string"
+          },
+          "nomeUnidadeMedida": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "listaUnidadeSecundaria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlteracaoItemCotacaoUnidadeSecundariaCommand"
+            }
+          }
+        }
+      },
+      "AlteracaoItemCotacaoUnidadeSecundariaCommand": {
+        "type": "object",
+        "properties": {
+          "siglaUnidadeFornecimento": {
+            "type": "string"
+          },
+          "nomeUnidadeFornecimento": {
+            "type": "string"
+          },
+          "capacidadeUnidadeFornecimento": {
+            "type": "number"
+          },
+          "siglaUnidadeMedida": {
+            "type": "string"
+          },
+          "nomeUnidadeMedida": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemCotacaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "mensagemPesquisaCompras": {
+            "type": "string"
+          },
+          "idItemCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "dataHoraAtualizacao": {
+            "type": "string"
+          },
+          "unidadeFornecimento": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "media": {
+            "type": "number"
+          },
+          "mediana": {
+            "type": "number"
+          },
+          "menorPreco": {
+            "type": "number"
+          },
+          "maiorPreco": {
+            "type": "number"
+          },
+          "desvioPadrao": {
+            "type": "number"
+          },
+          "coeficienteVariacao": {
+            "type": "number"
+          },
+          "unidadeFornecimentoComposta": {
+            "type": "string"
+          },
+          "metodoSelecionado": {
+            "type": "string",
+            "enum": [
+              "MENOR",
+              "MEDIA",
+              "MEDIANA"
+            ]
+          }
+        }
+      },
+      "BuscaItemCatalogoUnidadeCommand": {
+        "type": "object",
+        "properties": {
+          "siglaUnidadeFornecimento": {
+            "type": "string"
+          },
+          "capacidadeUnidadeFornecimento": {
+            "type": "number"
+          },
+          "siglaUnidadeMedida": {
+            "type": "string"
+          }
+        }
+      },
+      "UnidadeItemCatalogoRepresentation": {
+        "type": "object",
+        "properties": {
+          "siglaUnidadeFornecimento": {
+            "type": "string"
+          },
+          "capacidadeUnidadeFornecimento": {
+            "type": "number"
+          },
+          "siglaUnidadeMedida": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer"
+          }
+        }
+      },
+      "ComposicaoCotacaoItemCotacaoFonteRepresentation": {
+        "type": "object",
+        "properties": {
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idItemCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "utilizadaCotacao": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AlterarCotacaoManualCommand": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "marca": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "precoUnitario": {
+            "type": "number"
+          },
+          "dataCotacao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "referencia": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "informacoesAdicionais": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "niFornecedor": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 0
+          },
+          "dataValidadeCotacao": {
+            "type": "string",
+            "format": "date"
+          },
+          "contato": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "dataCotacao",
+          "nome",
+          "precoUnitario",
+          "quantidade",
+          "referencia"
+        ]
+      },
+      "ItemCotacaoFonteManualPersistidoRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotacaoFonteCriado": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ExcluirIndiceCommand": {
+        "type": "object",
+        "properties": {
+          "idsItemCotacaoFonteCompra": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 2147483647,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "idsItemCotacaoFonteCompra"
+        ]
+      },
+      "AplicarIndiceCommand": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "valor": {
+            "type": "number"
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "descricaoOutros": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "idsItemCotacaoFonteCompra": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 2147483647,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "idsItemCotacaoFonteCompra",
+          "tipo",
+          "valor"
+        ]
+      },
+      "CotacaoStatusRepresentation": {
+        "type": "object",
+        "properties": {
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uasg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ano": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusRepresentation"
+          },
+          "idCotacaoOrigem": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numeroCotacaoOrigem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "anoCotacaoOrigem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uasgOrigem": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StatusRepresentation": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "ParecerRepresentation": {
+        "type": "object",
+        "description": "parecer da cotação a ser alterada",
+        "properties": {
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "conteudo": {
+            "type": "string"
+          }
+        }
+      },
+      "InformacoesBasicasCotacaoCommand": {
+        "type": "object",
+        "description": "informações básicas da cotação a ser alterada",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        }
+      },
+      "InformacoesBasicasCotacaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uasg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ano": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusRepresentation"
+          },
+          "idCotacaoOrigem": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numeroCotacaoOrigem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "anoCotacaoOrigem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uasgOrigem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editor": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          }
+        }
+      },
+      "AnexoManualRepresentation": {
+        "type": "object",
+        "properties": {
+          "idArquivo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nomeArquivo": {
+            "type": "string"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "NovoItemCotacaoCommand": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "siglaUnidadeFornecimento": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 0
+          },
+          "nomeUnidadeFornecimento": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "capacidadeUnidadeMedida": {
+            "type": "number"
+          },
+          "siglaUnidadeMedida": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 0
+          },
+          "nomeUnidadeMedida": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "M",
+              "S"
+            ]
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PesquisaComprasRepresentation": {
+        "type": "object",
+        "properties": {
+          "mensagemPesquisaCompras": {
+            "type": "string"
+          }
+        }
+      },
+      "NovaCotacaoManualCommand": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "marca": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "precoUnitario": {
+            "type": "number"
+          },
+          "dataCotacao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "referencia": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "informacoesAdicionais": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "niFornecedor": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 0
+          },
+          "dataValidadeCotacao": {
+            "type": "string",
+            "format": "date"
+          },
+          "contato": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "fonte": {
+            "type": "string",
+            "enum": [
+              "B",
+              "C",
+              "A",
+              "F",
+              "M",
+              "O",
+              "S",
+              "T"
+            ]
+          }
+        },
+        "required": [
+          "dataCotacao",
+          "fonte",
+          "nome",
+          "precoUnitario",
+          "quantidade",
+          "referencia"
+        ]
+      },
+      "FiltroPesquisaComprasDTO": {
+        "type": "object",
+        "properties": {
+          "esfera": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "F",
+                "E",
+                "M"
+              ]
+            }
+          },
+          "siglaUF": {
+            "type": "string"
+          },
+          "cidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MunicipioDTO"
+            }
+          },
+          "siglaUFLocalEntrega": {
+            "type": "string"
+          },
+          "cidadesLocaisEntrega": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MunicipioDTO"
+            }
+          },
+          "quantidadeTempo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unidadeTempo": {
+            "type": "string",
+            "enum": [
+              "D",
+              "M"
+            ]
+          },
+          "dataInicioCompra": {
+            "type": "string",
+            "format": "date"
+          },
+          "dataFimCompra": {
+            "type": "string",
+            "format": "date"
+          },
+          "formas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SISPP",
+                "SISRP"
+              ]
+            }
+          },
+          "modalidade": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "12",
+                "20",
+                "99"
+              ]
+            }
+          },
+          "criterioJulgamento": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ]
+            }
+          },
+          "quantidadeMinima": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantidadeMaxima": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MunicipioDTO": {
+        "type": "object",
+        "properties": {
+          "codigoMunicipio": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nomeMunicipio": {
+            "type": "string"
+          }
+        }
+      },
+      "CompartilhamentoCotacaoDTO": {
+        "type": "object",
+        "properties": {
+          "uasgCompartilhada": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revogada": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "uasgCompartilhada"
+        ]
+      },
+      "CompartilhamentoCotacaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numeroCotacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "anoCotacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uasgCotacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uasgCompartilhada": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nomeUasgCompartilhada": {
+            "type": "string"
+          },
+          "dataHoraCompartilhamento": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revogada": {
+            "type": "boolean"
+          },
+          "dataHoraAtualizacao": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UasgRepresentation": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        }
+      },
+      "OrgaoDTO": {
+        "type": "object",
+        "properties": {
+          "codigoOrgao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nomeOrgao": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemCotacaoConsolidacaoListaRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "media": {
+            "type": "number"
+          },
+          "mediana": {
+            "type": "number"
+          },
+          "menorPreco": {
+            "type": "number"
+          },
+          "maiorPreco": {
+            "type": "number"
+          },
+          "desvioPadrao": {
+            "type": "number"
+          },
+          "coeficienteVariacao": {
+            "type": "number"
+          },
+          "fonteCotacao": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemCotacaoFiltroPesquisa": {
+        "type": "object",
+        "properties": {
+          "dataInicioCotacao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataFimCotacao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tipos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "M",
+                "S"
+              ]
+            }
+          },
+          "quantidadeItensInicio": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantidadeItensFim": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valorMediaInicio": {
+            "type": "number"
+          },
+          "valorMediaFim": {
+            "type": "number"
+          },
+          "valorMedianaInicio": {
+            "type": "number"
+          },
+          "valorMedianaFim": {
+            "type": "number"
+          }
+        }
+      },
+      "Pageable": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "sort": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FonteCotacaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "inciso": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemCotacaoListaRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "dataHoraAtualizacao": {
+            "type": "string"
+          },
+          "unidadeFornecimentoComposta": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "media": {
+            "type": "number"
+          },
+          "mediana": {
+            "type": "number"
+          },
+          "fontesCotacao": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FonteCotacaoRepresentation"
+            }
+          },
+          "atualizado": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PageItemCotacaoListaRepresentation": {
+        "type": "object",
+        "properties": {
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCotacaoListaRepresentation"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortObject"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "numberOfElements": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableObject"
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PageableObject": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortObject"
+          },
+          "paged": {
+            "type": "boolean"
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unpaged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SortObject": {
+        "type": "object",
+        "properties": {
+          "empty": {
+            "type": "boolean"
+          },
+          "sorted": {
+            "type": "boolean"
+          },
+          "unsorted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ValorTotalRepresentation": {
+        "type": "object",
+        "properties": {
+          "valorTotalCotacao": {
+            "type": "number"
+          },
+          "possuiItemSemMetodo": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UnidadeSecundariaAnteriorDTO": {
+        "type": "object",
+        "properties": {
+          "siglaUnidadeFornecimento": {
+            "type": "string"
+          },
+          "capacidadeUnidadeFornecimento": {
+            "type": "number"
+          },
+          "siglaUnidadeMedida": {
+            "type": "string"
+          },
+          "nomeUnidadeFornecimento": {
+            "type": "string"
+          },
+          "nomeUnidadeMedida": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemCotacaoFonteFiltro": {
+        "type": "object",
+        "properties": {
+          "dataInicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "dataFim": {
+            "type": "string",
+            "format": "date"
+          },
+          "quantidadeInicio": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantidadeFim": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "precoUnitarioInicio": {
+            "type": "number"
+          },
+          "precoUnitarioFim": {
+            "type": "number"
+          },
+          "somenteConsolidadas": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ItemCotacaoFonteRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotacaoFonte": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fonte": {
+            "$ref": "#/components/schemas/FonteCotacaoRepresentation"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "precoUnitario": {
+            "type": "number"
+          },
+          "data": {
+            "type": "string"
+          },
+          "compoeConsolidacao": {
+            "type": "boolean"
+          },
+          "indiceAplicado": {
+            "type": "boolean"
+          },
+          "compraMaisDeAno": {
+            "type": "boolean"
+          },
+          "compraAnuladaRevogada": {
+            "type": "boolean"
+          },
+          "compraAtualizada": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PageItemCotacaoFonteRepresentation": {
+        "type": "object",
+        "properties": {
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCotacaoFonteRepresentation"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortObject"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "numberOfElements": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableObject"
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ItemCotacaoFonteManualDetalheRepresentation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fonte": {
+            "type": "string",
+            "enum": [
+              "B",
+              "C",
+              "A",
+              "F",
+              "M",
+              "O",
+              "S",
+              "T"
+            ]
+          },
+          "dataCotacao": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "marca": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "precoUnitario": {
+            "type": "number"
+          },
+          "referencia": {
+            "type": "string"
+          },
+          "informacoesAdicionais": {
+            "type": "string"
+          },
+          "possuiAnexo": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EsferaDTO": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemCotacaoFonteCompraDetalheRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotacaoFonteCompra": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idItemCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idCompra": {
+            "type": "string"
+          },
+          "numeroItemCompra": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "descricaoDetalhadaItemCompra": {
+            "type": "string"
+          },
+          "dataCompra": {
+            "type": "string"
+          },
+          "objetoCompra": {
+            "type": "string"
+          },
+          "esfera": {
+            "$ref": "#/components/schemas/EsferaDTO"
+          },
+          "codigoUasg": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nomeUasg": {
+            "type": "string"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "SISPP",
+              "SISRP"
+            ]
+          },
+          "modalidade": {
+            "$ref": "#/components/schemas/ModalidadeCompraDTO"
+          },
+          "nomeFornecedor": {
+            "type": "string"
+          },
+          "niFornecedor": {
+            "type": "string"
+          },
+          "marca": {
+            "type": "string"
+          },
+          "dataCotacao": {
+            "type": "string"
+          },
+          "urlAta": {
+            "type": "string"
+          },
+          "urlEdital": {
+            "type": "string"
+          },
+          "urlCompra": {
+            "type": "string"
+          },
+          "tipoIndice": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "valorIndice": {
+            "type": "number"
+          },
+          "observacaoIndice": {
+            "type": "string"
+          },
+          "descricaoOutrosIndice": {
+            "type": "string"
+          },
+          "unidadeCompleta": {
+            "type": "string"
+          },
+          "indicadorRegistroAtualizado": {
+            "type": "boolean"
+          },
+          "indicadorAptoUtilizacao": {
+            "type": "boolean"
+          },
+          "origemCompra": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "criterioJulgamentoItem": {
+            "type": "string"
+          },
+          "tipoItem": {
+            "type": "string",
+            "enum": [
+              "M",
+              "S"
+            ]
+          },
+          "locaisEntrega": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalEntrega"
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "LocalEntrega": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idCompra": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numeroItemCompra": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cep": {
+            "type": "string"
+          },
+          "codigoMunicipio": {
+            "type": "string"
+          },
+          "nomeMunicipio": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string"
+          },
+          "logradouo": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "bairro": {
+            "type": "string"
+          },
+          "complemento": {
+            "type": "string"
+          },
+          "dataHoraRegistro": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ModalidadeCompraDTO": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "IndiceItemCotacaoFonteCompraRepresentation": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "valor": {
+            "type": "number"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "descricaoOutros": {
+            "type": "string"
+          }
+        }
+      },
+      "CodigoDescricaoRepresentationInteger": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "CodigoDescricaoRepresentationString": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "FiltroPesquisaComprasRepresentation": {
+        "type": "object",
+        "properties": {
+          "esfera": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodigoDescricaoRepresentationString"
+            }
+          },
+          "siglaUF": {
+            "type": "string"
+          },
+          "cidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MunicipioDTO"
+            }
+          },
+          "cidadesLocaisEntrega": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MunicipioDTO"
+            }
+          },
+          "siglaUFLocalEntrega": {
+            "type": "string"
+          },
+          "quantidadeTempo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unidadeTempo": {
+            "$ref": "#/components/schemas/CodigoDescricaoRepresentationString"
+          },
+          "dataInicioCompra": {
+            "type": "string"
+          },
+          "dataFimCompra": {
+            "type": "string"
+          },
+          "dataInicioCompraTmp": {
+            "type": "string"
+          },
+          "dataFimCompraTmp": {
+            "type": "string"
+          },
+          "forma": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodigoDescricaoRepresentationString"
+            }
+          },
+          "modalidade": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodigoDescricaoRepresentationInteger"
+            }
+          },
+          "quantidadeMinima": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantidadeMaxima": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "criterioJulgamento": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodigoDescricaoRepresentationString"
+            }
+          }
+        }
+      },
+      "Endereco": {
+        "type": "object",
+        "properties": {
+          "logradouro": {
+            "type": "string"
+          },
+          "numeroLogradouro": {
+            "type": "string"
+          },
+          "complemento": {
+            "type": "string"
+          },
+          "bairro": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "cep": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string"
+          },
+          "pais": {
+            "$ref": "#/components/schemas/Pais"
+          }
+        }
+      },
+      "Erro": {
+        "type": "object",
+        "properties": {
+          "mensagem": {
+            "type": "string"
+          },
+          "tipoErro": {
+            "type": "string"
+          },
+          "causa": {
+            "type": "string"
+          },
+          "codigoErro": {
+            "type": "string"
+          }
+        }
+      },
+      "FornecedorSicafResponse": {
+        "type": "object",
+        "properties": {
+          "erros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Erro"
+            }
+          },
+          "duns": {
+            "type": "string"
+          },
+          "tin": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "cpfCnpj": {
+            "type": "string"
+          },
+          "nomeFantasia": {
+            "type": "string"
+          },
+          "situacaoFornecedor": {
+            "$ref": "#/components/schemas/SituacaoFornecedor"
+          },
+          "dataVencimentoCredenciamento": {
+            "type": "string"
+          },
+          "naturezaJuridica": {
+            "$ref": "#/components/schemas/NaturezaJuridica"
+          },
+          "mei": {
+            "type": "boolean"
+          },
+          "porte": {
+            "$ref": "#/components/schemas/Porte"
+          },
+          "tipoPessoaFornecedor": {
+            "$ref": "#/components/schemas/TipoPessoaFornecedor"
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/Endereco"
+          },
+          "telefones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "NaturezaJuridica": {
+        "type": "object",
+        "properties": {
+          "codigoRFB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "Pais": {
+        "type": "object",
+        "properties": {
+          "codigoIsoAlpha2": {
+            "type": "string"
+          },
+          "codigoSiasg": {
+            "type": "string"
+          },
+          "codigoRfb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nome": {
+            "type": "string"
+          }
+        }
+      },
+      "Porte": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "SituacaoFornecedor": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "TipoPessoaFornecedor": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "CotacaoFiltroPesquisa": {
+        "type": "object",
+        "properties": {
+          "dataInicioAtualizacao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataFimAtualizacao": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "numeroUasg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantidadeItensInicio": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantidadeItensFim": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "R",
+                "C",
+                "E",
+                "P"
+              ]
+            }
+          },
+          "somenteSigilosas": {
+            "type": "boolean"
+          },
+          "sobMinhaResponsabilidade": {
+            "type": "boolean"
+          },
+          "sobMinhaUasg": {
+            "type": "boolean"
+          },
+          "compartilhadasComMinhaUasg": {
+            "type": "boolean"
+          },
+          "buscaCotacao": {
+            "type": "string"
+          }
+        }
+      },
+      "CotacaoListaRepresentation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numeroCotacaoFormatado": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "numeroUasg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dataCriacao": {
+            "type": "string"
+          },
+          "dataAtualizacao": {
+            "type": "string"
+          },
+          "quantidadeItens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusRepresentation"
+          },
+          "cpfCriador": {
+            "type": "string"
+          },
+          "usuarioLogadoPodeEditarCotacao": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PageCotacaoListaRepresentation": {
+        "type": "object",
+        "properties": {
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CotacaoListaRepresentation"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortObject"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "numberOfElements": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableObject"
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RelatorioCotacaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numeroAno": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "uasg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "nomeCriador": {
+            "type": "string"
+          },
+          "quantidadeItens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valorTotal": {
+            "type": "number"
+          },
+          "possuiItemSemMetodo": {
+            "type": "boolean"
+          },
+          "parecer": {
+            "type": "string"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatorioItemCotacaoRepresentation"
+            }
+          }
+        }
+      },
+      "RelatorioItemCotacaoFonteRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotacaoFonte": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fonteCotacao": {
+            "$ref": "#/components/schemas/FonteCotacaoRepresentation"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "type": "string"
+          },
+          "precoUnitario": {
+            "type": "number"
+          },
+          "consolidada": {
+            "type": "boolean"
+          },
+          "tipoIndice": {
+            "$ref": "#/components/schemas/CodigoDescricaoRepresentationInteger"
+          },
+          "valorIndice": {
+            "type": "number"
+          },
+          "dataFormatada": {
+            "type": "string"
+          },
+          "horaCotacao": {
+            "type": "string"
+          },
+          "unidadeFornecimentoComposta": {
+            "type": "string"
+          }
+        }
+      },
+      "RelatorioItemCotacaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "codigo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unidadeFornecimentoComposta": {
+            "type": "string"
+          },
+          "menorPreco": {
+            "type": "number"
+          },
+          "maiorPreco": {
+            "type": "number"
+          },
+          "media": {
+            "type": "number"
+          },
+          "mediana": {
+            "type": "number"
+          },
+          "desvioPadrao": {
+            "type": "number"
+          },
+          "coeficienteVariacao": {
+            "type": "number"
+          },
+          "metodoSelecionado": {
+            "type": "string"
+          },
+          "filtroAplicadoCompras": {
+            "$ref": "#/components/schemas/FiltroPesquisaComprasRepresentation"
+          },
+          "itensCotados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatorioItemCotacaoFonteRepresentation"
+            }
+          },
+          "dataHoraAtualizacao": {
+            "type": "string"
+          },
+          "material": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StreamingResponseBody": {},
+      "ExisteItemCotacaoSemItemCotacaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ExcluirItemCotacaoFonteCommand": {
+        "type": "object",
+        "properties": {
+          "motivoExclusaoCotacao": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7"
+            ]
+          },
+          "justificativaExclusaoCotacao": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "descricaoOutrosExclusaoCotacao": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          }
+        }
+      },
+      "ItemCotacaoFonteExclusaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "idCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idItemCotacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "excluidoCotacao": {
+            "type": "boolean"
+          },
+          "justificativaExclusaoCotacao": {
+            "type": "string"
+          }
+        }
+      },
+      "AnexoManualExclusaoRepresentation": {
+        "type": "object",
+        "properties": {
+          "idItemCotadoManual": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idArquivoExcluido": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "in": "header",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

@@ -47,26 +47,11 @@ PORTA_PADRAO = 8777
 ESPERA_CAPTURA = 300  # s: tempo que o ouvinte espera pela colagem no navegador
 FOLGA_PADRAO = 30     # s: margem antes de considerar o token vencido
 
-# rotas que o bundle do frontend expõe (levantadas do JS servido em 2026-09-18)
-ROTAS_CONHECIDAS = (
-    "v1/cotacoes",
-    "v1/cotacoes/",
-    "v1/itens-cotacao/",
-    "v1/itens-cotacao/cotacao/",
-    "v1/itens-cotacao/cotacao/unidade-secundaria/",
-    "v1/itens-cotacao/recalculo/",
-    "v1/itens-cotacao-fonte/",
-    "v1/itens-cotacao-fonte/item-cotacao/",
-    "v1/itens-cotacao-fonte-compra/",
-    "v1/itens-cotacao-fonte-compra/aplicar-indice",
-    "v1/itens-cotacao-fonte-compra/excluir-indice",
-    "v1/itens-cotacao-fonte-compra/item-cotacao/",
-    "v1/itens-cotacao-fonte-manual/",
-    "v1/anexo-manual/",
-    "v1/fornecedor/",
-    "v1/tabelas/",
-    "v1/uasgs-compras",
-)
+# O backend publica o próprio contrato em /v3/api-docs (confirmado 2026-09-18).
+# A cópia fica versionada no repo para conferir corpo de requisição sem rede e
+# sem token — ver docs/apis_governo.md, seção 5.
+CONTRATO_LOCAL = (Path(__file__).resolve().parents[3]
+                  / "docs" / "serpro_pesqpreco_openapi.json")
 
 # caminhos onde um backend Spring costuma publicar o contrato; se algum
 # responder, some a necessidade de adivinhar corpo de requisição
@@ -79,7 +64,10 @@ CAMINHOS_CONTRATO = (
     "/actuator/mappings",
 )
 
-# candidatos a rota de renovação; nenhum confirmado ainda (ver --renovar)
+# Candidatos a rota de renovação. O contrato de 2026-09-18 não traz nenhuma:
+# provavelmente o refreshToken é consumido pelo gov.br, fora deste backend.
+# Enquanto não houver renovação, a janela de trabalho é de 10 min por captura
+# e o pipeline da etapa 3 tem que ser reentrante.
 CAMINHOS_RENOVACAO = (
     "/v1/auth/refresh",
     "/v1/auth/refresh-token",
@@ -324,8 +312,12 @@ class Sessao:
         return self.pedir(caminho, "DELETE", params=params)
 
     # leituras já mapeadas -------------------------------------------------
+    def quem_sou_eu(self):
+        return self.get("/v1/info")
+
     def cotacao(self, id_cotacao):
-        return self.get("/v1/cotacoes/%s" % id_cotacao)
+        # GET /v1/cotacoes/{id} não existe (405): a cotação vem por aqui
+        return self.get("/v1/cotacoes/%s/informacoes-basicas" % id_cotacao)
 
     def itens_da_cotacao(self, id_cotacao, pagina=0, tamanho=50):
         return self.get("/v1/itens-cotacao/cotacao/%s" % id_cotacao,
@@ -336,6 +328,46 @@ class Sessao:
 
 
 # ---------------------------------------------------------------- sondagem
+
+def contrato_local(caminho=None):
+    """
+    O OpenAPI versionado no repo. Serve para conferir corpo de requisição sem
+    rede e sem token — o contrato do backend muda pouco, mas quando mudar é
+    este arquivo que tem que ser atualizado (compras_sessao.py --sondar).
+    Devolve None se o arquivo não estiver no lugar.
+    """
+    alvo = Path(caminho or CONTRATO_LOCAL)
+    if not alvo.exists():
+        return None
+    try:
+        return json.loads(alvo.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def campos_do_corpo(nome_schema, contrato=None):
+    """
+    Campos declarados por um schema do contrato: {campo: {tipo, obrigatorio,
+    maxLength, enum}}. Usado para validar o que o script monta ANTES de
+    mandar para o sistema do governo.
+    """
+    doc = contrato or contrato_local()
+    if not doc:
+        return {}
+    esquema = (doc.get("components", {}).get("schemas", {}) or {}).get(nome_schema)
+    if not esquema:
+        return {}
+    obrigatorios = set(esquema.get("required") or ())
+    saida = {}
+    for campo, definicao in (esquema.get("properties") or {}).items():
+        saida[campo] = {
+            "tipo": definicao.get("type") or "objeto",
+            "obrigatorio": campo in obrigatorios,
+            "maxLength": definicao.get("maxLength"),
+            "enum": definicao.get("enum"),
+        }
+    return saida
+
 
 def buscar_contrato(sessao):
     """

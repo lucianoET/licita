@@ -133,57 +133,138 @@ Fluxo de licitações tem cobertura **100% sem autenticação** entre PNCP + Dad
 
 ## 5. Pesquisa de Preços do Compras.gov (SERPRO) — `https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend`
 
-**Não é API pública.** É o backend do frontend Angular do "Pesquisa de Preços" do
-Compras.gov. Só responde com um JWT de sessão do gov.br. Diferença prática em
-relação às APIs acima: aqui o script **escreve** no sistema do governo (cria a
-cotação do processo), então tudo é feito com a sessão do próprio usuário.
+**Não é API pública**, mas **publica o próprio contrato**: `GET /v3/api-docs`
+responde 200 com o OpenAPI completo (42 rotas, 69 schemas) — cópia em
+`docs/serpro_pesqpreco_openapi.json` (levantado em 2026-09-18, título
+"OpenAPI definition v0"). Diferença prática em relação às APIs anteriores:
+aqui o script **escreve** no sistema do governo, com a sessão do próprio
+usuário.
 
 ### Autenticação
 
 | item | valor |
 |---|---|
 | token | JWT em `localStorage.accessToken` (≈1150 chars) |
-| renovação | `localStorage.refreshToken` (≈820 chars) — rota ainda **não confirmada** |
-| validade | **600 s** (10 min) — campo `exp` |
-| claims | `sub`, `tipo`, `numero_uasg`, `id_sessao`, `mnemonicos`, `autenticacao`, `iat`, `exp` |
-| cabeçalhos | `Authorization: Bearer <token>`, `Origin`/`Referer` do pesqpreco |
+| renovação | `localStorage.refreshToken` — não há rota de refresh no contrato |
+| validade | **600 s** (10 min), campo `exp` |
+| claims | `sub` (CPF), `tipo`, `numero_uasg`, `id_sessao`, `mnemonicos`, `autenticacao`, `iat`, `exp` |
+| cabeçalhos | `Authorization: Bearer <token>` + `Origin`/`Referer` do pesqpreco |
+| quem sou eu | `GET /v1/info` → CPF, idSessao, numeroUasg |
 
 O token só nasce do login gov.br no navegador. `compras_sessao.py --capturar`
-sobe um ouvinte em `127.0.0.1` e imprime uma linha de JS para colar no console
-do navegador logado — o token vai do navegador direto para
-`~/.config/dev_licita/compras_sessao.json` (modo 600), sem passar pelo
-histórico do terminal nem pelo repositório.
-
-Detalhe de navegador: a página é `https` e o destino é `http://127.0.0.1`.
-Isso é permitido (localhost é origem confiável), mas o Chrome manda um
-preflight de *Private Network Access* — por isso o ouvinte responde
+sobe um ouvinte de uso único em `127.0.0.1` (nonce no caminho) e imprime uma
+linha de JS para colar no console do navegador logado; o token vai de lá
+direto para `~/.config/dev_licita/compras_sessao.json` (modo 600), fora do
+repo e fora do histórico do terminal. A página é `https` e o destino é
+`http://127.0.0.1`: permitido (localhost é origem confiável), mas o Chrome
+manda preflight de *Private Network Access* — por isso o ouvinte responde
 `Access-Control-Allow-Private-Network: true` no `OPTIONS`.
 
-### Rotas do bundle do frontend (levantadas em 2026-09-18)
+**As 42 rotas não trazem refresh.** Sem isso, a janela de trabalho é de 10 min
+por captura: o pipeline precisa ser reentrante (guardar `idItemCotacao` de
+cada linha do MCP e poder retomar do ponto em que parou), não uma corrida
+contra o relógio.
 
-Os métodos HTTP não saem do bundle (são montados a partir de variáveis).
-Confirmado por enquanto só o `GET` de leitura.
+### O fluxo, como o sistema realmente funciona
 
 ```
-v1/cotacoes                                  v1/itens-cotacao-fonte/
-v1/cotacoes/                                 v1/itens-cotacao-fonte/item-cotacao/
-v1/itens-cotacao/                            v1/itens-cotacao-fonte-compra/
-v1/itens-cotacao/cotacao/                    v1/itens-cotacao-fonte-compra/aplicar-indice
-v1/itens-cotacao/cotacao/unidade-secundaria/ v1/itens-cotacao-fonte-compra/excluir-indice
-v1/itens-cotacao/recalculo/                  v1/itens-cotacao-fonte-compra/item-cotacao/
-v1/anexo-manual/                             v1/itens-cotacao-fonte-manual/
-v1/fornecedor/                               v1/tabelas/
-v1/uasgs-compras
+POST   /v1/cotacoes                                       (sem corpo) -> cria a cotação
+PUT    /v1/cotacoes/{id}/informacoes-basicas              {titulo<=100, observacao<=500}
+POST   /v1/itens-cotacao/cotacao/{id}                     [NovoItemCotacaoCommand, ...]  <- ARRAY
+PUT    /v1/itens-cotacao/{idItem}/{codigoItemCatalogo}/{tipoItem}    troca o CATMAT do item
+PUT    /v1/itens-cotacao/{idItem}                         unidade de fornecimento / quantidade
+POST   /v1/itens-cotacao-fonte-compra/item-cotacao/{idItem}   FiltroPesquisaComprasDTO -> busca as compras
+POST   /v1/itens-cotacao-fonte-manual/item-cotacao/{idItem}   NovaCotacaoManualCommand -> preço de internet
+GET    /v1/itens-cotacao-fonte/item-cotacao/{idItem}      fontes do item (a composição)
+DELETE /v1/itens-cotacao-fonte/{idFonte}                  ExcluirItemCotacaoFonteCommand (exclusão lógica)
+PUT    /v1/itens-cotacao/{idItem}/metodo/{MENOR|MEDIA|MEDIANA}
+PUT    /v1/itens-cotacao/recalculo/{idItem}
+GET    /v1/itens-cotacao/cotacao/{id}/valorTotal
+PUT    /v1/cotacoes/{id}/concluir      /  PUT .../retornar-para-rascunho
+GET    /v1/cotacoes/{id}/relatorio/pdf /  .../csv
+DELETE /v1/itens-cotacao/{idItem}      /  DELETE /v1/cotacoes/{id}
 ```
 
-Confirmado em 2026-09-18 contra a cotação 1445924:
-`GET /v1/itens-cotacao/cotacao/1445924?page=0&size=5` → **HTTP 200**, 0 itens.
+### Corpos que importam
 
-### O que falta mapear
+`NovoItemCotacaoCommand` (o POST recebe uma **lista** deles — o MCP inteiro
+numa chamada só):
 
-1. Se o backend publica o contrato (`/v3/api-docs` e afins) — `--sondar` varre
-   os candidatos. Achando, não é preciso adivinhar corpo de requisição nenhum.
-2. Corpo do `POST` de criação de item e se o `DELETE` do item é aceito
-   (define se dá para testar candidatos de CATMAT dentro da cotação real).
-3. Rota de renovação pelo `refreshToken` — `--renovar` testa os candidatos.
-   Sem ela, a janela de trabalho é de 10 min por captura.
+```
+codigo (CATMAT/CATSER) · descricao<=1000 · tipo enum M|S · quantidade
+siglaUnidadeFornecimento<=7 · nomeUnidadeFornecimento<=20
+capacidadeUnidadeMedida · siglaUnidadeMedida<=7 · nomeUnidadeMedida<=20
+```
+
+`NovaCotacaoManualCommand` — é por aqui que o **preço de internet do MCP**
+entra como fonte (IN 65/2021 art. 5º, IV — sítios eletrônicos especializados):
+
+```
+*nome<=150 · marca<=80 · *quantidade · *precoUnitario · *dataCotacao
+*referencia<=500  <- cabe o link da loja
+informacoesAdicionais<=500 · niFornecedor<=36 · dataValidadeCotacao · contato<=80
+*fonte enum B|C|A|F|M|O|S|T
+```
+
+`FiltroPesquisaComprasDTO` — a pesquisa de compras homologadas do item:
+
+```
+esfera[] · siglaUF · cidades[] · siglaUFLocalEntrega · cidadesLocaisEntrega[]
+quantidadeTempo + unidadeTempo enum D|M   (ou dataInicioCompra/dataFimCompra)
+formas[] · modalidade[] · criterioJulgamento[] · quantidadeMinima · quantidadeMaxima
+```
+
+`ItemCotacaoFonteRepresentation` — cada linha da composição:
+
+```
+idItemCotacaoFonte · fonte · nome · quantidade · precoUnitario · data
+compoeConsolidacao (bool)  <- entra ou não na mediana
+indiceAplicado · compraMaisDeAno · compraAnuladaRevogada · compraAtualizada
+```
+
+`ExcluirItemCotacaoFonteCommand` — **tirar um preço da composição exige
+motivo**, o que é exatamente o que a auditoria cobra:
+
+```
+motivoExclusaoCotacao enum 1..7 · justificativaExclusaoCotacao<=1000
+descricaoOutrosExclusaoCotacao<=50
+```
+
+`AplicarIndiceCommand` / `ExcluirIndiceCommand` — correção de valores por
+índice sobre um conjunto de fontes (`idsItemCotacaoFonteCompra[]`).
+
+### Consequências para o desenho da etapa 3
+
+1. **Testar candidato de CATMAT não precisa criar nem excluir item.**
+   `PUT /v1/itens-cotacao/{idItem}/{codigoItemCatalogo}/{tipoItem}` troca o
+   código no mesmo item; roda-se a busca de fontes e lê-se a composição. O
+   item só fica com o CATMAT que ficou.
+2. **Desabilitar preço pelos extremos = `DELETE` de fonte com motivo.** O
+   sistema já obriga a justificar, então a composição sai auditável de
+   fábrica — a justificativa vai gerada pelo script e revisada pelo usuário.
+3. **O preço de internet do MCP vira fonte manual**, com o link da loja em
+   `referencia`. MCP e cotação passam a contar a mesma história.
+4. `GET /v1/cotacoes` exige **exatamente uma** opção de consulta
+   ("Minhas cotações" / "Da minha UASG" / "Compartilhadas"), senão HTTP 400.
+5. `GET /v1/cotacoes/{id}` não existe (405) — as informações da cotação vêm
+   de `GET /v1/cotacoes/{id}/informacoes-basicas`.
+
+### Verificado em 2026-09-18 (cotação 1445924, UASG 744030, nº 346/2026, Rascunho)
+
+| chamada | resultado |
+|---|---|
+| `GET /v3/api-docs` | 200 — contrato completo |
+| `GET /v1/info` | 200 — CPF, idSessao, numeroUasg |
+| `GET /v1/cotacoes/1445924/informacoes-basicas` | 200 — status `R` (Rascunho) |
+| `GET /v1/itens-cotacao/cotacao/1445924` | 200 — página Spring, 0 itens |
+| `GET /v1/itens-cotacao/cotacao/1445924/valorTotal` | 200 — `{valorTotalCotacao:0, possuiItemSemMetodo:false}` |
+| `GET /v1/tabelas/dataCargaComprasGovBr` | 200 — `17/09/2026` |
+| `GET /v1/tabelas/preferencias-usuario` | 200 |
+| `GET /v1/uasgs-compras` | 200 |
+| `GET /v1/cotacoes` sem filtro | 400 (mensagem explicando o filtro obrigatório) |
+
+### Ainda por confirmar
+
+- Significado de cada letra de `fonte` (B, C, A, F, M, O, S, T) e de cada
+  `motivoExclusaoCotacao` (1..7) — vêm das telas, não do contrato.
+- Se `PUT /v1/itens-cotacao/{id}/{catmat}/{tipo}` zera as fontes já buscadas.

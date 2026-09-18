@@ -64,6 +64,39 @@ CAMINHOS_CONTRATO = (
     "/actuator/mappings",
 )
 
+# Fontes de preço aceitas pelo sistema, com o inciso da IN SEGES/ME 65/2021 a
+# que cada uma corresponde. Rótulos e mapa letra->inciso lidos do bundle do
+# frontend (main.b4e043ad.js, 2026-09-18): 'fontes' e trocarLetraPorInciso().
+# O preço de internet do MCP entra como 'S' (inciso III).
+FONTES = {
+    # 'C' não está no combo manual: é a fonte que o próprio sistema insere ao
+    # buscar compras homologadas. O inciso I é inferência — o rótulo de 'O'
+    # ("exceto Compras.gov.br") é o que fecha a leitura.
+    "C": ("Compras.gov.br (compra homologada, fonte automática)", "I"),
+    "F": ("Fornecedores", "IV"),
+    "O": ("Sistemas Oficiais de Governo - exceto Compras.gov.br", "I"),
+    "B": ("Banco de Preços em Saúde", "I"),
+    "A": ("Contratações Similares pela Administração Pública", "II"),
+    "M": ("Mídias Especializadas", "III"),
+    "T": ("Tabelas de Referência", "III"),
+    "S": ("Sítios Eletrônicos Especializados", "III"),
+}
+FONTE_INTERNET = "S"
+
+# Motivos de EXCLUSÃO de preço (DELETE da fonte). Não confundir com tirar o
+# preço da composição, que é o toggle compor_fonte() e não pede motivo.
+MOTIVOS_EXCLUSAO = {
+    1: "Valor Inexequível",
+    2: "Valor inconsistente",
+    3: "Valor excessivamente elevado",
+    4: "Local de entrega não compatível",
+    5: "Prazo de entrega não compatível",
+    6: "Item diferente do edital",
+    7: "Outros",
+}
+MAX_JUSTIFICATIVA = 500   # o contrato aceita 1000; a tela corta em 500
+MAX_MOTIVO_OUTROS = 50
+
 # Candidatos a rota de renovação. O contrato de 2026-09-18 não traz nenhuma:
 # provavelmente o refreshToken é consumido pelo gov.br, fora deste backend.
 # Enquanto não houver renovação, a janela de trabalho é de 10 min por captura
@@ -308,8 +341,29 @@ class Sessao:
     def put(self, caminho, corpo, params=None):
         return self.pedir(caminho, "PUT", params=params, corpo=corpo)
 
-    def delete(self, caminho, params=None):
-        return self.pedir(caminho, "DELETE", params=params)
+    def delete(self, caminho, corpo=None, params=None):
+        # o DELETE deste backend leva corpo JSON (ver excluirCompra no bundle)
+        return self.pedir(caminho, "DELETE", params=params, corpo=corpo)
+
+    # escritas da composição ------------------------------------------------
+    def compor_fonte(self, id_fonte, compor):
+        """
+        Liga/desliga uma fonte da composição da mediana — é o checkbox
+        "Compor" da tela. Corpo é um booleano puro, não um objeto.
+        Reversível e sem justificativa: NÃO confundir com excluir_fonte().
+        """
+        return self.put("/v1/itens-cotacao-fonte/%s" % id_fonte, bool(compor))
+
+    def excluir_fonte(self, id_fonte, motivo, justificativa, outros=None):
+        """
+        Exclusão lógica da fonte ("Excluir Preço"), com motivo obrigatório
+        (MOTIVOS_EXCLUSAO). Não é o que o fluxo do MCP usa — tirar preço da
+        composição é compor_fonte(id, False).
+        """
+        corpo = {"motivoExclusaoCotacao": str(motivo),
+                 "justificativaExclusaoCotacao": justificativa,
+                 "descricaoOutrosExclusaoCotacao": outros}
+        return self.delete("/v1/itens-cotacao-fonte/%s" % id_fonte, corpo)
 
     # leituras já mapeadas -------------------------------------------------
     def quem_sou_eu(self):

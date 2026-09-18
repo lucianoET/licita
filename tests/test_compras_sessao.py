@@ -393,3 +393,87 @@ def test_cotacao_usa_informacoes_basicas(monkeypatch):
     vistas = _capturar_requisicao(monkeypatch)
     cs.Sessao("t").cotacao(1445924)
     assert vistas[0].full_url.endswith("/v1/cotacoes/1445924/informacoes-basicas")
+
+
+# ------------------------------------------------------------------ composição
+
+def test_compor_fonte_manda_booleano_puro(monkeypatch):
+    """
+    Tirar preço da composição é o checkbox "Compor": PUT com um booleano no
+    corpo, sem motivo e sem justificativa. Se isto virar um objeto, o backend
+    recusa e o fluxo do MCP para.
+    """
+    vistas = _capturar_requisicao(monkeypatch)
+    cs.Sessao("t").compor_fonte(881, False)
+    req = vistas[0]
+    assert req.get_method() == "PUT"
+    assert req.full_url.endswith("/v1/itens-cotacao-fonte/881")
+    assert json.loads(req.data) is False
+
+
+def test_compor_fonte_religa(monkeypatch):
+    vistas = _capturar_requisicao(monkeypatch)
+    cs.Sessao("t").compor_fonte(881, True)
+    assert json.loads(vistas[0].data) is True
+
+
+def test_excluir_fonte_e_outra_coisa_e_leva_corpo_no_delete(monkeypatch):
+    """
+    Excluir preço é ato diferente de descompor: DELETE com motivo. O urllib
+    não manda corpo em DELETE por padrão — se isso regredir, o backend recebe
+    exclusão sem motivo.
+    """
+    vistas = _capturar_requisicao(monkeypatch)
+    cs.Sessao("t").excluir_fonte(881, 3, "preço 4x acima da mediana das demais fontes")
+    req = vistas[0]
+    assert req.get_method() == "DELETE"
+    corpo = json.loads(req.data)
+    assert corpo["motivoExclusaoCotacao"] == "3"
+    assert corpo["justificativaExclusaoCotacao"].startswith("preço 4x")
+
+
+def test_fontes_mapeiam_os_incisos_da_in_65():
+    """
+    O inciso é o que sustenta o preço no processo. O mapa saiu do próprio
+    frontend (trocarLetraPorInciso), não de interpretação nossa.
+    """
+    assert cs.FONTES["S"] == ("Sítios Eletrônicos Especializados", "III")
+    assert cs.FONTES["F"][1] == "IV"
+    assert cs.FONTES["O"][1] == cs.FONTES["B"][1] == "I"
+    assert cs.FONTES["A"][1] == "II"
+    assert {cs.FONTES[c][1] for c in "MTS"} == {"III"}
+
+
+def test_preco_de_internet_entra_como_sitio_eletronico():
+    """O preço web do MCP é sítio eletrônico especializado (IN 65, art. 5º III)."""
+    assert cs.FONTE_INTERNET == "S"
+    assert cs.FONTES[cs.FONTE_INTERNET][1] == "III"
+
+
+def test_letras_de_fonte_batem_com_o_enum_do_contrato():
+    campos = cs.campos_do_corpo("NovaCotacaoManualCommand")
+    assert set(campos["fonte"]["enum"]) == set(cs.FONTES)
+
+
+def test_fonte_automatica_nao_e_oferecida_como_manual():
+    """
+    'C' (Compras.gov.br) existe nos dados mas não no combo de fonte manual:
+    é o próprio sistema que a insere ao buscar compras. Mandar 'C' numa fonte
+    manual seria declarar como pesquisa de sítio o que é compra homologada.
+    """
+    assert "C" in cs.FONTES and cs.FONTE_INTERNET != "C"
+    assert cs.FONTES["C"][1] == cs.FONTES["O"][1] == "I"
+
+
+def test_motivos_de_exclusao_batem_com_o_enum_do_contrato():
+    campos = cs.campos_do_corpo("ExcluirItemCotacaoFonteCommand")
+    do_contrato = {int(c) for c in campos["motivoExclusaoCotacao"]["enum"]}
+    assert do_contrato == set(cs.MOTIVOS_EXCLUSAO)
+    assert cs.MOTIVOS_EXCLUSAO[7] == "Outros"
+
+
+def test_limite_de_justificativa_e_o_da_tela_nao_o_do_contrato():
+    """A tela corta em 500; mandar 1000 passa no contrato e trunca na leitura."""
+    campos = cs.campos_do_corpo("ExcluirItemCotacaoFonteCommand")
+    assert campos["justificativaExclusaoCotacao"]["maxLength"] == 1000
+    assert cs.MAX_JUSTIFICATIVA == 500

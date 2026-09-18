@@ -239,9 +239,9 @@ descricaoOutrosExclusaoCotacao<=50
    `PUT /v1/itens-cotacao/{idItem}/{codigoItemCatalogo}/{tipoItem}` troca o
    código no mesmo item; roda-se a busca de fontes e lê-se a composição. O
    item só fica com o CATMAT que ficou.
-2. **Desabilitar preço pelos extremos = `DELETE` de fonte com motivo.** O
-   sistema já obriga a justificar, então a composição sai auditável de
-   fábrica — a justificativa vai gerada pelo script e revisada pelo usuário.
+2. **Desabilitar preço pelos extremos é um toggle, não uma exclusão.**
+   `PUT /v1/itens-cotacao-fonte/{idFonte}` com um booleano puro no corpo é o
+   checkbox "Compor": reversível e sem justificativa (ver abaixo).
 3. **O preço de internet do MCP vira fonte manual**, com o link da loja em
    `referencia`. MCP e cotação passam a contar a mesma história.
 4. `GET /v1/cotacoes` exige **exatamente uma** opção de consulta
@@ -263,8 +263,44 @@ descricaoOutrosExclusaoCotacao<=50
 | `GET /v1/uasgs-compras` | 200 |
 | `GET /v1/cotacoes` sem filtro | 400 (mensagem explicando o filtro obrigatório) |
 
-### Ainda por confirmar
+### Fontes de preço e o inciso da IN 65/2021
 
-- Significado de cada letra de `fonte` (B, C, A, F, M, O, S, T) e de cada
-  `motivoExclusaoCotacao` (1..7) — vêm das telas, não do contrato.
+Rótulos e mapa letra→inciso lidos do bundle do frontend
+(`main.b4e043ad9fa8bd3ceb17.js`, 2026-09-18: lista `fontes` e
+`trocarLetraPorInciso()`). **O preço de internet do MCP entra como `S`.**
+
+| cód | fonte | inciso (art. 5º) |
+|---|---|---|
+| C | Compras.gov.br — compra homologada, inserida pelo próprio sistema | I (inferido) |
+| O | Sistemas Oficiais de Governo — exceto Compras.gov.br | I |
+| B | Banco de Preços em Saúde | I |
+| A | Contratações Similares pela Administração Pública | II |
+| M | Mídias Especializadas | III |
+| T | Tabelas de Referência | III |
+| S | **Sítios Eletrônicos Especializados** | III |
+| F | Fornecedores | IV |
+
+`C` não aparece no combo de fonte manual — é o que o sistema insere ao buscar compras. O
+rótulo de `O` ("exceto Compras.gov.br") é o que fecha a leitura do inciso.
+
+### Compor não é excluir
+
+São dois atos diferentes, e confundi-los foi o principal engano do primeiro levantamento:
+
+| ato | chamada | corpo | reversível |
+|---|---|---|---|
+| tirar/pôr preço na composição (checkbox "Compor") | `PUT /v1/itens-cotacao-fonte/{idFonte}` | **booleano puro** (`true`/`false`) | sim, sem justificativa |
+| excluir o preço ("Excluir Preço") | `DELETE /v1/itens-cotacao-fonte/{idFonte}` | `ExcluirItemCotacaoFonteCommand` | não, exige motivo |
+
+O ciclo MCP → cotação → MCP usa **só o toggle**. O `DELETE` leva corpo JSON (visto em
+`excluirCompra` no bundle) — `urllib` não manda corpo em DELETE por padrão, então isso
+precisa ser explícito no cliente.
+
+Motivos de exclusão (só para o `DELETE`): 1 Valor Inexequível · 2 Valor inconsistente ·
+3 Valor excessivamente elevado · 4 Local de entrega não compatível · 5 Prazo de entrega
+não compatível · 6 Item diferente do edital · 7 Outros. A tela limita a justificativa a
+**500** caracteres, embora o contrato aceite 1000.
+
+### Resta confirmar em execução
+
 - Se `PUT /v1/itens-cotacao/{id}/{catmat}/{tipo}` zera as fontes já buscadas.

@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 3
 current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 status: executing
-stopped_at: "Fase 3 concluída (PRECO-02 descartado com justificativa). Próximo: dívidas abertas da planilha e do alerta de CATMAT compartilhada"
+stopped_at: "Fase 3 concluída; MCP (etapas 1 e 2 do fluxo do processo) implementado e revisado. Próximo: etapa 3 (Compras.gov) ou etapa 4 (documentos a partir do MCP)"
 last_updated: "2026-09-18T12:00:00.000Z"
 last_activity: 2026-09-18
-last_activity_desc: Fase 3 fechada — PRECO-02 descartado; planilha passa a Arial 12 preto
+last_activity_desc: MCP implementado (mcp_processo.py) — spec, plano e 11 tasks por subagentes, 376 testes
 progress:
   total_phases: 4
   completed_phases: 3
@@ -100,6 +100,8 @@ Recent decisions affecting current work:
 - [2026-09-18]: PRECO-04 — adesões por item (modulo-arp/5) com os limites do art. 86 (50% por órgão, 200% no total). Na UASG 744030/2024: 144 itens com carona, R$656.439,79 aderidos, 1 estouro real de 60% (ata 00605/2024 item 00063).
 - [2026-09-18]: Estrutura do ETP conferida contra ETP real do ETP Digital (41/2026): entra `area_requisitante` (campo 3), títulos passam a ser os da tela e a numeração dos blocos começa em 2 (campo 1 = Informações Básicas, do sistema).
 - [2026-09-18]: Estrutura do TR corrigida contra documento real assinado (modelo CGU/AGU DEZ/2025): sanções é a seção 7 e obrigatória, entra DISPOSIÇÕES FINAIS, garantia vira subtítulo de MODELO DE EXECUÇÃO e obrigações das partes saem do corpo para o anexo.
+- [2026-09-18]: Novo fluxo em 4 etapas desenhado com o usuário (MCP → preço-alvo → pesquisa no Compras.gov → DFD/ETP/TR). Spec e plano em docs/superpowers/. As etapas 1 e 2 estão implementadas em `mcp_processo.py`; 3 e 4 têm spec própria a fazer.
+- [2026-09-18]: Método de composição corrigido pelo usuário: ele mantém o MÁXIMO de fontes e desabilita PELOS EXTREMOS até a mediana chegar perto do alvo. O `compor_mediana` hoje escolhe a melhor combinação de 2-3 — pendente de correção (tarefa separada).
 - [2026-09-18]: Alerta de CATMAT compartilhada passa a ser por item: a faixa parte do menor preço-alvo do grupo, quem está dentro recebe a justificativa de compartilhamento e só o divergente (ou o item sem alvo) é alertado. No pedido_exemplo os alertas caíram de 19 para 16 e o item legítimo deixou de ser acusado.
 - [2026-09-18]: PRECO-02 (NFe do Portal da Transparência) descartado. A IN 65/2021, art. 5º, §1º manda priorizar os incisos I e II (mediana de sistemas oficiais e contratações similares); a NFe é o inciso V. Somado a isso, a API do Transparência não busca NF por produto — só por órgão/emitente/chave. Com painel + contratações + busca textual no PNCP, a NFe não acrescenta defensabilidade.
 - [2026-09-18]: Planilha do processo passa a Arial 12 preto, sem cor: alerta se marca por negrito e pelo prefixo "ALERTA:" (mesmo padrão do DFD/ETP/TR).
@@ -110,6 +112,10 @@ Recent decisions affecting current work:
 - [2026-09-18]: Dados Abertos devolve HTTP 429 em rajadas e o relatório saía parcial parecendo completo (388 itens viravam 111). Regra adotada: repetir respeitando a espera anunciada e, se não recuperar, marcar `coleta_incompleta()` e avisar — número errado em relatório de execução é pior que erro.
 
 ### Pending Todos
+
+- `compor_mediana` deve seguir o método real: manter o máximo de fontes e aparar pelos extremos até a mediana se aproximar do alvo (hoje escolhe a melhor combinação de 2-3, o oposto — e pior para a IN 65, que pede no mínimo 3)
+- Etapa 3 do fluxo (criar a pesquisa no Compras.gov logado e sincronizar CATMAT/mediana no MCP): spec própria
+- Etapa 4 do fluxo (DFD/ETP/TR a partir do MCP aprovado e da aba PROCESSO): spec própria
 
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar

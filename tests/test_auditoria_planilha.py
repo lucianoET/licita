@@ -141,8 +141,10 @@ def test_catmat_generica_com_alvos_distantes_gera_alerta(monkeypatch):
     itens = [_item(1, 35.0), _item(2, 450.0)]
     itens[1]["desc_tecnica"] = "CÂMERA IP 2 MP"
     _, auditoria = sm.pesquisar_abertos(itens)
-    for reg in auditoria:
-        assert any("mais de um item" in a and "alvo" in a for a in reg["alertas"])
+    # o alerta é do item divergente (o de alvo maior), não do grupo inteiro:
+    # ver tests/test_catmat_compartilhada.py
+    assert any("diverge" in a for a in auditoria[1]["alertas"])
+    assert not any("diverge" in a for a in auditoria[0]["alertas"])
 
 
 def test_item_sem_alvo_compartilhando_catmat_gera_alerta(monkeypatch):
@@ -150,7 +152,9 @@ def test_item_sem_alvo_compartilhando_catmat_gera_alerta(monkeypatch):
     fontes = [_fonte(10.0), _fonte(11.0), _fonte(12.0, forma="SISRP")]
     monkeypatch.setattr(pa, "coletar_precos", lambda *a, **k: fontes)
     _, auditoria = sm.pesquisar_abertos([_item(1, 10.0), _item(2, None)])
-    assert any("mais de um item" in a for a in auditoria[0]["alertas"])
+    assert any("sem preço-alvo" in a for a in auditoria[1]["alertas"])
+    # o irmão com alvo não é acusado de compartilhamento (outros alertas podem existir)
+    assert not any("CATMAT" in a for a in auditoria[0]["alertas"])
 
 
 def test_aba_fontes_mostra_observacoes(tmp_path, auditoria):

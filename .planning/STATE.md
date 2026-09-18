@@ -100,6 +100,7 @@ Recent decisions affecting current work:
 - [2026-09-18]: PRECO-04 — adesões por item (modulo-arp/5) com os limites do art. 86 (50% por órgão, 200% no total). Na UASG 744030/2024: 144 itens com carona, R$656.439,79 aderidos, 1 estouro real de 60% (ata 00605/2024 item 00063).
 - [2026-09-18]: Estrutura do ETP conferida contra ETP real do ETP Digital (41/2026): entra `area_requisitante` (campo 3), títulos passam a ser os da tela e a numeração dos blocos começa em 2 (campo 1 = Informações Básicas, do sistema).
 - [2026-09-18]: Estrutura do TR corrigida contra documento real assinado (modelo CGU/AGU DEZ/2025): sanções é a seção 7 e obrigatória, entra DISPOSIÇÕES FINAIS, garantia vira subtítulo de MODELO DE EXECUÇÃO e obrigações das partes saem do corpo para o anexo.
+- [2026-09-18]: Alerta de CATMAT compartilhada passa a ser por item: a faixa parte do menor preço-alvo do grupo, quem está dentro recebe a justificativa de compartilhamento e só o divergente (ou o item sem alvo) é alertado. No pedido_exemplo os alertas caíram de 19 para 16 e o item legítimo deixou de ser acusado.
 - [2026-09-18]: PRECO-02 (NFe do Portal da Transparência) descartado. A IN 65/2021, art. 5º, §1º manda priorizar os incisos I e II (mediana de sistemas oficiais e contratações similares); a NFe é o inciso V. Somado a isso, a API do Transparência não busca NF por produto — só por órgão/emitente/chave. Com painel + contratações + busca textual no PNCP, a NFe não acrescenta defensabilidade.
 - [2026-09-18]: Planilha do processo passa a Arial 12 preto, sem cor: alerta se marca por negrito e pelo prefixo "ALERTA:" (mesmo padrão do DFD/ETP/TR).
 - [2026-09-18]: PRECO-01 — busca textual no PNCP como última fonte quando a CATMAT não devolve preço. No pedido_exemplo a pesquisa passou de 5/7 para 7/7 itens com mediana. Cache por TERMO, não por CATMAT.
@@ -114,7 +115,6 @@ Recent decisions affecting current work:
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar
 - Ampliar MARCAS_CONHECIDAS com as marcas recorrentes dos processos
 - Rever a identificação de itens do `pedido_exemplo`: 4 itens caem na CATMAT genérica 322027 (a auditoria agora acusa)
-- Refinar o alerta de compartilhamento: hoje o grupo da CATMAT é avaliado inteiro; um item sem alvo faz o grupo todo alertar, mesmo que os demais sejam variantes legítimas
 - Verificar periodicamente se os demais endpoints do Dados Abertos mudaram de contrato como o 1_consultarMaterial
 
 ### Blockers/Concerns

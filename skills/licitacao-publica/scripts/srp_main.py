@@ -1239,9 +1239,9 @@ def _alertar_catalogo_reutilizado(auditoria, tol_pct=TOL_COMPARTILHAMENTO_PCT):
     variantes de preço próximo (IN SEGES/ME 65/2021; docs/pncp_pesquisa_metodologia.md):
     nesse caso o compartilhamento é registrado como justificativa.
 
-    Vira ALERTA quando os preços-alvo divergem além de `tol_pct` (ou quando algum item
-    não tem alvo): aí a mediana única não representa os itens e a pesquisa virou "por
-    bloco" — sinal de CATMAT genérica demais ou item mal identificado.
+    O alerta é POR ITEM, não por grupo: quem sai da faixa é o item divergente, e um
+    item sem preço-alvo não contamina os irmãos que são variantes legítimas. A faixa
+    é medida a partir do menor preço-alvo do grupo (o teto é menor + tol_pct).
     """
     por_catalogo = {}
     for reg in auditoria:
@@ -1250,28 +1250,47 @@ def _alertar_catalogo_reutilizado(auditoria, tol_pct=TOL_COMPARTILHAMENTO_PCT):
     for catalogo, regs in por_catalogo.items():
         if len(regs) < 2:
             continue
+        com_alvo = [r for r in regs if r.get("alvo")]
+        sem_alvo = [r for r in regs if not r.get("alvo")]
         itens = sorted(r.get("item") for r in regs if r.get("item") is not None)
-        alvos = [r.get("alvo") for r in regs]
-        conhecidos = [a for a in alvos if a]
-        if len(conhecidos) == len(alvos) and min(conhecidos) > 0:
-            desvio_pct = (max(conhecidos) / min(conhecidos) - 1) * 100
-        else:
-            desvio_pct = None
 
-        if desvio_pct is not None and desvio_pct <= tol_pct:
-            for r in regs:
+        compativeis, divergentes = [], []
+        if com_alvo:
+            base = min(r["alvo"] for r in com_alvo)
+            teto = base * (1 + tol_pct / 100)
+            for r in com_alvo:
+                (compativeis if r["alvo"] <= teto else divergentes).append(r)
+
+        if len(compativeis) > 1:
+            proximos = sorted(r.get("item") for r in compativeis if r.get("item") is not None)
+            maior = max(r["alvo"] for r in compativeis)
+            base = min(r["alvo"] for r in compativeis)
+            desvio = (maior / base - 1) * 100 if base else 0
+            for r in compativeis:
                 r.setdefault("observacoes", []).append(
-                    f"item de pesquisa compartilhado com os itens {itens}: variantes com "
-                    f"preço-alvo dentro de {tol_pct}% (diferença de {desvio_pct:.0f}%) — a mesma "
+                    f"item de pesquisa compartilhado com os itens {proximos}: variantes com "
+                    f"preço-alvo dentro de {tol_pct}% (diferença de {desvio:.0f}%) — a mesma "
                     "mediana serve aos itens, conforme similaridade admitida pela IN 65/2021")
-        else:
-            motivo = (f"preços-alvo divergem {desvio_pct:.0f}%" if desvio_pct is not None
-                      else "há item sem preço-alvo para comparar")
-            for r in regs:
+
+        faixa = ""
+        if compativeis:
+            faixa = (f" (os demais itens da CATMAT ficam entre R$ "
+                     f"{min(r['alvo'] for r in compativeis):.2f} e R$ "
+                     f"{max(r['alvo'] for r in compativeis):.2f})")
+        for r in divergentes:
+            r.setdefault("alertas", []).append(
+                f"CATMAT {catalogo} usada nos itens {itens}, mas o preço-alvo deste item "
+                f"(R$ {r['alvo']:.2f}) diverge mais de {tol_pct}%{faixa}: a mediana única não "
+                "representa este item — reveja a identificação/CATMAT ou pesquise este item "
+                "separadamente")
+
+        # sem alvo só é problema se houver irmão com alvo: aí não dá para afirmar variante
+        if com_alvo:
+            for r in sem_alvo:
                 r.setdefault("alertas", []).append(
-                    f"CATMAT {catalogo} usada em mais de um item {itens} e {motivo} (limite de "
-                    f"{tol_pct}%): a mediana única não representa os itens — reveja a "
-                    "identificação/CATMAT ou pesquise cada item separadamente")
+                    f"CATMAT {catalogo} usada nos itens {itens} e este item está sem preço-alvo: "
+                    "não é possível verificar se a mediana compartilhada o representa — informe o "
+                    "valor de mercado do item ou pesquise-o separadamente")
 
 
 def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplificar=None):

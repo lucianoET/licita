@@ -307,6 +307,37 @@ def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
     return caminho
 
 
+def _pendencia(nivel, item, msg):
+    return {"nivel": nivel, "item": item, "msg": msg}
+
+
+def validar_mcp(dados):
+    """Pendências do MCP. ERRO impede a aprovação; AVISO só informa."""
+    pend = []
+    for item in dados["itens"]:
+        n = item["num"]
+        if item["status"] == STATUS_PENDENTE:
+            pend.append(_pendencia("ERRO", n, f"item {n} está PENDENTE: sem preço de loja "
+                                              "e sem mediana na pesquisa"))
+        if item["alvo"] is None:
+            pend.append(_pendencia("ERRO", n, f"item {n} sem preço-alvo"))
+        if not item["desc_tr"]:
+            pend.append(_pendencia("ERRO", n, f"item {n} sem descrição para o TR"))
+        else:
+            for p in dp._checar_texto("tr", "desc_tr", item["desc_tr"], False):
+                if p["nivel"] == "ERRO":
+                    pend.append(_pendencia("ERRO", n, f"item {n}: {p['msg']}"))
+        if item["qtd"] is None or item["qtd"] <= 0:
+            pend.append(_pendencia("ERRO", n, f"item {n} com quantidade ausente ou inválida"))
+        if not item["un"]:
+            pend.append(_pendencia("AVISO", n, f"item {n} sem unidade"))
+        if item["preco_web"] is not None and not item["link"]:
+            pend.append(_pendencia("AVISO", n, f"item {n} com preço de loja sem link"))
+    if not dados["itens"]:
+        pend.append(_pendencia("ERRO", None, "MCP sem itens"))
+    return pend
+
+
 def criar_mcp(caminho, itens_brutos, processo=None):
     """Cria o MCP a partir do pedido. itens_brutos: [{qtd_sol, entrada}]."""
     processados = sm.processar_pedido(sm.ler_pedido_lista(itens_brutos))

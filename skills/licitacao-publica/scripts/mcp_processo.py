@@ -298,7 +298,10 @@ def aplicar_precos_web(caminho, precos):
             _cel(ws, linha, IDX["data_web"], dado.get("data") or hoje)
             _restaurar_overprice_padrao(ws, linha, item)
             _formula_alvo(ws, linha)
-            _apagar(ws, linha, IDX["status"])       # o PENDENTE da pesquisa acabou aqui
+            # Mesma limpeza da reconciliação de aprovar(): STATUS de falta e o trecho
+            # "alvo pela mediana ..." na OBS deixam de ser verdade no instante em que
+            # o preço de loja entra. Uma via só, para as duas não discordarem.
+            _limpar_rastro_da_pesquisa(ws, linha, item)
         elif item["preco_web"] is None and item["alvo"] is None:
             _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
     wb.save(caminho)

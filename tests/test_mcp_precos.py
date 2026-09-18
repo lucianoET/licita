@@ -130,3 +130,45 @@ def test_preco_digitado_a_mao_na_linha_da_mediana_tambem_devolve_o_overprice(arq
     ws = openpyxl.load_workbook(arquivo)["ITENS"]
     assert ws.cell(2, mp.IDX["overprice"]).value == mp.OVERPRICE_PADRAO
     assert mp.ler_mcp(arquivo)["itens"][0]["alvo"] == 26.0
+
+
+def test_preco_de_loja_apaga_o_rastro_da_pesquisa_sem_precisar_aprovar(arquivo):
+    """
+    Havia duas vias para a mesma coisa e elas discordavam: aprovar() reconciliava a
+    linha apagando STATUS e o trecho da mediana na OBS, mas aplicar_precos_web — a
+    via normal, a que Claude usa ao colher o preço no navegador — só apagava o
+    STATUS. A planilha ficava com um preço de loja com link ao lado de "alvo pela
+    mediana ..., sem preço de mercado", e a frase só sumia se o usuário rodasse
+    --aprovar. As duas vias passam pelo mesmo _limpar_rastro_da_pesquisa.
+    """
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].cell(2, mp.IDX["obs"], "caixa com 10 un")
+    wb.save(arquivo)
+    mp.alvo_pela_pesquisa(arquivo, buscador=_mediana)
+    assert "mediana" in mp.ler_mcp(arquivo)["itens"][0]["obs"]
+
+    mp.aplicar_precos_web(arquivo, {1: {"preco": 20.0, "loja": "L", "link": "https://l/1"}})
+
+    item = mp.ler_mcp(arquivo)["itens"][0]          # sem aprovar
+    assert item["status"] is None
+    assert item["obs"] == "caixa com 10 un"
+    assert "mediana" not in (item["obs"] or "")
+
+
+def test_preco_de_loja_troca_o_literal_da_mediana_pela_formula_viva(arquivo):
+    """
+    O alvo da mediana é literal. Se aplicar_precos_web gravasse o preço de loja sem
+    restaurar a fórmula, a planilha seguiria exibindo os 10,00 da mediana enquanto
+    ler_mcp já devolveria 26,00 — o usuário aprova olhando a planilha, e ver um
+    número e assinar outro é inaceitável. A célula do alvo tem de voltar a ser
+    fórmula viva na própria gravação do preço, não só na aprovação.
+    """
+    mp.alvo_pela_pesquisa(arquivo, buscador=_mediana)
+    ws = openpyxl.load_workbook(arquivo)["ITENS"]
+    assert ws.cell(2, mp.IDX["alvo"]).value == 10.0          # literal da mediana
+
+    mp.aplicar_precos_web(arquivo, {1: {"preco": 20.0, "loja": "L", "link": "https://l/1"}})
+
+    ws = openpyxl.load_workbook(arquivo)["ITENS"]
+    assert str(ws.cell(2, mp.IDX["alvo"]).value).startswith("=")
+    assert mp.ler_mcp(arquivo)["itens"][0]["alvo"] == 26.0

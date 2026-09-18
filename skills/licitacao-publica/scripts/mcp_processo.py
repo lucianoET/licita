@@ -279,6 +279,34 @@ def aplicar_precos_web(caminho, precos):
     return caminho
 
 
+def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
+    """
+    Item sem preço de loja: procura a contratação pelo TEXTO no PNCP (PRECO-01) e usa
+    a mediana como preço-alvo, SEM overprice — mediana é preço público praticado, já
+    com frete e margem do fornecedor. Sem mediana, o item fica PENDENTE.
+    """
+    buscar = buscador or pa.coletar_pncp_texto
+    wb = load_workbook(caminho)
+    ws = wb["ITENS"]
+    for linha, item in _linhas_de_itens(ws):
+        if item["preco_web"] is not None or item["alvo"] is not None:
+            continue
+        termo = item["desc_tr"] or item["desc_pedido"] or ""
+        fontes = buscar(termo[:120], ufs=uf) if termo else []
+        est = pa.estatisticas(fontes) if fontes else None
+        if est and est.get("mediana_bruta"):
+            _cel(ws, linha, IDX["alvo"], round(est["mediana_bruta"], 2), fmt=FMT_R)
+            _cel(ws, linha, IDX["status"], STATUS_ALVO_PESQUISA)
+            _cel(ws, linha, IDX["obs"],
+                 (item["obs"] + " | " if item["obs"] else "")
+                 + f"alvo pela mediana de {len(fontes)} contratação(ões) do PNCP, "
+                   "sem preço de mercado")
+        else:
+            _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
+    wb.save(caminho)
+    return caminho
+
+
 def criar_mcp(caminho, itens_brutos, processo=None):
     """Cria o MCP a partir do pedido. itens_brutos: [{qtd_sol, entrada}]."""
     processados = sm.processar_pedido(sm.ler_pedido_lista(itens_brutos))

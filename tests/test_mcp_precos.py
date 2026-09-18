@@ -42,3 +42,37 @@ def test_item_sem_preco_fica_pendente(arquivo):
 def test_preco_sem_link_e_recusado(arquivo):
     with pytest.raises(ValueError, match="link"):
         mp.aplicar_precos_web(arquivo, {1: {"preco": 10.0, "loja": "L"}})
+
+
+def test_sem_preco_web_a_mediana_vira_o_alvo_sem_overprice(arquivo):
+    def buscador(texto, **kwargs):
+        return [{"precoUnitario": p, "forma": "SISRP"} for p in (9.0, 10.0, 11.0)]
+
+    mp.alvo_pela_pesquisa(arquivo, buscador=buscador)
+    item = mp.ler_mcp(arquivo)["itens"][0]
+    assert item["alvo"] == 10.0                    # mediana, sem os 30%
+    assert item["status"] == mp.STATUS_ALVO_PESQUISA
+    assert item["preco_web"] is None
+
+
+def test_busca_usa_a_descricao_do_tr(arquivo):
+    vistos = []
+
+    def buscador(texto, **kwargs):
+        vistos.append(texto)
+        return []
+
+    mp.alvo_pela_pesquisa(arquivo, buscador=buscador)
+    assert any("fita" in t.lower() for t in vistos)
+
+
+def test_sem_mediana_o_item_fica_pendente(arquivo):
+    mp.alvo_pela_pesquisa(arquivo, buscador=lambda texto, **k: [])
+    assert mp.ler_mcp(arquivo)["itens"][0]["status"] == mp.STATUS_PENDENTE
+
+
+def test_item_com_preco_web_nao_e_pesquisado(arquivo):
+    mp.aplicar_precos_web(arquivo, {1: {"preco": 10.0, "loja": "L", "link": "https://l/1"}})
+    vistos = []
+    mp.alvo_pela_pesquisa(arquivo, buscador=lambda texto, **k: vistos.append(texto) or [])
+    assert all("fita" not in t.lower() for t in vistos)

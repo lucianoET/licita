@@ -73,3 +73,47 @@ def test_linha_em_branco_no_meio_e_ignorada(arquivo):
     ws.insert_rows(3)
     wb.save(arquivo)
     assert len(mp.ler_mcp(arquivo)["itens"]) == 2
+
+
+# ─── A planilha se defende: cabeçalho conferido antes de ler posição ─────────
+
+def test_coluna_inserida_no_libreoffice_e_recusada(arquivo):
+    """
+    A leitura confia nas posições de COLUNAS. Basta o usuário inserir uma coluna
+    no LibreOffice para tudo deslocar: na revisão a leitura devolveu
+    preco_web=None, loja='4500' e link='Kabum' — números e lojas trocados de
+    coluna, sem um aviso sequer. O cabeçalho é conferido antes de ler.
+    """
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].insert_cols(2)
+    wb.save(arquivo)
+
+    with pytest.raises(ValueError, match="cabeçalho"):
+        mp.ler_mcp(arquivo)
+
+
+def test_mensagem_do_cabecalho_nomeia_a_coluna_e_o_que_fazer(arquivo):
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].cell(1, mp.IDX["loja"], "FORNECEDOR")
+    wb.save(arquivo)
+
+    with pytest.raises(ValueError) as erro:
+        mp.ler_mcp(arquivo)
+    msg = str(erro.value)
+    assert "LOJA" in msg and "FORNECEDOR" in msg
+    assert "não insira nem reordene colunas" in msg
+
+
+def test_cabecalho_intacto_le_normalmente(arquivo):
+    assert len(mp.ler_mcp(arquivo)["itens"]) == 2
+
+
+def test_cabecalho_conferido_tambem_na_gravacao_do_preco(arquivo):
+    """Gravar por posição num arquivo deslocado escreveria preço na coluna errada."""
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].insert_cols(2)
+    wb.save(arquivo)
+
+    with pytest.raises(ValueError, match="cabeçalho"):
+        mp.aplicar_precos_web(arquivo, {1: {"preco": 10.0, "loja": "L",
+                                            "link": "https://l/1"}})

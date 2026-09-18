@@ -205,8 +205,25 @@ def _texto(valor):
     return None if valor is None else str(valor).strip() or None
 
 
+def _conferir_cabecalho(ws):
+    """
+    A aba ITENS é lida e escrita por POSIÇÃO de coluna (IDX). Uma coluna inserida
+    no LibreOffice desloca tudo em silêncio: o preço vira texto da loja, a loja
+    vira o link, e o MCP segue como se nada fosse. Antes de ler qualquer linha,
+    confere-se a linha 1 contra COLUNAS e recusa-se o arquivo deslocado.
+    """
+    for chave, titulo, _largura, _fmt in COLUNAS:
+        achado = _texto(ws.cell(LINHA_CABECALHO, IDX[chave]).value)
+        if (achado or "").upper() != titulo.upper():
+            raise ValueError(
+                f"a aba ITENS não tem o cabeçalho esperado na coluna {IDX[chave]}: "
+                f"esperado '{titulo}', encontrado '{achado or '(vazio)'}' — não insira "
+                "nem reordene colunas da aba ITENS; desfaça a alteração e repita")
+
+
 def _linhas_de_itens(ws):
     """[(linha, item normalizado)] — pula cabeçalho, linha de grupo e linha vazia."""
+    _conferir_cabecalho(ws)
     saida, grupo = [], None
     for linha in range(LINHA_CABECALHO + 1, ws.max_row + 1):
         primeira = _texto(ws.cell(linha, 1).value)
@@ -286,7 +303,16 @@ def aplicar_precos_web(caminho, precos):
     hoje = datetime.date.today().strftime("%d/%m/%Y")
     wb = load_workbook(caminho)
     ws = wb["ITENS"]
-    for linha, item in _linhas_de_itens(ws):
+    linhas = _linhas_de_itens(ws)
+    repetidos = _numeros_repetidos([item for _linha, item in linhas])
+    for num in precos:
+        if num in repetidos:
+            raise ValueError(
+                f"o Nº {num} aparece em mais de uma linha da aba ITENS "
+                f"(linhas {', '.join(str(l) for l in repetidos[num])}): gravar o preço "
+                "aqui o poria nas duas e um item iria aos autos com o preço do outro. "
+                "Renumere os itens antes de gravar preços")
+    for linha, item in linhas:
         dado = precos.get(item["num"])
         if dado:
             _cel(ws, linha, IDX["preco_web"], float(dado["preco"]), fmt=FMT_R)
@@ -346,6 +372,15 @@ def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
     return caminho
 
 
+def _numeros_repetidos(itens):
+    """{num: [linhas]} dos Nº que aparecem em mais de uma linha. Nº vazio fica fora."""
+    linhas_por_num = {}
+    for item in itens:
+        if item["num"]:
+            linhas_por_num.setdefault(item["num"], []).append(item["linha"])
+    return {num: linhas for num, linhas in linhas_por_num.items() if len(linhas) > 1}
+
+
 def _pendencia(nivel, item, msg):
     return {"nivel": nivel, "item": item, "msg": msg}
 
@@ -372,6 +407,11 @@ def validar_mcp(dados):
             pend.append(_pendencia("AVISO", n, f"item {n} sem unidade"))
         if item["preco_web"] is not None and not item["link"]:
             pend.append(_pendencia("AVISO", n, f"item {n} com preço de loja sem link"))
+    for num, linhas in sorted(_numeros_repetidos(dados["itens"]).items()):
+        pend.append(_pendencia("ERRO", num,
+                               f"Nº {num} repetido nas linhas "
+                               f"{', '.join(str(l) for l in linhas)}: cada item tem um "
+                               "número só — renumere antes de aprovar"))
     if not dados["itens"]:
         pend.append(_pendencia("ERRO", None, "MCP sem itens"))
     return pend

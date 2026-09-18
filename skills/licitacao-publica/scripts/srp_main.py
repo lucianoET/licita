@@ -549,6 +549,11 @@ def ler_pedido_lista(lista_raw):
     Porta de entrada do pedido: a quantidade é coagida a inteiro aqui. Quantidade
     ausente ou não numérica é recusada nomeando a entrada — melhor do que estourar
     lá dentro da otimização de embalagem sem dizer de que item se trata.
+
+    Vírgula é decimal ("2,0" = 2), como em todo o resto do módulo. Quantidade
+    fracionária é RECUSADA, não arredondada: int(float("2.7")) devolvia 2 e 26% do
+    que o setor pediu sumia em silêncio entre o pedido e os autos; arredondar por
+    conta própria seria pior ainda, porque mudaria o que o setor pediu.
     """
     itens = []
     for i, item in enumerate(lista_raw, 1):
@@ -558,11 +563,16 @@ def ler_pedido_lista(lista_raw):
         entrada = str(item.get("entrada", ""))
         bruta = item.get("qtd_sol", 1)
         try:
-            qtd = int(float(str(bruta)))
+            valor = float(str(bruta).strip().replace(",", "."))
         except (TypeError, ValueError):
             raise ValueError(f"item {i} ({entrada or 'sem descrição'}): quantidade "
                              f"inválida ({bruta!r}) — informe um número inteiro")
-        itens.append({"qtd_sol": qtd, "entrada": entrada})
+        if valor != int(valor):
+            raise ValueError(f"item {i} ({entrada or 'sem descrição'}): quantidade "
+                             f"fracionária ({bruta!r}) — quantidade de processo é "
+                             "inteira; ajuste o pedido para um número inteiro de "
+                             "unidades")
+        itens.append({"qtd_sol": int(valor), "entrada": entrada})
     return itens
 
 # ─────────────────────────────────────────────────────────────────────────────

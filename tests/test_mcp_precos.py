@@ -172,3 +172,39 @@ def test_preco_de_loja_troca_o_literal_da_mediana_pela_formula_viva(arquivo):
     ws = openpyxl.load_workbook(arquivo)["ITENS"]
     assert str(ws.cell(2, mp.IDX["alvo"]).value).startswith("=")
     assert mp.ler_mcp(arquivo)["itens"][0]["alvo"] == 26.0
+
+
+# ─── Nº repetido: o preço de um item não vai para a linha de outro ───────────
+
+def _duplicar_linha_do_item_1(arquivo):
+    """Copiar uma linha para criar item novo e esquecer de renumerar: dois Nº 1."""
+    wb = openpyxl.load_workbook(arquivo)
+    ws = wb["ITENS"]
+    ws.insert_rows(3)
+    for chave in ("num", "desc_pedido", "un", "qtd"):
+        ws.cell(3, mp.IDX[chave], ws.cell(2, mp.IDX[chave]).value)
+    wb.save(arquivo)
+
+
+def test_aplicar_precos_recusa_numero_repetido(arquivo):
+    """
+    Com dois Nº 1 na planilha, aplicar_precos_web({1: ...}) gravava o mesmo preço
+    nas duas linhas sem dizer nada — e um item ia aos autos com o preço do outro.
+    """
+    _duplicar_linha_do_item_1(arquivo)
+
+    with pytest.raises(ValueError, match="mais de uma linha"):
+        mp.aplicar_precos_web(arquivo, {1: {"preco": 10.0, "loja": "L",
+                                            "link": "https://l/1"}})
+
+    ws = openpyxl.load_workbook(arquivo)["ITENS"]
+    assert ws.cell(2, mp.IDX["preco_web"]).value in (None, "")
+    assert ws.cell(3, mp.IDX["preco_web"]).value in (None, "")
+
+
+def test_numero_repetido_em_outra_linha_nao_impede_o_preco_do_item_certo(arquivo):
+    """A recusa é do número duplicado; o item de número único segue recebendo preço."""
+    _duplicar_linha_do_item_1(arquivo)
+    mp.aplicar_precos_web(arquivo, {2: {"preco": 7.0, "loja": "L", "link": "https://l/2"}})
+    ws = openpyxl.load_workbook(arquivo)["ITENS"]
+    assert ws.cell(4, mp.IDX["preco_web"]).value == 7.0

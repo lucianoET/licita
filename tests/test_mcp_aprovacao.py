@@ -279,3 +279,20 @@ def test_carimbo_recusa_aba_processo_sem_o_rotulo_do_campo(pronto):
 
     with pytest.raises(ValueError, match="ASSINATURA ITENS"):
         mp.aprovar(pronto)
+
+
+def test_numero_de_item_repetido_bloqueia(pronto):
+    """
+    Dois Nº 1 (linha copiada no LibreOffice) fazem a planilha e os autos falarem de
+    itens diferentes com o mesmo número. É ERRO: renumerar antes de aprovar.
+    """
+    _editar(pronto, 3, "num", 1)
+    erros = [p for p in mp.validar_mcp(mp.ler_mcp(pronto)) if p["nivel"] == "ERRO"]
+    assert any("repetido" in p["msg"] for p in erros)
+    with pytest.raises(ValueError, match="repetido"):
+        mp.aprovar(pronto)
+
+
+def test_numeracao_sem_repeticao_nao_acusa(pronto):
+    assert not any("repetido" in p["msg"]
+                   for p in mp.validar_mcp(mp.ler_mcp(pronto)))

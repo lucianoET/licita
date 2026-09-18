@@ -228,3 +228,30 @@ def test_cli_novo_com_forcar_recria(tmp_path, monkeypatch, capsys):
     mp.main()
     assert "criado" in capsys.readouterr().out
     assert mp.ler_mcp(arq)["processo"]["nup"] in (None, "")
+
+
+# ─── Quantidade de processo é inteira; vírgula é decimal, não separador ──────
+
+def test_ler_pedido_lista_aceita_virgula_como_decimal():
+    """O resto do módulo aceita vírgula em toda parte; aqui '2,0' estourava."""
+    import srp_main as sm
+    assert sm.ler_pedido_lista([{"qtd_sol": "2,0", "entrada": "parafuso"}])[0]["qtd_sol"] == 2
+
+
+def test_ler_pedido_lista_recusa_quantidade_fracionaria():
+    """
+    int(float("2.7")) devolvia 2 em silêncio — 26% da quantidade sumindo entre o
+    pedido do setor e os autos. Arredondar por conta própria seria pior: mudaria o
+    que o setor pediu. Recusa nomeando o item.
+    """
+    import srp_main as sm
+    with pytest.raises(ValueError, match="fita isolante"):
+        sm.ler_pedido_lista([{"qtd_sol": 2.7, "entrada": "fita isolante"}])
+
+
+def test_mensagem_da_quantidade_fracionaria_explica_a_regra():
+    import srp_main as sm
+    with pytest.raises(ValueError) as erro:
+        sm.ler_pedido_lista([{"qtd_sol": "2,5", "entrada": "cabo flexível"}])
+    msg = str(erro.value)
+    assert "cabo flexível" in msg and "inteira" in msg

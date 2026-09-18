@@ -14,21 +14,18 @@ docs/superpowers/specs/2026-09-18-mcp-preco-alvo-design.md
 import argparse, datetime, hashlib, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import docs_processo as dp                              # noqa: E402
 import srp_main as sm                                   # noqa: E402
 import precos_abertos as pa                             # noqa: E402
 
 from openpyxl import Workbook, load_workbook            # noqa: E402
-from openpyxl.styles import Alignment, Border, Font, Side  # noqa: E402
 from openpyxl.utils import get_column_letter            # noqa: E402
 
-FONTE_PADRAO, TAMANHO_PADRAO = "Arial", 12
-F = Font(name=FONTE_PADRAO, size=TAMANHO_PADRAO, color="000000")
-FB = Font(name=FONTE_PADRAO, size=TAMANHO_PADRAO, bold=True, color="000000")
-_b = Side(style="thin", color="000000")
-BORDA = Border(left=_b, right=_b, top=_b, bottom=_b)
-QUEBRA = Alignment(wrap_text=True, vertical="top")
-FMT_R = 'R$ #,##0.00'
-FMT_P = '0.0%'
+# Formatação da OM (Arial 12, preto, borda fina, quebra de linha): uma fonte só,
+# a do srp_main — o MCP vai aos mesmos autos que as demais planilhas.
+FMT_R = sm.FMT_R
+FMT_P = sm.FMT_P
+FMT_INT = '0'
 MARCA_GRUPO = "▶"
 
 # (chave, título, largura, formato)
@@ -42,7 +39,7 @@ COLUNAS = [
     ("loja", "LOJA", 18, None),
     ("link", "LINK", 40, None),
     ("data_web", "DATA WEB", 12, None),
-    ("overprice", "OVERPRICE (%)", 13, None),
+    ("overprice", "OVERPRICE (%)", 13, FMT_INT),
     ("motivo", "MOTIVO", 24, None),
     ("alvo", "PREÇO-ALVO (R$)", 15, FMT_R),
     ("un_otm", "UN OTIM.", 10, None),
@@ -59,13 +56,7 @@ OVERPRICE_PADRAO = 30
 
 
 def _cel(ws, linha, col, valor, negrito=False, fmt=None):
-    c = ws.cell(linha, col, valor)
-    c.font = FB if negrito else F
-    c.border = BORDA
-    c.alignment = QUEBRA
-    if fmt:
-        c.number_format = fmt
-    return c
+    return sm.cel(ws, linha, col, valor, font=sm.F12b if negrito else sm.F12, fmt=fmt)
 
 
 def _aba_itens(wb, processados):
@@ -81,18 +72,41 @@ def _aba_itens(wb, processados):
     return ws
 
 
+def _reais(valor):
+    return "R$ " + f"{valor:,.2f}".replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def _obs_do_item(p):
+    """
+    OBS reúne o que explica o item sem afirmar preço: a nota da identificação, a
+    conversão de embalagem (é ela que justifica 250 un → 25 cx) e, quando existe,
+    a referência do catálogo local — pista para a pesquisa, nunca preço de loja.
+    """
+    partes = [p.get("obs"), p.get("conversao")]
+    if p.get("vmerc"):
+        partes.append(f"referência do catálogo local: {_reais(p['vmerc'])} "
+                      "— confirmar na internet")
+    return " | ".join(x.strip() for x in partes if x and str(x).strip()) or None
+
+
+def _un_do_pedido(p):
+    """UN da coluna QTD é a unidade em que o setor pediu: 'UN' quando houve otimização."""
+    return p.get("un") if p.get("qtd_emb") == 1 else "UN"
+
+
 def _escrever_item(ws, linha, p):
+    # PREÇO WEB, LOJA, LINK e DATA WEB nascem vazios: quem os preenche é a etapa
+    # da pesquisa, sempre com link (spec: "Nada de chute").
     valores = {
         "num": p["num"],
         "desc_pedido": p.get("entrada_original") or p.get("produto"),
         "desc_tr": p.get("desc_tecnica"),
-        "un": p.get("un"),
-        "qtd": p.get("qtd"),
-        "preco_web": p.get("vmerc"),
+        "un": _un_do_pedido(p),
+        "qtd": p.get("qtd_sol"),
         "overprice": OVERPRICE_PADRAO,
         "un_otm": p.get("un"),
         "qtd_otm": p.get("qtd_otm"),
-        "obs": p.get("obs"),
+        "obs": _obs_do_item(p),
     }
     for chave, _titulo, _largura, fmt in COLUNAS:
         _cel(ws, linha, IDX[chave], valores.get(chave), fmt=fmt)
@@ -113,7 +127,7 @@ def _formula_delta(ws, linha):
     alvo = f"{get_column_letter(IDX['alvo'])}{linha}"
     med = f"{get_column_letter(IDX['mediana'])}{linha}"
     c = ws.cell(linha, IDX["delta"])
-    c.value = f'=IF(OR({med}="",{alvo}=""),"",{med}/{alvo}-1)'
+    c.value = f'=IFERROR(IF(OR({med}="",{alvo}=""),"",{med}/{alvo}-1),"")'
     c.number_format = FMT_P
 
 
@@ -127,7 +141,7 @@ CAMPOS_PROCESSO = [
     ("RESPONSÁVEL", "responsavel", ""),
     ("CPF COMPARTILHAMENTO", "cpf", ""),
     ("ITEM DO PCA", "item_pca", ""),
-    ("OM", "om", None),                 # None = vem do CMASM
+    ("OM", "om", None),                 # None = vem de docs_processo.CMASM
     ("UASG", "uasg", None),
     ("LOCAL DE ENTREGA", "local_entrega", None),
     ("FORO", "foro", None),
@@ -135,11 +149,6 @@ CAMPOS_PROCESSO = [
     ("APROVADO EM", "aprovado_em", ""),
     ("ASSINATURA ITENS", "assinatura_itens", ""),
 ]
-PADROES_OM = {"om": "Centro de Mísseis e Armas Submarinas Almirante Luiz Antonio Pinto de Neves",
-              "uasg": "744030",
-              "local_entrega": "Ilha do Engenho, s/nº, Porto Velho, São Gonçalo/RJ, "
-                               "de segunda a sexta-feira, das 9h às 15h",
-              "foro": "Justiça Federal, Seção Judiciária do Rio de Janeiro"}
 
 
 def _aba_processo(wb, processo):
@@ -149,7 +158,7 @@ def _aba_processo(wb, processo):
     for i, (rotulo, chave, padrao) in enumerate(CAMPOS_PROCESSO, 1):
         valor = processo.get(chave)
         if valor in (None, ""):
-            valor = PADROES_OM.get(chave, padrao if padrao is not None else "")
+            valor = dp.CMASM.get(chave, padrao if padrao is not None else "")
         _cel(ws, i, 1, rotulo, negrito=True)
         _cel(ws, i, 2, valor)
     return ws

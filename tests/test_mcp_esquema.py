@@ -66,3 +66,100 @@ def test_campos_do_processo_ficam_vazios_e_nao_inventados(tmp_path):
     dados = {ws.cell(l, 1).value: ws.cell(l, 2).value for l in range(1, ws.max_row + 1)}
     assert dados["NUP"] in (None, "")
     assert dados["CPF COMPARTILHAMENTO"] in (None, "")
+
+
+# ─── O MCP nasce sem preço inventado (spec: "Nada de chute") ─────────────────
+
+def test_preco_alvo_e_formula_viva(tmp_path):
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 2, "entrada": "fita isolante"}])
+    ws = openpyxl.load_workbook(arq)["ITENS"]
+    assert str(ws.cell(2, mp.IDX["alvo"]).value).startswith("=")
+
+
+def test_colunas_da_pesquisa_nascem_vazias(tmp_path):
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 2, "entrada": "fita isolante"}])
+    ws = openpyxl.load_workbook(arq)["ITENS"]
+    for chave in ("catmat", "mediana", "loja", "link", "preco_web"):
+        assert ws.cell(2, mp.IDX[chave]).value in (None, ""), chave
+
+
+def test_preco_de_catalogo_vira_pista_em_obs(tmp_path):
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 2, "entrada": "fita isolante"}])
+    ws = openpyxl.load_workbook(arq)["ITENS"]
+    obs = str(ws.cell(2, mp.IDX["obs"]).value or "")
+    assert "catálogo local" in obs and "confirmar na internet" in obs
+
+
+# ─── A quantidade solicitada não some (spec: "UN, QTD — quantidade solicitada") ─
+
+def test_qtd_traz_o_solicitado_e_qtd_otim_o_otimizado(tmp_path):
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 250, "entrada": "fita isolante"}])
+    ws = openpyxl.load_workbook(arq)["ITENS"]
+    assert ws.cell(2, mp.IDX["qtd"]).value == 250
+    assert ws.cell(2, mp.IDX["qtd_otm"]).value < 250
+    assert ws.cell(2, mp.IDX["un"]).value == "UN"
+    obs = str(ws.cell(2, mp.IDX["obs"]).value or "")
+    assert "Setor pediu 250 un" in obs
+
+
+def test_sem_otimizacao_qtd_e_qtd_otim_coincidem(tmp_path):
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 3, "entrada": "notebook dell"}])
+    ws = openpyxl.load_workbook(arq)["ITENS"]
+    assert ws.cell(2, mp.IDX["qtd"]).value == 3
+    assert ws.cell(2, mp.IDX["qtd_otm"]).value == 3
+    assert ws.cell(2, mp.IDX["un"]).value == ws.cell(2, mp.IDX["un_otm"]).value
+
+
+# ─── Dados da OM vêm de docs_processo.CMASM (fonte única) ────────────────────
+
+def test_dados_da_om_vem_de_docs_processo(tmp_path):
+    import docs_processo as dp
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 1, "entrada": "fita isolante"}])
+    ws = openpyxl.load_workbook(arq)["PROCESSO"]
+    dados = {ws.cell(l, 1).value: ws.cell(l, 2).value for l in range(1, ws.max_row + 1)}
+    assert dados["OM"] == dp.CMASM["om"]
+    assert dados["UASG"] == dp.CMASM["uasg"]
+    assert dados["LOCAL DE ENTREGA"] == dp.CMASM["local_entrega"]
+    assert dados["FORO"] == dp.CMASM["foro"]
+    assert not hasattr(mp, "PADROES_OM")
+
+
+# ─── Acertos de planilha ─────────────────────────────────────────────────────
+
+def test_delta_protegido_por_iferror(tmp_path):
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 1, "entrada": "fita isolante"}])
+    ws = openpyxl.load_workbook(arq)["ITENS"]
+    assert "IFERROR" in str(ws.cell(2, mp.IDX["delta"]).value)
+
+
+def test_overprice_tem_formato_numerico(tmp_path):
+    arq = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(arq), [{"qtd_sol": 1, "entrada": "fita isolante"}])
+    ws = openpyxl.load_workbook(arq)["ITENS"]
+    assert ws.cell(2, mp.IDX["overprice"]).number_format == "0"
+
+
+# ─── Porta de entrada: quantidade inválida é recusada com nome do item ───────
+
+def test_ler_pedido_lista_recusa_qtd_nula():
+    import srp_main as sm
+    with pytest.raises(ValueError, match="fita isolante"):
+        sm.ler_pedido_lista([{"qtd_sol": None, "entrada": "fita isolante"}])
+
+
+def test_ler_pedido_lista_recusa_qtd_nao_numerica():
+    import srp_main as sm
+    with pytest.raises(ValueError, match="parafuso"):
+        sm.ler_pedido_lista([{"qtd_sol": "dois", "entrada": "parafuso"}])
+
+
+def test_ler_pedido_lista_coage_qtd_textual_valida():
+    import srp_main as sm
+    assert sm.ler_pedido_lista([{"qtd_sol": "10", "entrada": "parafuso"}])[0]["qtd_sol"] == 10

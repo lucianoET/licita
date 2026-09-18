@@ -543,13 +543,26 @@ def ler_pedido_txt(arquivo):
     return itens
 
 def ler_pedido_lista(lista_raw):
-    """Recebe lista Python de dicts {qtd_sol, entrada} ou strings."""
+    """
+    Recebe lista Python de dicts {qtd_sol, entrada} ou strings.
+
+    Porta de entrada do pedido: a quantidade é coagida a inteiro aqui. Quantidade
+    ausente ou não numérica é recusada nomeando a entrada — melhor do que estourar
+    lá dentro da otimização de embalagem sem dizer de que item se trata.
+    """
     itens = []
-    for item in lista_raw:
-        if isinstance(item, dict):
-            itens.append({"qtd_sol": item.get("qtd_sol", 1), "entrada": str(item.get("entrada", ""))})
-        else:
+    for i, item in enumerate(lista_raw, 1):
+        if not isinstance(item, dict):
             itens.append({"qtd_sol": 1, "entrada": str(item)})
+            continue
+        entrada = str(item.get("entrada", ""))
+        bruta = item.get("qtd_sol", 1)
+        try:
+            qtd = int(float(str(bruta)))
+        except (TypeError, ValueError):
+            raise ValueError(f"item {i} ({entrada or 'sem descrição'}): quantidade "
+                             f"inválida ({bruta!r}) — informe um número inteiro")
+        itens.append({"qtd_sol": qtd, "entrada": entrada})
     return itens
 
 # ─────────────────────────────────────────────────────────────────────────────

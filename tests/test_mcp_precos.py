@@ -76,3 +76,57 @@ def test_item_com_preco_web_nao_e_pesquisado(arquivo):
     vistos = []
     mp.alvo_pela_pesquisa(arquivo, buscador=lambda texto, **k: vistos.append(texto) or [])
     assert all("fita" not in t.lower() for t in vistos)
+
+
+def _mediana(texto, **kwargs):
+    return [{"precoUnitario": p, "forma": "SISRP"} for p in (9.0, 10.0, 11.0)]
+
+
+def test_linha_com_alvo_da_mediana_nao_exibe_overprice(arquivo):
+    """
+    A mediana é preço público praticado e vira o alvo SEM overprice. Se a linha
+    continuar exibindo OVERPRICE 30 ao lado de PREÇO WEB vazio e PREÇO-ALVO 10,00,
+    nenhuma conta com as colunas visíveis chega a esse alvo — e é pelas colunas
+    visíveis que o auditor lê a planilha. Pior: trocar 30 por 50 nessa linha não
+    muda nada e não avisa ninguém. Overprice e motivo saem da linha da mediana.
+    """
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].cell(2, mp.IDX["motivo"], "frete para Natal")
+    wb.save(arquivo)
+
+    mp.alvo_pela_pesquisa(arquivo, buscador=_mediana)
+
+    ws = openpyxl.load_workbook(arquivo)["ITENS"]
+    assert ws.cell(2, mp.IDX["alvo"]).value == 10.0
+    assert ws.cell(2, mp.IDX["overprice"]).value in (None, "")
+    assert ws.cell(2, mp.IDX["motivo"]).value in (None, "")
+
+
+def test_preco_de_loja_na_linha_da_mediana_devolve_overprice_padrao_e_formula(arquivo):
+    """
+    O alvo da mediana sai quando o preço de loja chega; com ele tem de voltar o
+    overprice padrão, senão a fórmula viva calcula preço x (1 + vazio) = preço
+    enquanto a leitura aplica os 30% — planilha e autos diriam números diferentes.
+    """
+    mp.alvo_pela_pesquisa(arquivo, buscador=_mediana)
+    mp.aplicar_precos_web(arquivo, {1: {"preco": 20.0, "loja": "L", "link": "https://l/1"}})
+
+    ws = openpyxl.load_workbook(arquivo)["ITENS"]
+    assert ws.cell(2, mp.IDX["overprice"]).value == mp.OVERPRICE_PADRAO
+    assert str(ws.cell(2, mp.IDX["alvo"]).value).startswith("=")
+    assert mp.ler_mcp(arquivo)["itens"][0]["alvo"] == 26.0          # 20,00 x 1,30
+
+
+def test_preco_digitado_a_mao_na_linha_da_mediana_tambem_devolve_o_overprice(arquivo):
+    """Mesmo caso pela via do LibreOffice: aprovar() reconcilia a linha."""
+    mp.alvo_pela_pesquisa(arquivo, buscador=_mediana)
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].cell(2, mp.IDX["preco_web"], 20.0)
+    wb.save(arquivo)
+
+    mp.aplicar_precos_web(arquivo, {2: {"preco": 5.0, "loja": "L", "link": "https://l/2"}})
+    mp.aprovar(arquivo)
+
+    ws = openpyxl.load_workbook(arquivo)["ITENS"]
+    assert ws.cell(2, mp.IDX["overprice"]).value == mp.OVERPRICE_PADRAO
+    assert mp.ler_mcp(arquivo)["itens"][0]["alvo"] == 26.0

@@ -134,6 +134,19 @@ def _formula_alvo(ws, linha):
     c.number_format = FMT_R
 
 
+def _restaurar_overprice_padrao(ws, linha, item):
+    """
+    Linha que teve o alvo pela mediana ficou sem OVERPRICE. Chegando o preço de loja,
+    o alvo volta a ser preço x (1 + overprice%): sem overprice a fórmula calcularia
+    preço x (1 + vazio) = preço, enquanto ler_mcp aplica os 30% do padrão — planilha
+    e autos afirmariam números diferentes. Devolve o padrão; True se mexeu.
+    """
+    if item["overprice"] is not None:
+        return False
+    _cel(ws, linha, IDX["overprice"], OVERPRICE_PADRAO, fmt=FMT_INT)
+    return True
+
+
 def _formula_delta(ws, linha):
     alvo = f"{get_column_letter(IDX['alvo'])}{linha}"
     med = f"{get_column_letter(IDX['mediana'])}{linha}"
@@ -283,6 +296,7 @@ def aplicar_precos_web(caminho, precos):
                 _apagar(ws, linha, IDX["loja"])     # loja velha ao lado do preço novo mente
             _cel(ws, linha, IDX["link"], dado.get("link"))
             _cel(ws, linha, IDX["data_web"], dado.get("data") or hoje)
+            _restaurar_overprice_padrao(ws, linha, item)
             _formula_alvo(ws, linha)
             _apagar(ws, linha, IDX["status"])       # o PENDENTE da pesquisa acabou aqui
         elif item["preco_web"] is None and item["alvo"] is None:
@@ -316,6 +330,10 @@ def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
         est = pa.estatisticas(fontes) if fontes else None
         if est and est.get("mediana_bruta"):
             _cel(ws, linha, IDX["alvo"], round(est["mediana_bruta"], 2), fmt=FMT_R)
+            # A mediana é o alvo inteiro: OVERPRICE e MOTIVO nesta linha não entram em
+            # conta nenhuma e mentem para quem lê as colunas visíveis. Saem da linha.
+            _apagar(ws, linha, IDX["overprice"])
+            _apagar(ws, linha, IDX["motivo"])
             _cel(ws, linha, IDX["status"], STATUS_ALVO_PESQUISA)
             _cel(ws, linha, IDX["obs"],
                  (item["obs"] + " | " if item["obs"] else "") + _obs_mediana(len(fontes)))
@@ -450,6 +468,7 @@ def _reconciliar_linhas_com_preco_web(caminho):
         if not (isinstance(atual, str) and atual.startswith("=")):
             _formula_alvo(ws, linha)
             mudou = True
+        mudou = _restaurar_overprice_padrao(ws, linha, item) or mudou
         mudou = _limpar_rastro_da_pesquisa(ws, linha, item) or mudou
     if mudou:
         wb.save(caminho)

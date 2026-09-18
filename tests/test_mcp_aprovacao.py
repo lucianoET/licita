@@ -236,3 +236,46 @@ def test_preco_digitado_a_mao_desfaz_o_pendente_e_deixa_o_aviso_do_link(tmp_path
     assert dados["itens"][0]["alvo"] == 19.5                        # 15,00 x 1,30
     avisos = [p for p in mp.validar_mcp(dados) if p["nivel"] == "AVISO"]
     assert any("sem link" in p["msg"] for p in avisos)
+
+
+def test_carimbo_vai_pelo_rotulo_mesmo_com_linha_inserida_na_aba_processo(pronto):
+    """
+    O usuário insere uma linha no topo da aba PROCESSO (um título, por exemplo) e
+    todos os campos descem uma linha. A leitura sempre foi por rótulo; a gravação
+    do carimbo ia por posição fixa da constante CAMPOS_PROCESSO. O resultado era
+    silencioso e grave: STATUS, APROVADO EM e ASSINATURA caíam um campo acima —
+    "APROVADO" por cima do FORO, que vai para o TR — e conferir_aprovacao passava a
+    recusar um MCP recém-aprovado. Gravar é por rótulo, como ler.
+    """
+    import docs_processo as dp
+
+    wb = openpyxl.load_workbook(pronto)
+    ws = wb["PROCESSO"]
+    ws.insert_rows(1)
+    ws.cell(1, 1, "MAPA COMPARATIVO DE PREÇOS")
+    wb.save(pronto)
+
+    mp.aprovar(pronto)
+
+    ws = openpyxl.load_workbook(pronto)["PROCESSO"]
+    campos = {ws.cell(l, 1).value: ws.cell(l, 2).value for l in range(1, ws.max_row + 1)}
+    assert campos["STATUS"] == "APROVADO"
+    assert campos["APROVADO EM"] and ":" in str(campos["APROVADO EM"])
+    assert len(str(campos["ASSINATURA ITENS"])) == 16
+    assert campos["FORO"] == dp.CMASM["foro"]
+
+    ok, msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
+    assert ok is True, msg
+
+
+def test_carimbo_recusa_aba_processo_sem_o_rotulo_do_campo(pronto):
+    """Rótulo apagado: erro dizendo qual campo faltou, nunca escrita por posição."""
+    wb = openpyxl.load_workbook(pronto)
+    ws = wb["PROCESSO"]
+    for l in range(1, ws.max_row + 1):
+        if ws.cell(l, 1).value == "ASSINATURA ITENS":
+            ws.cell(l, 1).value = None
+    wb.save(pronto)
+
+    with pytest.raises(ValueError, match="ASSINATURA ITENS"):
+        mp.aprovar(pronto)

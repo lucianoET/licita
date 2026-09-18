@@ -374,12 +374,25 @@ def assinatura_itens(itens):
 
 
 def _gravar_processo(caminho, valores):
+    """
+    Grava na aba PROCESSO procurando o RÓTULO na coluna A — nunca pela posição do
+    campo em CAMPOS_PROCESSO. O usuário insere linhas na aba (um título no topo,
+    por exemplo) e a posição deixa de valer, enquanto a leitura sempre foi por
+    rótulo: gravar por posição escrevia o carimbo um campo acima, apagando em
+    silêncio o FORO, que vai para o TR. Rótulo ausente é erro, não chute.
+    """
     wb = load_workbook(caminho)
     ws = wb["PROCESSO"]
-    por_rotulo = {rotulo: i for i, (rotulo, _c, _p) in enumerate(CAMPOS_PROCESSO, 1)}
+    linha_do_rotulo = {_texto(ws.cell(lin, 1).value): lin
+                       for lin in range(1, ws.max_row + 1)}
     chave_para_rotulo = {chave: rotulo for rotulo, chave, _p in CAMPOS_PROCESSO}
     for chave, valor in valores.items():
-        _cel(ws, por_rotulo[chave_para_rotulo[chave]], 2, valor)
+        rotulo = chave_para_rotulo[chave]
+        linha = linha_do_rotulo.get(rotulo)
+        if linha is None:
+            raise ValueError(f"aba PROCESSO sem o campo '{rotulo}': restaure o rótulo "
+                             "na coluna A antes de aprovar")
+        _cel(ws, linha, 2, valor)
     wb.save(caminho)
 
 

@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 3
 current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 status: executing
-stopped_at: "PRECO-01/03/04/05 concluídos; resta PRECO-02, bloqueado pelo token do Portal da Transparência"
+stopped_at: "Fase 3 concluída (PRECO-02 descartado com justificativa). Próximo: dívidas abertas da planilha e do alerta de CATMAT compartilhada"
 last_updated: "2026-09-18T12:00:00.000Z"
 last_activity: 2026-09-18
-last_activity_desc: PRECO-01 (busca textual no PNCP) e correção da faixa da mediana composta
+last_activity_desc: Fase 3 fechada — PRECO-02 descartado; planilha passa a Arial 12 preto
 progress:
   total_phases: 4
   completed_phases: 3
@@ -100,6 +100,8 @@ Recent decisions affecting current work:
 - [2026-09-18]: PRECO-04 — adesões por item (modulo-arp/5) com os limites do art. 86 (50% por órgão, 200% no total). Na UASG 744030/2024: 144 itens com carona, R$656.439,79 aderidos, 1 estouro real de 60% (ata 00605/2024 item 00063).
 - [2026-09-18]: Estrutura do ETP conferida contra ETP real do ETP Digital (41/2026): entra `area_requisitante` (campo 3), títulos passam a ser os da tela e a numeração dos blocos começa em 2 (campo 1 = Informações Básicas, do sistema).
 - [2026-09-18]: Estrutura do TR corrigida contra documento real assinado (modelo CGU/AGU DEZ/2025): sanções é a seção 7 e obrigatória, entra DISPOSIÇÕES FINAIS, garantia vira subtítulo de MODELO DE EXECUÇÃO e obrigações das partes saem do corpo para o anexo.
+- [2026-09-18]: PRECO-02 (NFe do Portal da Transparência) descartado. A IN 65/2021, art. 5º, §1º manda priorizar os incisos I e II (mediana de sistemas oficiais e contratações similares); a NFe é o inciso V. Somado a isso, a API do Transparência não busca NF por produto — só por órgão/emitente/chave. Com painel + contratações + busca textual no PNCP, a NFe não acrescenta defensabilidade.
+- [2026-09-18]: Planilha do processo passa a Arial 12 preto, sem cor: alerta se marca por negrito e pelo prefixo "ALERTA:" (mesmo padrão do DFD/ETP/TR).
 - [2026-09-18]: PRECO-01 — busca textual no PNCP como última fonte quando a CATMAT não devolve preço. No pedido_exemplo a pesquisa passou de 5/7 para 7/7 itens com mediana. Cache por TERMO, não por CATMAT.
 - [2026-09-18]: `compor_mediana` não compõe mais com fonte fora da faixa de 0,33 a 3x o alvo (antes voltava a usar todos os preços quando sobrava menos de duas na faixa). Sem fonte comparável não há mediana — e o alerta diz que a CATMAT não sustenta o alvo.
 - [2026-09-18]: PRECO-03 — SICAF conferido só das fontes que compõem a mediana (o painel devolve até 100 fontes por item); fornecedor sem cadastro ativo vira alerta, nunca descarte automático.
@@ -109,7 +111,6 @@ Recent decisions affecting current work:
 ### Pending Todos
 
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
-- Planilha do srp_main ainda usa Calibri e fonte vermelha de alerta — avaliar alinhar a Arial/preto se for anexada ao processo
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar
 - Ampliar MARCAS_CONHECIDAS com as marcas recorrentes dos processos
 - Rever a identificação de itens do `pedido_exemplo`: 4 itens caem na CATMAT genérica 322027 (a auditoria agora acusa)

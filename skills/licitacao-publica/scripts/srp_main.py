@@ -680,10 +680,15 @@ def processar_pedido(itens_brutos):
 # GERAÇÃO DA PLANILHA XLSX
 # ─────────────────────────────────────────────────────────────────────────────
 
-F12  = Font(name="Calibri", size=12, color="000000")
-F12b = Font(name="Calibri", size=12, bold=True, color="000000")
-F11i = Font(name="Calibri", size=11, italic=True, color="000000")
-FALERTA = Font(name="Calibri", size=11, color="CC0000")
+# Padrão da OM (mesmo do DFD/ETP/TR): Arial 12, cor preta, sem preenchimento.
+# A planilha é anexada aos autos — alerta se marca por NEGRITO e pelo prefixo
+# "ALERTA:", nunca por cor (o texto é copiado para o Compras.gov, que ignora
+# formatação, e a impressão em preto e branco perde a cor).
+FONTE_PADRAO, TAMANHO_PADRAO = "Arial", 12
+F12  = Font(name=FONTE_PADRAO, size=TAMANHO_PADRAO, color="000000")
+F12b = Font(name=FONTE_PADRAO, size=TAMANHO_PADRAO, bold=True, color="000000")
+F11i = Font(name=FONTE_PADRAO, size=TAMANHO_PADRAO, italic=True, color="000000")
+FALERTA = Font(name=FONTE_PADRAO, size=TAMANHO_PADRAO, bold=True, color="000000")
 bdr = Side(style="thin", color="000000")
 BDR = Border(left=bdr, right=bdr, top=bdr, bottom=bdr)
 WRAP = Alignment(wrap_text=True, vertical="top")

@@ -100,7 +100,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] PRECO-04 — adesões de ARP por item (limites do art. 86 conferidos)
 - [x] PRECO-03 — situação SICAF do fornecedor das fontes da mediana
 - [x] PRECO-01 — busca textual PNCP (contrato mapeado ao vivo + fallback para o scan)
-- [ ] PRECO-02 — NFe do Portal da Transparência (bloqueado: token)
+- [~] PRECO-02 — NFe do Portal da Transparência — **descartado** (IN 65/2021, art. 5º, §1º: prioridade é dos incisos I e II; a NFe é o inciso V, e a API do Transparência não busca por produto. Com mediana do painel + contratações + busca textual no PNCP, não acrescenta defensabilidade)
 
 ## Progress
 

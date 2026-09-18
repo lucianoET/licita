@@ -163,3 +163,68 @@ def test_ler_pedido_lista_recusa_qtd_nao_numerica():
 def test_ler_pedido_lista_coage_qtd_textual_valida():
     import srp_main as sm
     assert sm.ler_pedido_lista([{"qtd_sol": "10", "entrada": "parafuso"}])[0]["qtd_sol"] == 10
+
+
+# ─── --novo não destrói um MCP que já existe ─────────────────────────────────
+
+def _pedido_txt(tmp_path):
+    arq = tmp_path / "pedido.txt"
+    arq.write_text("2 fita isolante\n", encoding="utf-8")
+    return str(arq)
+
+
+def test_criar_mcp_recusa_sobrescrever_arquivo_existente(tmp_path):
+    """
+    --novo apontado para o arquivo errado apagava semanas de edição, o NUP e o
+    carimbo de aprovação, e ainda saía com sucesso. Arquivo existente é recusa.
+    """
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 1, "entrada": "fita isolante"}],
+                 processo={"nup": "63125.000484/2026-48"})
+
+    with pytest.raises(ValueError, match="já existe"):
+        mp.criar_mcp(arq, [{"qtd_sol": 9, "entrada": "parafuso m6 inox"}])
+
+    dados = mp.ler_mcp(arq)
+    assert dados["processo"]["nup"] == "63125.000484/2026-48"
+    assert dados["itens"][0]["qtd"] == 1
+
+
+def test_criar_mcp_com_forcar_recria_do_zero(tmp_path):
+    """O caso deliberado continua possível, mas tem de ser dito com todas as letras."""
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 1, "entrada": "fita isolante"}],
+                 processo={"nup": "63125.000484/2026-48"})
+
+    mp.criar_mcp(arq, [{"qtd_sol": 9, "entrada": "parafuso m6 inox"}], forcar=True)
+
+    dados = mp.ler_mcp(arq)
+    assert dados["itens"][0]["qtd"] == 9
+    assert dados["processo"]["nup"] in (None, "")
+
+
+def test_cli_novo_sobre_arquivo_existente_falha_e_nao_toca_no_arquivo(tmp_path, monkeypatch,
+                                                                     capsys):
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 1, "entrada": "fita isolante"}],
+                 processo={"nup": "63125.000484/2026-48"})
+
+    monkeypatch.setattr("sys.argv", ["mcp_processo.py", "--arquivo", arq,
+                                     "--novo", _pedido_txt(tmp_path)])
+    with pytest.raises(SystemExit) as saida:
+        mp.main()
+    assert saida.value.code == 1
+    assert "--forcar" in capsys.readouterr().err
+    assert mp.ler_mcp(arq)["processo"]["nup"] == "63125.000484/2026-48"
+
+
+def test_cli_novo_com_forcar_recria(tmp_path, monkeypatch, capsys):
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 5, "entrada": "parafuso m6 inox"}],
+                 processo={"nup": "63125.000484/2026-48"})
+
+    monkeypatch.setattr("sys.argv", ["mcp_processo.py", "--arquivo", arq,
+                                     "--novo", _pedido_txt(tmp_path), "--forcar"])
+    mp.main()
+    assert "criado" in capsys.readouterr().out
+    assert mp.ler_mcp(arq)["processo"]["nup"] in (None, "")

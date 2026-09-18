@@ -504,8 +504,18 @@ def conferir_aprovacao(dados):
     return True, ""
 
 
-def criar_mcp(caminho, itens_brutos, processo=None):
-    """Cria o MCP a partir do pedido. itens_brutos: [{qtd_sol, entrada}]."""
+def criar_mcp(caminho, itens_brutos, processo=None, forcar=False):
+    """
+    Cria o MCP a partir do pedido. itens_brutos: [{qtd_sol, entrada}].
+
+    Arquivo existente é recusado: criar por cima apagaria o NUP, as descrições
+    trabalhadas, os preços com link e o carimbo de aprovação — e o comando sairia
+    com sucesso, sem sinal nenhum. Recriar de propósito exige forcar=True.
+    """
+    if os.path.exists(caminho) and not forcar:
+        raise ValueError(f"já existe um MCP em {caminho}: criar por cima apagaria as "
+                         "edições, o NUP e o carimbo de aprovação. Escolha outro nome "
+                         "de arquivo ou repita com --forcar para recriar do zero")
     processados = sm.processar_pedido(sm.ler_pedido_lista(itens_brutos))
     wb = Workbook()
     wb.remove(wb.active)
@@ -522,6 +532,8 @@ def main():
     ap.add_argument("--novo", metavar="PEDIDO", help="cria o MCP a partir de um pedido .txt")
     ap.add_argument("--pesquisa", action="store_true",
                     help="busca alvo no PNCP para os itens sem preço de loja")
+    ap.add_argument("--forcar", action="store_true",
+                    help="com --novo, recria mesmo havendo arquivo (apaga o MCP atual)")
     ap.add_argument("--aprovar", action="store_true", help="valida e carimba a aprovação")
     ap.add_argument("--status", action="store_true",
                     help="estado, itens pendentes e pendências (é o que sai por padrão "
@@ -529,7 +541,11 @@ def main():
     a = ap.parse_args()
 
     if a.novo:
-        criar_mcp(a.arquivo, sm.ler_pedido_txt(a.novo))
+        try:
+            criar_mcp(a.arquivo, sm.ler_pedido_txt(a.novo), forcar=a.forcar)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            raise SystemExit(1)
         print(f"MCP criado: {a.arquivo}")
         return
     if a.pesquisa:

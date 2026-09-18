@@ -61,6 +61,15 @@ def _cel(ws, linha, col, valor, negrito=False, fmt=None):
     return sm.cel(ws, linha, col, valor, font=sm.F12b if negrito else sm.F12, fmt=fmt)
 
 
+def _apagar(ws, linha, col):
+    """
+    Esvazia a célula. Existe porque `_cel(ws, l, c, None)` NÃO apaga nada: o
+    ws.cell(row, col, value=None) do openpyxl ignora o None e mantém o conteúdo
+    anterior. Para limpar coluna de linha já gravada, use esta função — nunca _cel.
+    """
+    ws.cell(linha, col).value = None
+
+
 def _aba_itens(wb, processados):
     ws = wb.create_sheet("ITENS")
     for chave, titulo, largura, _fmt in COLUNAS:
@@ -268,11 +277,14 @@ def aplicar_precos_web(caminho, precos):
         dado = precos.get(item["num"])
         if dado:
             _cel(ws, linha, IDX["preco_web"], float(dado["preco"]), fmt=FMT_R)
-            _cel(ws, linha, IDX["loja"], dado.get("loja"))
+            if dado.get("loja"):
+                _cel(ws, linha, IDX["loja"], dado["loja"])
+            else:
+                _apagar(ws, linha, IDX["loja"])     # loja velha ao lado do preço novo mente
             _cel(ws, linha, IDX["link"], dado.get("link"))
             _cel(ws, linha, IDX["data_web"], dado.get("data") or hoje)
             _formula_alvo(ws, linha)
-            _cel(ws, linha, IDX["status"], None)
+            _apagar(ws, linha, IDX["status"])       # o PENDENTE da pesquisa acabou aqui
         elif item["preco_web"] is None and item["alvo"] is None:
             _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
     wb.save(caminho)
@@ -369,11 +381,6 @@ def _gravar_processo(caminho, valores):
     for chave, valor in valores.items():
         _cel(ws, por_rotulo[chave_para_rotulo[chave]], 2, valor)
     wb.save(caminho)
-
-
-def _apagar(ws, linha, col):
-    """Esvazia a célula: openpyxl ignora valor None em ws.cell(linha, col, None)."""
-    ws.cell(linha, col).value = None
 
 
 def _obs_sem_mediana(obs):

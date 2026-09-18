@@ -184,3 +184,30 @@ def test_preco_de_loja_apaga_o_status_e_a_obs_da_pesquisa(tmp_path):
     item = mp.ler_mcp(arq)["itens"][0]
     assert item["status"] is None
     assert item["obs"] == "caixa com 10 un"
+
+
+def test_pendente_que_recebe_preco_de_loja_volta_a_poder_ser_aprovado(tmp_path):
+    """
+    Ciclo completo do item que a pesquisa não achou: pesquisa sem fontes carimba
+    PENDENTE, o preço de loja chega depois e o carimbo tem de sair. Enquanto o
+    STATUS PENDENTE sobrevivia ao preço, o item ficava impossível de aprovar e a
+    planilha ia aos autos afirmando "sem preço de loja" havendo preço e link.
+    """
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 2, "entrada": "fita isolante"}])
+    mp.alvo_pela_pesquisa(arq, buscador=lambda texto, **k: [])      # nenhuma fonte
+    assert mp.ler_mcp(arq)["itens"][0]["status"] == mp.STATUS_PENDENTE
+
+    mp.aplicar_precos_web(arq, {1: {"preco": 12.90, "loja": "L1", "link": "https://l/1"}})
+    assert mp.ler_mcp(arq)["itens"][0]["status"] is None
+
+    mp.aprovar(arq)
+    assert mp.ler_mcp(arq)["processo"]["status"] == "APROVADO"
+
+
+def test_preco_novo_sem_loja_nao_herda_a_loja_antiga(pronto):
+    """LOJA integra a assinatura: deixar a loja velha ao lado do preço novo faria
+    os autos apontarem para quem não vendeu aquele preço."""
+    mp.aplicar_precos_web(pronto, {1: {"preco": 19.90, "link": "https://l/9"}})
+    item = mp.ler_mcp(pronto)["itens"][0]
+    assert item["link"] == "https://l/9" and item["loja"] is None

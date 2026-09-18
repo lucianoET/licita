@@ -62,3 +62,65 @@ def test_descricao_do_tr_vazia_bloqueia(pronto):
     _editar(pronto, 2, "desc_tr", None)
     erros = [p for p in mp.validar_mcp(mp.ler_mcp(pronto)) if p["nivel"] == "ERRO"]
     assert any("descrição" in p["msg"].lower() for p in erros)
+
+
+def test_aprovar_carimba_status_data_e_assinatura(pronto):
+    mp.aprovar(pronto)
+    proc = mp.ler_mcp(pronto)["processo"]
+    assert proc["status"] == "APROVADO"
+    assert proc["aprovado_em"] and len(proc["assinatura_itens"]) == 16
+
+
+def test_aprovar_com_erro_nao_carimba(pronto):
+    _editar(pronto, 2, "qtd", None)
+    with pytest.raises(ValueError, match="quantidade"):
+        mp.aprovar(pronto)
+    assert mp.ler_mcp(pronto)["processo"]["status"] == "RASCUNHO"
+
+
+def test_conferir_aprovacao_aceita_arquivo_intacto(pronto):
+    mp.aprovar(pronto)
+    ok, msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
+    assert ok is True and msg == ""
+
+
+def test_alteracao_depois_do_carimbo_e_detectada(pronto):
+    mp.aprovar(pronto)
+    _editar(pronto, 2, "qtd", 99)
+    ok, msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
+    assert ok is False and "alterado" in msg.lower()
+
+
+def test_editar_obs_depois_do_carimbo_nao_invalida(pronto):
+    mp.aprovar(pronto)
+    _editar(pronto, 2, "obs", "conferido com o requisitante")
+    ok, _msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
+    assert ok is True
+
+
+def test_mcp_nao_aprovado_e_recusado(pronto):
+    ok, msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
+    assert ok is False and "não foi aprovado" in msg.lower()
+
+
+def test_aprovar_restaura_a_formula_do_alvo_quando_ha_preco_web(tmp_path):
+    """
+    A cascata da pesquisa grava o alvo como literal. Se depois o usuário digitar o
+    PREÇO WEB à mão, aquele literal não recalcula: a planilha continua mostrando a
+    mediana antiga enquanto a leitura já devolve o alvo novo. O usuário aprova
+    olhando a planilha — ver um número e assinar outro é inaceitável. Por isso
+    aprovar() devolve a fórmula viva antes de validar e carimbar.
+    """
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 2, "entrada": "fita isolante"}])
+    mp.alvo_pela_pesquisa(arq, buscador=lambda texto, **k: [
+        {"precoUnitario": p, "forma": "SISRP"} for p in (9.0, 10.0, 11.0)])
+    assert mp.ler_mcp(arq)["itens"][0]["alvo"] == 10.0          # literal da mediana
+
+    _editar(arq, 2, "preco_web", 20.0)                          # digitado no LibreOffice
+    _editar(arq, 2, "link", "https://l/1")
+    mp.aprovar(arq)
+
+    wb = openpyxl.load_workbook(arq)
+    assert str(wb["ITENS"].cell(2, mp.IDX["alvo"]).value).startswith("=")
+    assert mp.ler_mcp(arq)["itens"][0]["alvo"] == 26.0          # 20,00 x 1,30

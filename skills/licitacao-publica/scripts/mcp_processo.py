@@ -338,6 +338,78 @@ def validar_mcp(dados):
     return pend
 
 
+# colunas que mudam o resultado do processo; OBS, MOTIVO e GRUPO ficam de fora
+CAMPOS_ASSINADOS = ("desc_tr", "un", "qtd", "preco_web", "overprice", "_alvo_bruto")
+
+
+def assinatura_itens(itens):
+    """Impressão digital do conteúdo que importa. 16 hex bastam para detectar edição."""
+    linhas = []
+    for item in sorted(itens, key=lambda i: i["num"]):
+        linhas.append("|".join(str(item.get(c) if item.get(c) is not None else "")
+                               for c in CAMPOS_ASSINADOS))
+    return hashlib.sha256("\n".join(linhas).encode("utf-8")).hexdigest()[:16]
+
+
+def _gravar_processo(caminho, valores):
+    wb = load_workbook(caminho)
+    ws = wb["PROCESSO"]
+    por_rotulo = {rotulo: i for i, (rotulo, _c, _p) in enumerate(CAMPOS_PROCESSO, 1)}
+    chave_para_rotulo = {chave: rotulo for rotulo, chave, _p in CAMPOS_PROCESSO}
+    for chave, valor in valores.items():
+        _cel(ws, por_rotulo[chave_para_rotulo[chave]], 2, valor)
+    wb.save(caminho)
+
+
+def _restaurar_formula_do_alvo(caminho):
+    """
+    A cascata da pesquisa grava o alvo como literal. Se depois o usuário digitar o
+    PREÇO WEB à mão, aquele literal não recalcula: a planilha continua mostrando a
+    mediana antiga enquanto ler_mcp já devolve o alvo novo. Antes de validar e
+    carimbar, toda linha com preço de loja volta à fórmula viva — o que o usuário vê
+    na planilha e o que a assinatura cobre passam a ser o mesmo número.
+    """
+    wb = load_workbook(caminho)
+    ws = wb["ITENS"]
+    mudou = False
+    for linha, item in _linhas_de_itens(ws):
+        if item["preco_web"] is None:
+            continue
+        atual = ws.cell(linha, IDX["alvo"]).value
+        if not (isinstance(atual, str) and atual.startswith("=")):
+            _formula_alvo(ws, linha)
+            mudou = True
+    if mudou:
+        wb.save(caminho)
+
+
+def aprovar(caminho):
+    """Valida e carimba. ValueError com a lista de erros se não puder aprovar."""
+    _restaurar_formula_do_alvo(caminho)
+    dados = ler_mcp(caminho)
+    erros = [p for p in validar_mcp(dados) if p["nivel"] == "ERRO"]
+    if erros:
+        raise ValueError("MCP não pode ser aprovado:\n  - "
+                         + "\n  - ".join(p["msg"] for p in erros))
+    _gravar_processo(caminho, {
+        "status": "APROVADO",
+        "aprovado_em": datetime.datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "assinatura_itens": assinatura_itens(dados["itens"]),
+    })
+    return caminho
+
+
+def conferir_aprovacao(dados):
+    """(ok, motivo) — usado pelas etapas seguintes antes de tocar no processo."""
+    proc = dados["processo"]
+    if (proc.get("status") or "").upper() != "APROVADO":
+        return False, "o MCP ainda não foi aprovado"
+    if proc.get("assinatura_itens") != assinatura_itens(dados["itens"]):
+        return False, ("o MCP foi alterado depois de aprovado em "
+                       f"{proc.get('aprovado_em')}: aprove novamente antes de seguir")
+    return True, ""
+
+
 def criar_mcp(caminho, itens_brutos, processo=None):
     """Cria o MCP a partir do pedido. itens_brutos: [{qtd_sol, entrada}]."""
     processados = sm.processar_pedido(sm.ler_pedido_lista(itens_brutos))

@@ -180,13 +180,12 @@ def _escrever_item(ws, linha, p):
         "num": p["num"],
         "desc_pedido": p.get("entrada_original") or p.get("produto"),
         "desc_tr": p.get("desc_tecnica"),
-        "un": p.get("un"),
-        "qtd": p.get("qtd"),
-        "preco_web": p.get("vmerc"),
+        "un": _un_do_pedido(p),          # unidade do pedido, não a otimizada
+        "qtd": p.get("qtd_sol"),         # o que o setor pediu
         "overprice": OVERPRICE_PADRAO,
         "un_otm": p.get("un"),
         "qtd_otm": p.get("qtd_otm"),
-        "obs": p.get("obs"),
+        "obs": _obs_do_item(p),          # conversão da embalagem + pista de preço
     }
     for chave, _titulo, _largura, fmt in COLUNAS:
         _cel(ws, linha, IDX[chave], valores.get(chave), fmt=fmt)
@@ -222,6 +221,13 @@ def criar_mcp(caminho, itens_brutos, processo=None):
     wb.save(caminho)
     return caminho
 ```
+
+> **Corrigido depois da revisão desta task:** PREÇO WEB **não** é semeado com `p["vmerc"]` (preço da
+> tabela fixa `PRECOS_REFERENCIA`). Preço sem loja e sem link é chute, e a spec proíbe: o valor de
+> catálogo vai para OBS como pista ("referência do catálogo local: R$ 8,00 — confirmar na internet")
+> e a coluna nasce vazia. Da mesma forma, QTD guarda a quantidade **solicitada** e QTD OTIM. a
+> otimizada — no `srp_main`, `qtd` e `qtd_otm` são sempre o mesmo número, e usar os dois fazia os 250
+> un que o setor pediu desaparecerem da planilha.
 
 - [ ] **Step 4: Rodar e ver passar**
 

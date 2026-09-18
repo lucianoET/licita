@@ -488,7 +488,9 @@ def main():
     ap.add_argument("--pesquisa", action="store_true",
                     help="busca alvo no PNCP para os itens sem preço de loja")
     ap.add_argument("--aprovar", action="store_true", help="valida e carimba a aprovação")
-    ap.add_argument("--status", action="store_true", help="estado, itens pendentes e pendências")
+    ap.add_argument("--status", action="store_true",
+                    help="estado, itens pendentes e pendências (é o que sai por padrão "
+                         "quando nenhuma outra ação é pedida)")
     a = ap.parse_args()
 
     if a.novo:

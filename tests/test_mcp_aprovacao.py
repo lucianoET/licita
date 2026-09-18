@@ -98,6 +98,24 @@ def test_editar_obs_depois_do_carimbo_nao_invalida(pronto):
     assert ok is True
 
 
+def test_trocar_o_link_depois_do_carimbo_e_detectado(pronto):
+    """
+    O link é a fonte auditável do preço (IN 65/2021 é feita de rastreabilidade):
+    trocar o anúncio depois de aprovado muda a origem do número que foi assinado.
+    """
+    mp.aprovar(pronto)
+    _editar(pronto, 2, "link", "https://outra-loja/9")
+    ok, msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
+    assert ok is False and "alterado" in msg.lower()
+
+
+def test_trocar_a_loja_depois_do_carimbo_e_detectada(pronto):
+    mp.aprovar(pronto)
+    _editar(pronto, 2, "loja", "Outra Loja")
+    ok, _msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
+    assert ok is False
+
+
 def test_mcp_nao_aprovado_e_recusado(pronto):
     ok, msg = mp.conferir_aprovacao(mp.ler_mcp(pronto))
     assert ok is False and "não foi aprovado" in msg.lower()

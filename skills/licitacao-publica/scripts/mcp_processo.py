@@ -338,8 +338,12 @@ def validar_mcp(dados):
     return pend
 
 
-# colunas que mudam o resultado do processo; OBS, MOTIVO e GRUPO ficam de fora
-CAMPOS_ASSINADOS = ("desc_tr", "un", "qtd", "preco_web", "overprice", "_alvo_bruto")
+# Colunas que mudam o resultado do processo; OBS, MOTIVO e GRUPO ficam de fora.
+# LOJA e LINK entram porque a IN 65/2021 é feita de rastreabilidade: o link é a
+# fonte auditável do preço, e trocar o anúncio depois do carimbo troca a origem
+# do número que foi assinado.
+CAMPOS_ASSINADOS = ("desc_tr", "un", "qtd", "preco_web", "loja", "link",
+                    "overprice", "_alvo_bruto")
 
 
 def assinatura_itens(itens):

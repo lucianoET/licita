@@ -30,3 +30,7 @@ def _sem_rede(monkeypatch):
         raise AssertionError(f"teste tentou acessar a rede: {path}")
 
     monkeypatch.setattr(pa, "_get", bloqueado)
+    # consultas ao catálogo (conferência/sugestão de CATMAT) ficam neutras por
+    # padrão; o teste que as exercita faz seu próprio monkeypatch
+    monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (None, ""))
+    monkeypatch.setattr(pa, "sugerir_catmat", lambda *a, **k: [])

@@ -167,9 +167,10 @@ Critério de seleção de fontes:
 python3 scripts/precos_abertos.py --sugerir "fita isolante"      # ranqueia por nº de compras
 python3 scripts/precos_abertos.py --conferir 410467 "fita isolante"
 ```
-ATENÇÃO: o catálogo local do `srp_main` tem mapeamentos errados (ex.: 322027 é FONTE DE
-ALIMENTAÇÃO e está sendo usada para câmeras; 410467 é SACOLA, usada para fita isolante;
-150413 é BUCHA, usada para parafuso). Conferir antes de usar.
+Descrição diferente do item NÃO é problema: a CATMAT é chave de busca e vale a que permitir
+compor a mediana perto do alvo. O alerta só aparece quando a CATMAT não sustenta a referência —
+sem fonte nenhuma, ou mediana a mais de 20% do preço-alvo — e vem com as alternativas mais
+compradas. Quem decide a troca é o oficial.
 
 **Fontes de preço sem token:** painel de preços (`modulo-pesquisa-preco`) e, quando ele traz
 menos de 3 fontes, as contratações homologadas da Lei 14.133 (`modulo-contratacoes`) entram

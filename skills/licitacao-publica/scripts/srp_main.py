@@ -1160,30 +1160,43 @@ MIN_COMPLEMENTAR = 3
 TOL_COMPARTILHAMENTO_PCT = 30
 
 
-def _conferir_catmat_do_item(p, catmat, fontes, meses=12):
+# A mediana composta pode ficar a até este % do preço-alvo; acima disso a CATMAT
+# escolhida não sustenta a referência de preço (docs/pncp_pesquisa_metodologia.md,
+# PASSO 5) e o script sugere alternativas.
+TOL_MEDIANA_ALVO_PCT = 20
+
+
+def _avaliar_catmat(p, catmat, fontes, composta, alvo, meses=12):
     """
-    A CATMAT usada descreve mesmo o produto pedido? Se não casar (ou se não houver
-    fonte nenhuma), busca alternativas no catálogo e guarda o aviso para a auditoria.
-    A troca é decisão do oficial: o script não altera a CATMAT sozinho.
+    A CATMAT é chave de BUSCA de preço, não especificação: descrição diferente do
+    item é aceitável (ex.: parafuso comprado como "cabeça cilíndrica") DESDE QUE a
+    mediana composta chegue perto do preço-alvo.
+
+    Dispara sugestões de CATMAT quando não há fonte alguma ou quando a mediana fica
+    a mais de TOL_MEDIANA_ALVO_PCT do alvo. A troca é decisão do oficial.
     """
-    if fontes:
-        return          # achou preços: a CATMAT serve como chave de busca
     termo = p.get("produto") or p.get("desc_tecnica") or ""
-    ok, oficial = pa.conferir_catmat(catmat, termo)
-    avisos = []
-    if ok is False:
-        avisos.append(f"CATMAT {catmat} não casa com o item: no catálogo é "
-                      f"\"{oficial[:60]}\" — a pesquisa de preço está no produto errado")
-    elif ok is None:
-        avisos.append(f"CATMAT {catmat} não encontrada no catálogo de material")
+    if not fontes:
+        motivo = "sem fonte de preço no período"
+    elif alvo and composta and composta.get("mediana"):
+        desvio = abs(composta["mediana"] / alvo - 1) * 100
+        if desvio <= TOL_MEDIANA_ALVO_PCT:
+            return
+        motivo = (f"mediana R$ {composta['mediana']:.2f} ficou longe do preço-alvo "
+                  f"R$ {alvo:.2f} ({desvio:.0f}%, limite de {TOL_MEDIANA_ALVO_PCT}%)")
     else:
-        avisos.append(f"CATMAT {catmat} sem contratações no período")
+        return          # sem alvo não dá para julgar a composição
+
+    avisos = []
+    _ok, oficial = pa.conferir_catmat(catmat, termo)
+    contexto = f" (no catálogo: \"{oficial[:50]}\")" if oficial else ""
+    avisos.append(f"CATMAT {catmat}{contexto}: {motivo}")
 
     sugestoes = pa.sugerir_catmat(termo, meses=meses, max_candidatos=3)
     if sugestoes:
         lista = "; ".join(f"{c['catmat']} ({c['n_contratacoes']} compras) {c['descricao'][:45]}"
                           for c in sugestoes)
-        avisos.append(f"CATMAT sugeridas para \"{termo}\": {lista}")
+        avisos.append(f"CATMAT com mais contratações para \"{termo}\": {lista}")
     p["_avisos_catmat"] = avisos
 
 
@@ -1271,7 +1284,7 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None
 
         comp = pa.compor_mediana(fontes, alvo) if alvo else None
-        _conferir_catmat_do_item(p, cm, fontes, meses)
+        _avaliar_catmat(p, cm, fontes, comp, alvo, meses)
         reg = pa.auditar(
             cm, fontes, alvo=alvo, composta=comp,
             parametros=pa._params_pesquisa(cm, pagina=1, estado=estado, meses=meses),

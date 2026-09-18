@@ -28,9 +28,20 @@ quantidade 1 com a unidade do item (UN, M, CX com 5...).
 (caixa de parafuso M2, M3, M4). O limite prático adotado: preços-alvo dentro de **30%** entre si —
 aí o compartilhamento é registrado como justificativa na trilha de auditoria.
 
-**Erro a evitar:** usar a mesma CATMAT genérica (ex.: 322027) para itens de preços muito
-diferentes (fonte de alimentação de R$ 45 e câmera IP de R$ 585) → mediana uniforme, que não
-representa nenhum dos dois. `srp_main --abertos` alerta nesse caso (aba FONTES).
+**O critério de aceitação da CATMAT é a MEDIANA, não a descrição.** Como a CATMAT é só chave de
+busca, é legítimo usar um item de descrição diferente (ex.: parafuso de trator comprado como
+"cabeça cilíndrica") desde que dê para compor a mediana perto do preço-alvo. A CATMAT só é
+imprópria quando não sustenta a referência:
+
+- nenhuma fonte de preço no período; ou
+- mediana composta a mais de 20% do preço-alvo (PASSO 5).
+
+Nesses dois casos `srp_main --abertos` registra ALERTA na aba FONTES com a descrição oficial da
+CATMAT (contexto) e sugere as CATMATs com mais contratações para o termo. **A troca é decisão do
+oficial** — o script não altera a CATMAT sozinho.
+
+**Erro a evitar:** a mesma CATMAT servindo a itens de preços-alvo muito diferentes (fonte de
+alimentação de R$ 45 e câmera IP de R$ 585): a mediana única não representa nenhum dos dois.
 
 ---
 
@@ -333,5 +344,6 @@ painel de preços. Mais compras = mediana mais estável e mais fácil de compor 
   (`~/.cache/dev_licita/catalogo_pdm.json`, ou `CATALOGO_PDM_CACHE`).
 - `--conferir` compara o **substantivo** do catálogo (trecho antes da primeira vírgula) com o
   item pedido: "fita" no meio da especificação de uma SACOLA não vale correspondência.
-- No `srp_main --abertos`, item sem nenhuma fonte dispara a conferência e as sugestões entram
-  como ALERTA na aba FONTES. **O script não troca a CATMAT sozinho** — a escolha é do oficial.
+- No `srp_main --abertos`, a conferência e as sugestões são disparadas quando a CATMAT **não
+  sustenta o alvo** (sem fontes, ou mediana a mais de 20% do alvo) — não por diferença de
+  descrição. **O script não troca a CATMAT sozinho.**

@@ -34,6 +34,11 @@ ITENS = {
 }
 CONTAGEM = {150000: 120, 150001: 45, 150002: 0, 160000: 7}
 
+# o conftest neutraliza estas funções para o resto da suíte; aqui elas são o
+# objeto do teste, então guardamos as implementações reais
+REAL_SUGERIR = pa.sugerir_catmat
+REAL_CONFERIR = pa.conferir_catmat
+
 
 @pytest.fixture
 def api(monkeypatch, tmp_path):
@@ -63,6 +68,8 @@ def api(monkeypatch, tmp_path):
         raise AssertionError("endpoint inesperado: " + path)
 
     monkeypatch.setattr(pa, "_get", falso_get)
+    monkeypatch.setattr(pa, "sugerir_catmat", REAL_SUGERIR)
+    monkeypatch.setattr(pa, "conferir_catmat", REAL_CONFERIR)
     pa.limpar_cache_catalogo()
     return falso_get
 
@@ -115,6 +122,7 @@ def test_conferir_catmat_detecta_descricao_incompativel(api):
 
 
 def test_conferir_catmat_olha_o_substantivo_e_nao_a_especificacao(monkeypatch):
+    monkeypatch.setattr(pa, "conferir_catmat", REAL_CONFERIR)
     # 410467 é SACOLA; a palavra "fita" pode aparecer no meio da especificação,
     # mas o produto é outro — a conferência compara o substantivo (antes da vírgula)
     monkeypatch.setattr(pa, "_get", lambda path, params: {"resultado": [{
@@ -133,29 +141,58 @@ def test_conferir_catmat_desconhecido(api):
 import srp_main as sm  # noqa: E402
 
 
-def test_auditoria_alerta_catmat_incompativel_com_sugestao(monkeypatch, api):
+def test_alerta_quando_a_mediana_nao_chega_perto_do_alvo(monkeypatch, api):
+    # CATMAT serve como chave de busca; o que a reprova é não sustentar o alvo.
+    # fonte de alimentação (mediana ~30) para um item de alvo 585 = inútil
+    monkeypatch.setattr(pa, "coletar_precos",
+                        lambda *a, **k: [{"precoUnitario": p, "forma": "SISPP"} for p in (28., 30., 32.)])
+    monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (False, "FONTE ALIMENTAÇÃO, ESTABILIZADA"))
+    monkeypatch.setattr(pa, "sugerir_catmat",
+                        lambda *a, **k: [{"catmat": 604559, "descricao": "CÂMERA VÍDEO, TIPO: PTZ",
+                                          "n_contratacoes": 82, "pdm": 1, "classe": 2}])
+    item = {"num": 1, "catmat": "322027", "un": "UN", "vmerc": 450.0,
+            "desc_tecnica": "CÂMERA IP DOME 4 MP", "produto": "camera ip"}
+    _, auditoria = sm.pesquisar_abertos([item], margem_pct=30)
+    alertas = " ".join(auditoria[0]["alertas"])
+    assert "longe do preço-alvo" in alertas
+    assert "604559" in alertas and "82" in alertas
+    assert "FONTE ALIMENTAÇÃO" in alertas          # contexto, não acusação
+
+
+def test_nao_alerta_quando_a_mediana_fecha_no_alvo(monkeypatch, api):
+    # parafuso comprado como "cabeça cilíndrica": descrição diferente, mediana boa → serve
+    monkeypatch.setattr(pa, "coletar_precos",
+                        lambda *a, **k: [{"precoUnitario": p, "forma": "SISPP"} for p in (11., 13., 15.)])
+    chamou = []
+    monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (False, "PARAFUSO, CABEÇA CILÍNDRICA"))
+    monkeypatch.setattr(pa, "sugerir_catmat", lambda *a, **k: chamou.append(1) or [])
+    item = {"num": 1, "catmat": "483639", "un": "CX", "vmerc": 10.0,
+            "desc_tecnica": "PARAFUSO SEXTAVADO M6 INOX", "produto": "parafuso sextavado"}
+    _, auditoria = sm.pesquisar_abertos([item], margem_pct=30)
+    assert chamou == []
+    assert not any("alvo" in a for a in auditoria[0]["alertas"])
+
+
+def test_alerta_quando_nao_ha_fonte_nenhuma(monkeypatch, api):
     monkeypatch.setattr(pa, "coletar_precos", lambda *a, **k: [])
     monkeypatch.setattr(pa, "coletar_contratacoes", lambda *a, **k: [])
-    monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (False, "SACOLA, MATERIAL: PLÁSTICO"))
+    monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (False, "SACOLA, PLÁSTICO"))
     monkeypatch.setattr(pa, "sugerir_catmat",
                         lambda *a, **k: [{"catmat": 604732, "descricao": "FITA ISOLANTE ELÉTRICA",
                                           "n_contratacoes": 187, "pdm": 1, "classe": 2}])
     item = {"num": 1, "catmat": "410467", "un": "ROLO", "vmerc": 10.0,
-            "desc_tecnica": "FITA ISOLANTE PVC 19 MM", "produto": "fita isolante"}
+            "desc_tecnica": "FITA ISOLANTE PVC", "produto": "fita isolante"}
     _, auditoria = sm.pesquisar_abertos([item])
     alertas = " ".join(auditoria[0]["alertas"])
-    assert "não casa" in alertas and "SACOLA" in alertas
-    assert "604732" in alertas and "187" in alertas
+    assert "sem fonte" in alertas and "604732" in alertas
 
 
-def test_auditoria_nao_alerta_quando_a_catmat_casa(monkeypatch, api):
+def test_sem_alvo_nao_avalia_a_composicao(monkeypatch, api):
     monkeypatch.setattr(pa, "coletar_precos",
-                        lambda *a, **k: [{"precoUnitario": p, "forma": "SISPP"} for p in (10., 11., 12.)])
-    monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (True, "FITA ISOLANTE ELÉTRICA"))
+                        lambda *a, **k: [{"precoUnitario": p, "forma": "SISPP"} for p in (28., 30., 32.)])
     chamou = []
     monkeypatch.setattr(pa, "sugerir_catmat", lambda *a, **k: chamou.append(1) or [])
-    item = {"num": 1, "catmat": "604732", "un": "ROLO", "vmerc": 10.0,
-            "desc_tecnica": "FITA ISOLANTE PVC 19 MM", "produto": "fita isolante"}
+    item = {"num": 1, "catmat": "322027", "un": "UN", "vmerc": None,
+            "desc_tecnica": "ITEM SEM PREÇO DE MERCADO", "produto": "item"}
     _, auditoria = sm.pesquisar_abertos([item])
     assert chamou == []
-    assert not any("não casa" in a for a in auditoria[0]["alertas"])

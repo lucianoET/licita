@@ -60,8 +60,9 @@ Padrões do CMASM preenchidos automaticamente (UASG 744030, nome da OM, endereç
 foro); o usuário digita apenas o que muda entre processos. A etapa 4 lê esta aba para o cabeçalho
 do DFD/ETP/TR.
 
-Campos do carimbo de aprovação: `aprovado_em` (data/hora) e `assinatura_itens` (hash do conteúdo
-das colunas que importam da aba ITENS).
+Campos do carimbo de aprovação: `aprovado_em` (data/hora) e `assinatura_itens` — hash das colunas
+que mudam o resultado do processo: DESCRIÇÃO (TR), UN, QTD, PREÇO WEB, OVERPRICE e PREÇO-ALVO.
+Editar OBS, MOTIVO ou GRUPO depois da aprovação não invalida o carimbo.
 
 ### Aba FONTES
 
@@ -75,8 +76,10 @@ Preenchida na etapa 3.
 1. Entrada: pedido em texto, planilha do requisitante ou lista colada.
 2. `processar_pedido` normaliza, consolida duplicatas e otimiza embalagem.
 3. Para cada item, em cascata:
-   a. **preço na loja** — Claude abre a loja no Chrome do usuário, lê preço e características, e
-      preenche PREÇO WEB, LOJA, LINK, DATA WEB;
+   a. **preço na loja** — Claude busca o produto e abre os anúncios no Chrome do usuário, lê preço
+      e características e preenche PREÇO WEB, LOJA, LINK, DATA WEB. Escolhe o anúncio cuja
+      especificação atende ao pedido, com preço visível na página e loja identificável; havendo
+      empate, o menor preço. Anúncio sem especificação conferível não serve de fonte.
    b. **sem preço na loja** — `coletar_pncp_texto(DESCRIÇÃO (TR))`: a mediana vira **o próprio
       preço-alvo**, sem overprice (mediana já é preço público praticado, com frete e margem
       embutidos), e STATUS recebe `ALVO DA PESQUISA`;

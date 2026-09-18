@@ -8,25 +8,45 @@
     "elaborado_por": "Seção de Eletrônica - Divisão de Manutenção Especializada",
     "data": ""
   },
-  "valor_total": 1240.00,
+  "valor_total": 1240.0,
   "secoes": {
     "objeto": "Registro de preços para aquisição eventual de materiais elétricos de consumo, conforme especificações e quantidades constantes do Anexo I. A ata de registro de preços terá validade de 1 (um) ano, prorrogável por igual período, na forma do art. 84 da Lei nº 14.133/2021. Os bens são classificados como comuns, nos termos do art. 6º, XIII, da mesma Lei.",
     "fundamentacao": "A contratação fundamenta-se no Estudo Técnico Preliminar do processo, que demonstra a necessidade de reposição contínua de materiais para a manutenção corretiva e preventiva das instalações elétricas do CMASM.",
     "solucao": "Aquisição parcelada de materiais de consumo, sob demanda, por meio de ata de registro de preços, sem exigência de instalação, manutenção ou assistência técnica, considerado todo o ciclo de vida do objeto.",
     "requisitos": "Os materiais deverão ser novos, de primeiro uso, conformes às normas ABNT aplicáveis e com certificação do INMETRO quando compulsória. As especificações constantes do Anexo I são definidas por desempenho; admite-se produto equivalente ou de qualidade superior ao especificado.\n\nOs produtos com prazo de validade deverão ser entregues com, no mínimo, 12 meses de validade remanescente.",
-    "execucao": "A entrega ocorrerá em até 30 dias corridos após o recebimento da nota de empenho, no Centro de Mísseis e Armas Submarinas, Ilha do Engenho, s/nº, Porto Velho, São Gonçalo/RJ, de segunda a sexta-feira, das 9h às 15h.\n\nO recebimento provisório ocorrerá no ato da entrega, e o definitivo em até 10 dias úteis, após a verificação da conformidade com as especificações.",
+    "execucao": "A entrega ocorrerá em até 30 dias corridos após o recebimento da nota de empenho, no Centro de Mísseis e Armas Submarinas, Ilha do Engenho, s/nº, Porto Velho, São Gonçalo/RJ, de segunda a sexta-feira, das 9h às 15h.\n\nO recebimento provisório ocorrerá no ato da entrega, e o definitivo em até 10 dias úteis, após a verificação da conformidade com as especificações. Garantia, manutenção e assistência técnica: garantia mínima de 12 meses contra defeitos de fabricação, contada do recebimento definitivo, com substituição do item defeituoso às expensas da contratada no prazo de 15 dias corridos.",
     "gestao": "A gestão e a fiscalização da ata e das contratações dela decorrentes serão exercidas por militares designados pelo Comandante, nos termos dos arts. 117 e seguintes da Lei nº 14.133/2021.",
+    "sancoes": "O descumprimento das obrigações sujeitará o fornecedor às sanções previstas nos arts. 155 a 163 da Lei nº 14.133/2021, assegurados o contraditório e a ampla defesa.",
     "pagamento": "O pagamento será efetuado em até 10 dias úteis após o atesto da nota fiscal pelo fiscal, mediante comprovação da regularidade fiscal do fornecedor.",
     "selecao": "O fornecedor será selecionado por pregão eletrônico, com critério de julgamento de menor preço por item e modo de disputa aberto. Serão exigidas habilitação jurídica e regularidade fiscal, social e trabalhista, conforme os arts. 62 a 68 da Lei nº 14.133/2021.",
     "valor": "O valor total estimado da contratação é de R$ 1.240,00, apurado por pesquisa de preços conforme a IN SEGES/ME nº 65/2021, detalhado por item no Anexo I.",
     "orcamento": "Por se tratar de Sistema de Registro de Preços, a indicação da dotação orçamentária será exigida somente na formalização de cada contratação decorrente da ata.",
-    "garantia": "Garantia mínima de 12 meses contra defeitos de fabricação, contada do recebimento definitivo.",
-    "obrigacoes": "Compete à contratada entregar os materiais conforme as especificações, no prazo e local indicados, substituindo às suas expensas os itens recusados. Compete à contratante receber os materiais, fiscalizar a execução e efetuar o pagamento nas condições pactuadas.",
-    "sancoes": "O descumprimento das obrigações sujeitará o fornecedor às sanções previstas nos arts. 155 a 163 da Lei nº 14.133/2021, assegurados o contraditório e a ampla defesa."
+    "disposicoes": "As informações constantes deste Termo de Referência não são classificadas como sigilosas. Os casos omissos serão resolvidos pela Administração à luz da Lei nº 14.133/2021 e da legislação correlata."
   },
   "itens": [
-    {"num": 1, "catmat": "EXEMPLO", "descricao": "Fita isolante de PVC, largura 18 a 19 mm, comprimento mínimo 10 m, classe de tensão 750 V, antichama", "un": "UN", "qtd": 50, "valor_unit": 8.90},
-    {"num": 2, "catmat": "EXEMPLO", "descricao": "Abraçadeira de nylon 200 x 4,8 mm, resistente a UV, pacote com 100 unidades", "un": "PCT", "qtd": 20, "valor_unit": 18.00},
-    {"num": 3, "catmat": "EXEMPLO", "descricao": "Disjuntor termomagnético monopolar 20 A, curva C, capacidade de interrupção 3 kA, padrão DIN, conforme ABNT NBR NM 60898", "un": "UN", "qtd": 30, "valor_unit": 14.50}
+    {
+      "num": 1,
+      "catmat": "EXEMPLO",
+      "descricao": "Fita isolante de PVC, largura 18 a 19 mm, comprimento mínimo 10 m, classe de tensão 750 V, antichama",
+      "un": "UN",
+      "qtd": 50,
+      "valor_unit": 8.9
+    },
+    {
+      "num": 2,
+      "catmat": "EXEMPLO",
+      "descricao": "Abraçadeira de nylon 200 x 4,8 mm, resistente a UV, pacote com 100 unidades",
+      "un": "PCT",
+      "qtd": 20,
+      "valor_unit": 18.0
+    },
+    {
+      "num": 3,
+      "catmat": "EXEMPLO",
+      "descricao": "Disjuntor termomagnético monopolar 20 A, curva C, capacidade de interrupção 3 kA, padrão DIN, conforme ABNT NBR NM 60898",
+      "un": "UN",
+      "qtd": 30,
+      "valor_unit": 14.5
+    }
   ]
 }

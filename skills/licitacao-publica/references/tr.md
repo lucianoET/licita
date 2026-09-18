@@ -1,12 +1,19 @@
 # Referência: TR – Termo de Referência
 
 **Base legal:** Art. 6º, XXIII e art. 40, Lei 14.133/2021 | IN SEGES/ME nº 65/2021
-**Gerador:** `scripts/docs_processo.py tr`. A numeração dos campos gerados segue as alíneas
-"a" a "j" do art. 6º, XXIII (ver tabela de chaves em `conteudo-json.md`). As seções abaixo
-continuam valendo como guia de redação; a correspondência é: 1→`objeto`, 2→`fundamentacao`,
-3→`solucao`, 4→`requisitos`, 5→`execucao`, 6→`gestao`, 7→`pagamento`, 8→`selecao`,
-12→`valor`, 14→`garantia`, 9 e 10→`obrigacoes`, 11→`sancoes`, 13→dentro de `execucao`;
-adequação orçamentária (alínea j) → `orcamento`.
+**Modelo:** Câmara Nacional de Modelos de Licitações e Contratos (CGU/AGU) — "Termo de Referência –
+Aquisições – Licitação e Contratação Direta", atualização DEZ/2025. É o que o TR Digital imprime;
+conferido contra o TR 744030/000046/2026 assinado (`examples/samples/`).
+
+**Gerador:** `scripts/docs_processo.py tr`. As 12 seções do corpo, na ordem do modelo (chaves JSON
+em `conteudo-json.md`): 1 `objeto` · 2 `fundamentacao` · 3 `solucao` · 4 `requisitos` ·
+5 `execucao` · 6 `gestao` · 7 `sancoes` · 8 `pagamento` · 9 `selecao` · 10 `valor` ·
+11 `orcamento` · 12 `disposicoes`.
+
+As seções numeradas abaixo continuam valendo como **guia de redação**, não como ordem do documento.
+Duas mudam de lugar em relação ao guia: garantia/manutenção/assistência técnica (14) é subtítulo do
+MODELO DE EXECUÇÃO (`execucao`), e obrigações do contratado e da contratante (9 e 10) ficam no anexo
+(minuta de ata/contrato ou instrumento substitutivo do art. 95), fora do corpo do TR.
 
 ---
 

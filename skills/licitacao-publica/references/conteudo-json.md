@@ -70,23 +70,29 @@ Exemplos completos: `examples/conteudo_etp_exemplo.json`, `examples/conteudo_tr_
 
 Detalhes de redação: `etp.md`.
 
-### TR — Lei nº 14.133/2021, art. 6º, XXIII, "a" a "j" (obrigatórias: 1 a 10) e art. 40, §1º
+### TR — modelo CGU/AGU de Aquisições (DEZ/2025); Lei 14.133/2021, art. 6º, XXIII, e art. 40, §1º
 
-| Nº | Chave | Alínea / conteúdo |
-|----|-------|-------------------|
-| 1 | `objeto` | a) objeto, natureza, quantitativos, prazo e prorrogação |
-| 2 | `fundamentacao` | b) fundamentação (remissão ao ETP) |
-| 3 | `solucao` | c) solução como um todo, ciclo de vida |
-| 4 | `requisitos` | d) requisitos; art. 40, §1º, I (especificação por desempenho) |
-| 5 | `execucao` | e) modelo de execução; art. 40, §1º, II (local de entrega, recebimento) |
-| 6 | `gestao` | f) modelo de gestão (gestor, fiscais) |
-| 7 | `pagamento` | g) medição e pagamento |
-| 8 | `selecao` | h) forma e critérios de seleção do fornecedor, habilitação |
-| 9 | `valor` | i) estimativa do valor (detalhe no Anexo I) |
-| 10 | `orcamento` | j) adequação orçamentária (SRP: exigida só na contratação) |
-| 11 | `garantia` | art. 40, §1º, III — garantia, manutenção, assistência (quando couber) |
-| 12 | `obrigacoes` | obrigações da contratante e da contratada |
-| 13 | `sancoes` | sanções administrativas (arts. 155 a 163) |
+Ordem e títulos conferidos contra TR real assinado (`examples/samples/TR744030_000046_2026_assinado.pdf`),
+que é o que o TR Digital imprime. **Todas as 12 são obrigatórias** — o modelo imprime todas.
+
+| Nº | Chave | Conteúdo (alínea do art. 6º, XXIII entre parênteses) |
+|----|-------|------------------------------------------------------|
+| 1 | `objeto` | CONDIÇÕES GERAIS DA CONTRATAÇÃO (a: objeto, natureza, quantitativos, prazo). O sistema insere a tabela de itens no 1.1 a partir dos itens da contratação |
+| 2 | `fundamentacao` | FUNDAMENTAÇÃO E DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO (b: remissão ao ETP) |
+| 3 | `solucao` | DESCRIÇÃO DA SOLUÇÃO COMO UM TODO CONSIDERADO O CICLO DE VIDA DO OBJETO (c) |
+| 4 | `requisitos` | REQUISITOS DA CONTRATAÇÃO (d; art. 40, §1º, I). Subtítulos do modelo: sustentabilidade, garantia da contratação (arts. 96+) |
+| 5 | `execucao` | MODELO DE EXECUÇÃO DO OBJETO (e; art. 40, §1º, II). Subtítulos: condições de entrega, **garantia/manutenção/assistência técnica**, recebimento |
+| 6 | `gestao` | MODELO DE GESTÃO DO CONTRATO (f). Subtítulos: fiscalização técnica e administrativa, gestor |
+| 7 | `sancoes` | INFRAÇÕES E SANÇÕES ADMINISTRATIVAS (arts. 155 a 163) |
+| 8 | `pagamento` | CRITÉRIOS DE MEDIÇÃO E DE PAGAMENTO (g) |
+| 9 | `selecao` | FORMA E CRITÉRIOS DE SELEÇÃO DO FORNECEDOR E FORMA DE FORNECIMENTO (h) |
+| 10 | `valor` | ESTIMATIVAS DO VALOR DA CONTRATAÇÃO (i — detalhe no Anexo I) |
+| 11 | `orcamento` | ADEQUAÇÃO ORÇAMENTÁRIA (j; SRP: exigida só na contratação) |
+| 12 | `disposicoes` | DISPOSIÇÕES FINAIS (classificação de sigilo das informações, casos omissos) |
+
+Não existem as chaves `garantia` e `obrigacoes`: garantia/manutenção entra em `execucao` e as
+obrigações das partes ficam no anexo (minuta de ata/contrato ou instrumento substitutivo do
+art. 95), não no corpo do TR. Usar a chave antiga gera ERRO dizendo para onde o texto vai.
 
 A tabela de itens **nunca** vai no corpo do TR: o gerador cria o Anexo I e a seção "ANEXOS" remete a ele.
 Detalhes de redação: `tr.md`.

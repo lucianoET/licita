@@ -79,24 +79,42 @@ ESTRUTURA = {
             ("viabilidade", "POSICIONAMENTO CONCLUSIVO SOBRE A ADEQUAÇÃO DA CONTRATAÇÃO", True, 40),
         ],
     },
+    # Ordem e títulos conferidos contra o TR 744030/000046/2026 assinado
+    # (examples/samples/), gerado pelo TR Digital com o modelo da Câmara Nacional de
+    # Modelos de Licitações e Contratos (CGU/AGU) — Aquisições, atualização DEZ/2025.
+    # Garantia/manutenção é subtítulo do MODELO DE EXECUÇÃO e obrigações das partes
+    # ficam nos anexos (minuta/instrumento substitutivo), não no corpo do TR.
     "tr": {
         "titulo": "TERMO DE REFERÊNCIA",
-        "base": "Lei nº 14.133/2021, art. 6º, XXIII, e art. 40, §1º",
+        "base": ("Lei nº 14.133/2021, art. 6º, XXIII, e art. 40, §1º; modelo CGU/AGU "
+                 "de TR — Aquisições (DEZ/2025)"),
         "secoes": [
-            ("objeto", "CONDIÇÕES GERAIS DA CONTRATAÇÃO (OBJETO, QUANTITATIVOS E PRAZO)", True, 40),
-            ("fundamentacao", "FUNDAMENTAÇÃO E DESCRIÇÃO DA NECESSIDADE", True, 40),
-            ("solucao", "DESCRIÇÃO DA SOLUÇÃO COMO UM TODO", True, 40),
+            ("objeto", "CONDIÇÕES GERAIS DA CONTRATAÇÃO", True, 40),
+            ("fundamentacao", "FUNDAMENTAÇÃO E DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO", True, 40),
+            ("solucao", "DESCRIÇÃO DA SOLUÇÃO COMO UM TODO CONSIDERADO O CICLO DE VIDA DO OBJETO",
+             True, 40),
             ("requisitos", "REQUISITOS DA CONTRATAÇÃO", True, 40),
-            ("execucao", "MODELO DE EXECUÇÃO DO OBJETO (ENTREGA E RECEBIMENTO)", True, 40),
+            ("execucao", "MODELO DE EXECUÇÃO DO OBJETO", True, 40),
             ("gestao", "MODELO DE GESTÃO DO CONTRATO", True, 40),
+            ("sancoes", "INFRAÇÕES E SANÇÕES ADMINISTRATIVAS", True, 40),
             ("pagamento", "CRITÉRIOS DE MEDIÇÃO E DE PAGAMENTO", True, 40),
-            ("selecao", "FORMA E CRITÉRIOS DE SELEÇÃO DO FORNECEDOR", True, 40),
+            ("selecao", "FORMA E CRITÉRIOS DE SELEÇÃO DO FORNECEDOR E FORMA DE FORNECIMENTO",
+             True, 40),
             ("valor", "ESTIMATIVAS DO VALOR DA CONTRATAÇÃO", True, 40),
             ("orcamento", "ADEQUAÇÃO ORÇAMENTÁRIA", True, 20),
-            ("garantia", "GARANTIA, MANUTENÇÃO E ASSISTÊNCIA TÉCNICA", False, 20),
-            ("obrigacoes", "OBRIGAÇÕES DA CONTRATANTE E DA CONTRATADA", False, 40),
-            ("sancoes", "SANÇÕES ADMINISTRATIVAS", False, 40),
+            ("disposicoes", "DISPOSIÇÕES FINAIS", True, 20),
         ],
+    },
+}
+
+# Chaves que existiam antes e agora têm lugar certo no modelo da AGU: em vez de
+# "seção desconhecida", o erro diz onde o texto entra.
+REALOCADAS = {
+    "tr": {
+        "garantia": "garantia, manutenção e assistência técnica é subtítulo do MODELO DE EXECUÇÃO "
+                    "DO OBJETO no modelo da AGU: mova o texto para a seção 'execucao'",
+        "obrigacoes": "obrigações da contratante e da contratada ficam no anexo (minuta de contrato "
+                      "ou instrumento substitutivo), não no corpo do TR",
     },
 }
 
@@ -180,8 +198,10 @@ def validar(doc, estrito=False, total_anexo=None):
     pend = []
 
     conhecidas = {s[0] for s in est["secoes"]}
+    realocadas = REALOCADAS.get(tipo, {})
     for k in sorted(set(secoes) - conhecidas):
-        pend.append(_p("ERRO", k, f"seção desconhecida para {tipo.upper()}: confira o nome da chave"))
+        pend.append(_p("ERRO", k, realocadas.get(
+            k, f"seção desconhecida para {tipo.upper()}: confira o nome da chave")))
 
     for k, titulo, obrig, minimo in est["secoes"]:
         txt = str(secoes.get(k) or "").strip()

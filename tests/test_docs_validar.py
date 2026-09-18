@@ -41,11 +41,11 @@ def test_estrutura_etp_segue_in58_art9():
     assert obrig == {"necessidade", "quantidades", "valor", "parcelamento", "viabilidade"}
 
 
-def test_estrutura_tr_alineas_a_j_obrigatorias():
+def test_estrutura_tr_segue_o_modelo_agu():
+    # ordem e títulos são verificados em test_tr_modelo_agu.py (TR real assinado)
     secoes = dp.ESTRUTURA["tr"]["secoes"]
-    obrig = [s[0] for s in secoes if s[2]]
-    assert obrig == ["objeto", "fundamentacao", "solucao", "requisitos", "execucao",
-                     "gestao", "pagamento", "selecao", "valor", "orcamento"]
+    assert [s[0] for s in secoes if s[2]] == [s[0] for s in secoes]   # todas obrigatórias
+    assert len(secoes) == 12
 
 
 def test_estrutura_dfd_decreto_10947_art8():

@@ -361,3 +361,29 @@ def test_reordenar_as_linhas_nao_invalida_o_carimbo(tmp_path):
     assert [i["num"] for i in itens] == [2, 1]       # a ordem na planilha mudou
     ok, msg = mp.conferir_aprovacao(mp.ler_mcp(arq))
     assert ok is True, msg
+
+
+# ─── --status: flag aceita e nunca lida passou a ser lida ────────────────────
+
+def test_cli_status_junto_com_aprovar_relata_depois_do_carimbo(pronto, capsys, monkeypatch):
+    """
+    `--status` era aceita e nunca lida (`a.status` não aparecia no corpo de main()):
+    funcionava por coincidência, porque o relatório é o caminho padrão quando não há
+    outra ação. Agora é lida de verdade — pedida junto com uma ação, o relatório sai
+    depois dela.
+    """
+    monkeypatch.setattr("sys.argv", ["mcp_processo.py", "--arquivo", pronto,
+                                     "--aprovar", "--status"])
+    mp.main()
+    saida = capsys.readouterr().out
+    assert "APROVADO em" in saida
+    assert "2 itens" in saida and "status APROVADO" in saida
+
+
+def test_cli_aprovar_sem_status_nao_relata(pronto, capsys, monkeypatch):
+    """Sem a flag, o comportamento de sempre: --aprovar só carimba e informa."""
+    monkeypatch.setattr("sys.argv", ["mcp_processo.py", "--arquivo", pronto, "--aprovar"])
+    mp.main()
+    saida = capsys.readouterr().out
+    assert "APROVADO em" in saida
+    assert "itens" not in saida

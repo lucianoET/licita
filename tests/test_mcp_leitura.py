@@ -137,3 +137,18 @@ def test_leitura_pega_a_formula_do_alvo_nao_o_cache(arquivo):
     wb.save(arquivo)
 
     assert mp.assinatura_itens(mp.ler_mcp(arquivo)["itens"]) != antes
+
+
+def test_cli_com_coluna_inserida_diz_o_que_houve_em_vez_de_estourar(arquivo, monkeypatch,
+                                                                    capsys):
+    """O usuário chamou o relatório; a recusa do cabeçalho tem de chegar como
+    mensagem, não como traceback do openpyxl no terminal."""
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].insert_cols(2)
+    wb.save(arquivo)
+
+    monkeypatch.setattr("sys.argv", ["mcp_processo.py", "--arquivo", arquivo])
+    with pytest.raises(SystemExit) as saida:
+        mp.main()
+    assert saida.value.code == 1
+    assert "cabeçalho" in capsys.readouterr().err

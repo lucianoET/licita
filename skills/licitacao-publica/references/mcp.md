@@ -43,8 +43,8 @@ que muda entre processos (NUP, objeto, setor, responsável, CPF de compartilhame
 | DESCRIÇÃO (TR) | **Claude escreve, usuário aprova** | especificação por desempenho; **é a que vai para o TR** |
 | UN, QTD | script (do pedido) / usuário | unidade e quantidade solicitadas pelo setor |
 | PREÇO WEB, LOJA, LINK, DATA WEB | Claude (navegador) | um anúncio por item, com link; sem link não grava |
-| OVERPRICE (%) | Claude sugere, usuário decide | padrão 30; 50 exige MOTIVO (frete, volume, urgência) |
-| MOTIVO | usuário | justificativa do overprice fora do padrão |
+| OVERPRICE (%) | Claude sugere, usuário decide | padrão 30; o script não confere MOTIVO em nível nenhum — outro percentual é decisão do usuário, e o MOTIVO é para quem lê os autos |
+| MOTIVO | usuário | justificativa do overprice fora do padrão; nada no script o exige |
 | PREÇO-ALVO (R$) | **fórmula** | `=SE(PREÇO WEB="";"";PREÇO WEB*(1+OVERPRICE/100))` |
 | UN OTIM., QTD OTIM. | script | otimização de embalagem do `srp_main` (250 un → 25 cx) |
 | CATMAT, MEDIANA (R$) | **etapa da pesquisa** | vazias enquanto o MCP não for aprovado |
@@ -57,6 +57,20 @@ categoria — ignorada na leitura, preservada na escrita. Linha totalmente vazia
 
 **Células de número em texto** (`R$ 12,50`, `1.234,56`) são convertidas na leitura pelo parser que
 já existe (`precos_abertos._parse_preco_br`). Não é preciso "limpar" a planilha antes de reler.
+
+**Linha cujo alvo veio da mediana fica SEM `OVERPRICE` e sem `MOTIVO`** — a mediana é o alvo
+inteiro, e as duas colunas preenchidas ao lado de um alvo que não vem delas mentem para quem lê a
+planilha. O padrão 30 volta sozinho na linha quando entra preço de loja (senão a fórmula calcularia
+preço × (1 + vazio) = preço, enquanto a leitura aplica os 30%).
+
+### O que a leitura recusa (a planilha se defende da edição manual)
+
+| Situação na planilha | O que acontece |
+|---|---|
+| coluna inserida, removida ou renomeada na aba ITENS | **recusa**: a linha 1 é conferida contra as colunas esperadas antes de ler qualquer item. Sem a conferência, tudo desloca em silêncio — o preço vira o texto da loja, a loja vira o link |
+| dois itens com o mesmo `Nº` (linha copiada e não renumerada) | `validar_mcp` acusa **ERRO** com as linhas; `aplicar_precos_web` **recusa** gravar preço nesse número — gravaria o mesmo preço nas duas linhas e um item iria aos autos com o preço do outro |
+| quantidade fracionária no pedido (`2,7`) | **recusa** nomeando o item: quantidade de processo é inteira. Vírgula é decimal (`2,0` = 2); arredondar por conta própria mudaria o que o setor pediu |
+| planilha aberta no LibreOffice na hora de gravar | **recusa** com "o arquivo está aberto em outro programa: feche a planilha … e repita o comando" — nunca o `PermissionError: [Errno 13]` cru |
 
 ---
 
@@ -74,10 +88,15 @@ Sem link não há gravação de preço de loja (`aplicar_precos_web` levanta err
 origem verificável não vai aos autos. Preço novo sem loja apaga a loja anterior — loja velha ao
 lado de preço novo mente.
 
-Digitou o preço de loja depois, à mão? `aprovar()` reconcilia a linha antes de validar: o alvo
-volta a ser fórmula viva, o STATUS de falta sai e a OBS perde o trecho da mediana. Linha com preço
-não tem status de falta. O AVISO "preço de loja sem link" continua aparecendo — é ele que faz o
-usuário notar a fonte faltando.
+Chegando o preço de loja numa linha que já tinha alvo pela mediana, a própria `aplicar_precos_web`
+desfaz o rastro da pesquisa — **não é preciso `--aprovar`**: o alvo volta a ser fórmula viva, o
+`OVERPRICE` padrão volta à linha, o STATUS de falta (`ALVO DA PESQUISA` ou `PENDENTE`) sai e a OBS
+perde o trecho "alvo pela mediana …, sem preço de mercado". Linha com preço não tem status de falta.
+
+Digitou o preço de loja direto no LibreOffice, sem passar pelo script? `aprovar()` reconcilia a
+linha antes de validar, com a mesma limpeza e pela mesma função — as duas vias não discordam. O
+AVISO "preço de loja sem link" continua aparecendo nos dois casos: é ele que faz o usuário notar a
+fonte faltando.
 
 ---
 
@@ -90,6 +109,7 @@ usuário notar a fonte faltando.
 - item sem DESCRIÇÃO (TR);
 - marca sem "ou equivalente" na DESCRIÇÃO (TR) (Lei 14.133, art. 41, I) ou tabela no texto;
 - quantidade ausente, zero ou negativa;
+- `Nº` repetido em mais de uma linha;
 - MCP sem nenhum item.
 
 São **AVISO**: item sem unidade; item com preço de loja sem link.
@@ -121,12 +141,20 @@ P=skills/licitacao-publica/scripts/mcp_processo.py
 
 python $P --arquivo MCP_ELETRICA_2026.xlsx --novo examples/pedido_exemplo.txt   # cria do pedido
 python $P --arquivo MCP_ELETRICA_2026.xlsx                                       # estado + pendências
+python $P --arquivo MCP_ELETRICA_2026.xlsx --status                              # o mesmo relatório, explícito
 python $P --arquivo MCP_ELETRICA_2026.xlsx --pesquisa                            # alvo pelo PNCP (itens sem preço)
 python $P --arquivo MCP_ELETRICA_2026.xlsx --aprovar                             # valida e carimba
+python $P --arquivo MCP_ELETRICA_2026.xlsx --novo pedido.txt --forcar            # recria do zero (apaga o MCP atual)
 ```
 
-`--aprovar` sai com código 1 e imprime a lista de erros quando não pode aprovar; sem `--novo` e sem
-`--aprovar`, o script só relata (estado, nº de itens, PENDENTES e pendências).
+`--novo` **recusa arquivo existente**: criar por cima apagaria as descrições trabalhadas, o NUP, os
+preços com link e o carimbo de aprovação — e o comando sairia com sucesso, sem sinal nenhum. Para o
+caso deliberado existe `--forcar`, que tem de ser dito com todas as letras.
+
+`--aprovar` sai com código 1 e imprime a lista de erros quando não pode aprovar. Sem `--novo` e sem
+`--aprovar`, o script só relata (estado, nº de itens, PENDENTES e pendências); `--status` pede esse
+mesmo relatório explicitamente e, junto com `--novo` ou `--aprovar`, faz o relatório sair **depois**
+da ação.
 
 Os preços de loja não têm CLI: quem os colhe é Claude, no navegador do usuário, e grava com
 `aplicar_precos_web(caminho, {num: {"preco":…, "loja":…, "link":…, "data":…}})`.

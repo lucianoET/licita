@@ -70,6 +70,23 @@ def _apagar(ws, linha, col):
     ws.cell(linha, col).value = None
 
 
+def _salvar(wb, caminho):
+    """
+    Único ponto de gravação do módulo. O usuário deixa o MCP aberto no LibreOffice
+    para conferir e manda o script gravar: o openpyxl estoura
+    `PermissionError: [Errno 13]`, que não diz nem qual arquivo nem o que fazer.
+    Traduzido para ValueError, a mensagem chega ao usuário pela mesma porta das
+    demais recusas do módulo — inclusive no CLI, que já a imprime e sai com 1.
+    """
+    try:
+        wb.save(caminho)
+    except PermissionError:
+        raise ValueError(f"o arquivo está aberto em outro programa: feche a planilha "
+                         f"{os.path.basename(caminho)} no LibreOffice/Excel e repita "
+                         "o comando")
+    return caminho
+
+
 def _aba_itens(wb, processados):
     ws = wb.create_sheet("ITENS")
     for chave, titulo, largura, _fmt in COLUNAS:
@@ -330,7 +347,7 @@ def aplicar_precos_web(caminho, precos):
             _limpar_rastro_da_pesquisa(ws, linha, item)
         elif item["preco_web"] is None and item["alvo"] is None:
             _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
-    wb.save(caminho)
+    _salvar(wb, caminho)
     return caminho
 
 
@@ -368,7 +385,7 @@ def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
                  (item["obs"] + " | " if item["obs"] else "") + _obs_mediana(len(fontes)))
         else:
             _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
-    wb.save(caminho)
+    _salvar(wb, caminho)
     return caminho
 
 
@@ -454,7 +471,7 @@ def _gravar_processo(caminho, valores):
             raise ValueError(f"aba PROCESSO sem o campo '{rotulo}': restaure o rótulo "
                              "na coluna A antes de aprovar")
         _cel(ws, linha, 2, valor)
-    wb.save(caminho)
+    _salvar(wb, caminho)
 
 
 def _obs_sem_mediana(obs):
@@ -514,7 +531,7 @@ def _reconciliar_linhas_com_preco_web(caminho):
         mudou = _restaurar_overprice_padrao(ws, linha, item) or mudou
         mudou = _limpar_rastro_da_pesquisa(ws, linha, item) or mudou
     if mudou:
-        wb.save(caminho)
+        _salvar(wb, caminho)
 
 
 def aprovar(caminho):
@@ -562,7 +579,7 @@ def criar_mcp(caminho, itens_brutos, processo=None, forcar=False):
     _aba_itens(wb, processados)
     _aba_processo(wb, processo or {})
     wb.create_sheet("FONTES")
-    wb.save(caminho)
+    _salvar(wb, caminho)
     return caminho
 
 
@@ -576,8 +593,9 @@ def main():
                     help="com --novo, recria mesmo havendo arquivo (apaga o MCP atual)")
     ap.add_argument("--aprovar", action="store_true", help="valida e carimba a aprovação")
     ap.add_argument("--status", action="store_true",
-                    help="estado, itens pendentes e pendências (é o que sai por padrão "
-                         "quando nenhuma outra ação é pedida)")
+                    help="estado, itens pendentes e pendências; é o que sai por padrão "
+                         "quando nenhuma outra ação é pedida, e com a flag sai também "
+                         "depois de --novo e de --aprovar")
     a = ap.parse_args()
 
     if a.novo:
@@ -587,9 +605,14 @@ def main():
             print(e, file=sys.stderr)
             raise SystemExit(1)
         print(f"MCP criado: {a.arquivo}")
-        return
+        if not a.status:
+            return
     if a.pesquisa:
-        alvo_pela_pesquisa(a.arquivo)
+        try:
+            alvo_pela_pesquisa(a.arquivo)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            raise SystemExit(1)
         print("alvos pela pesquisa gravados")
     if a.aprovar:
         try:
@@ -598,11 +621,20 @@ def main():
             print(e, file=sys.stderr)
             raise SystemExit(1)
         print(f"APROVADO em {ler_mcp(a.arquivo)['processo']['aprovado_em']}")
-        return
+        if not a.status:
+            return
+    try:
+        _relatar(a.arquivo)
+    except ValueError as e:                # cabeçalho deslocado, aba faltando…
+        print(e, file=sys.stderr)
+        raise SystemExit(1)
 
-    dados = ler_mcp(a.arquivo)
+
+def _relatar(caminho):
+    """Estado, itens pendentes e pendências — o que sai por padrão e com --status."""
+    dados = ler_mcp(caminho)
     proc = dados["processo"]
-    print(f"{a.arquivo} | status {proc['status']} | {len(dados['itens'])} itens")
+    print(f"{caminho} | status {proc['status']} | {len(dados['itens'])} itens")
     pendentes = [i for i in dados["itens"] if i["status"] == STATUS_PENDENTE]
     if pendentes:
         print(f"  PENDENTES: {[i['num'] for i in pendentes]}")

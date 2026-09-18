@@ -55,15 +55,24 @@ def test_sem_preco_web_a_mediana_vira_o_alvo_sem_overprice(arquivo):
     assert item["preco_web"] is None
 
 
-def test_busca_usa_a_descricao_do_tr(arquivo):
+def test_busca_usa_a_descricao_do_tr_e_nao_a_do_pedido(arquivo):
+    """
+    Quem vai à busca é a DESCRIÇÃO (TR) — a especificação trabalhada —, e o pedido
+    só serve de reserva para a linha que ainda não tem TR. O teste antigo assertava
+    "fita" no termo, palavra presente nas DUAS colunas: passava igual com a reserva
+    ativa, que é justamente o que ele deveria distinguir. Aqui as duas descrições
+    não têm palavra em comum, e só a do TR pode aparecer.
+    """
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].cell(2, mp.IDX["desc_tr"],
+                     "ABRAÇADEIRA METÁLICA TIPO D 1/2 POL, AÇO GALVANIZADO")
+    wb.save(arquivo)
+
     vistos = []
+    mp.alvo_pela_pesquisa(arquivo, buscador=lambda t, **k: vistos.append(t) or [])
 
-    def buscador(texto, **kwargs):
-        vistos.append(texto)
-        return []
-
-    mp.alvo_pela_pesquisa(arquivo, buscador=buscador)
-    assert any("fita" in t.lower() for t in vistos)
+    assert any("abraçadeira" in t.lower() for t in vistos)
+    assert not any("fita" in t.lower() for t in vistos)
 
 
 def test_sem_mediana_o_item_fica_pendente(arquivo):

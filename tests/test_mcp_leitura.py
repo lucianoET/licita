@@ -117,3 +117,23 @@ def test_cabecalho_conferido_tambem_na_gravacao_do_preco(arquivo):
     with pytest.raises(ValueError, match="cabeçalho"):
         mp.aplicar_precos_web(arquivo, {1: {"preco": 10.0, "loja": "L",
                                             "link": "https://l/1"}})
+
+
+# ─── Armadilha nº 1 da referência: fórmula não tem valor em cache ────────────
+
+def test_leitura_pega_a_formula_do_alvo_nao_o_cache(arquivo):
+    """
+    `ler_mcp` abre com data_only=False de propósito: fórmula nunca aberta no Excel
+    não tem valor em cache e data_only=True devolveria None para ela. O bruto da
+    célula é o que entra na assinatura — é ele que distingue a fórmula viva do
+    literal que o usuário digitou por cima, e essa troca tem de mudar o carimbo.
+    """
+    item = mp.ler_mcp(arquivo)["itens"][0]
+    assert str(item["_alvo_bruto"]).startswith("="), "o alvo lido não é a fórmula"
+
+    antes = mp.assinatura_itens(mp.ler_mcp(arquivo)["itens"])
+    wb = openpyxl.load_workbook(arquivo)
+    wb["ITENS"].cell(2, mp.IDX["alvo"]).value = 42.0      # literal por cima da fórmula
+    wb.save(arquivo)
+
+    assert mp.assinatura_itens(mp.ler_mcp(arquivo)["itens"]) != antes

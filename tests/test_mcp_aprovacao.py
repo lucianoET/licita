@@ -296,3 +296,68 @@ def test_numero_de_item_repetido_bloqueia(pronto):
 def test_numeracao_sem_repeticao_nao_acusa(pronto):
     assert not any("repetido" in p["msg"]
                    for p in mp.validar_mcp(mp.ler_mcp(pronto)))
+
+
+def test_quantidade_zero_bloqueia(pronto):
+    """Quantidade zero não é pedido: é item que não deveria estar no processo."""
+    _editar(pronto, 2, "qtd", 0)
+    erros = [p for p in mp.validar_mcp(mp.ler_mcp(pronto)) if p["nivel"] == "ERRO"]
+    assert any("quantidade" in p["msg"].lower() for p in erros)
+    with pytest.raises(ValueError, match="quantidade"):
+        mp.aprovar(pronto)
+
+
+def test_quantidade_negativa_bloqueia(pronto):
+    _editar(pronto, 2, "qtd", -5)
+    erros = [p for p in mp.validar_mcp(mp.ler_mcp(pronto)) if p["nivel"] == "ERRO"]
+    assert any("quantidade" in p["msg"].lower() for p in erros)
+
+
+def test_mcp_sem_nenhum_item_nao_aprova(pronto):
+    """
+    Planilha com as três abas, cabeçalho no lugar e nenhuma linha de item: sem o
+    bloqueio, validar_mcp não teria o que reprovar e o MCP vazio saía APROVADO —
+    carimbo de aprovação num processo sem item nenhum.
+    """
+    wb = openpyxl.load_workbook(pronto)
+    ws = wb["ITENS"]
+    ws.delete_rows(2, ws.max_row)
+    wb.save(pronto)
+
+    assert mp.ler_mcp(pronto)["itens"] == []
+    erros = [p for p in mp.validar_mcp(mp.ler_mcp(pronto)) if p["nivel"] == "ERRO"]
+    assert any("sem itens" in p["msg"] for p in erros)
+    with pytest.raises(ValueError, match="sem itens"):
+        mp.aprovar(pronto)
+    assert mp.ler_mcp(pronto)["processo"]["status"] == "RASCUNHO"
+
+
+def test_reordenar_as_linhas_nao_invalida_o_carimbo(tmp_path):
+    """
+    A assinatura cobre o CONTEÚDO dos itens, não a ordem em que estão na planilha:
+    ordena por Nº antes de resumir. Sem isso, arrastar a linha de um item para cima
+    no LibreOffice — que não muda nada do processo — passaria a acusar "o MCP foi
+    alterado depois de aprovado" e mandaria o usuário aprovar de novo sem motivo.
+    """
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 2, "entrada": "fita isolante"},
+                       {"qtd_sol": 5, "entrada": "parafuso m6 inox"}])
+    _editar(arq, 2, "desc_tr", "FITA ISOLANTE 19MM X 20M, ANTICHAMA, CLASSE A")
+    _editar(arq, 3, "desc_tr", "PARAFUSO SEXTAVADO M6 X 30MM, AÇO INOXIDÁVEL")
+    mp.alvo_pela_pesquisa(arq, buscador=lambda t, **k: [
+        {"precoUnitario": v, "forma": "SISRP"}
+        for v in ((9.0, 10.0, 11.0) if "fita" in t.lower() else (49.0, 50.0, 51.0))])
+    mp.aprovar(arq)
+    assert mp.conferir_aprovacao(mp.ler_mcp(arq))[0] is True
+
+    wb = openpyxl.load_workbook(arq)                 # troca as duas linhas de lugar
+    ws = wb["ITENS"]
+    for col in mp.IDX.values():
+        a, b = ws.cell(2, col).value, ws.cell(3, col).value
+        ws.cell(2, col).value, ws.cell(3, col).value = b, a
+    wb.save(arq)
+
+    itens = mp.ler_mcp(arq)["itens"]
+    assert [i["num"] for i in itens] == [2, 1]       # a ordem na planilha mudou
+    ok, msg = mp.conferir_aprovacao(mp.ler_mcp(arq))
+    assert ok is True, msg

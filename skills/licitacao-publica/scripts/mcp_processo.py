@@ -420,3 +420,43 @@ def criar_mcp(caminho, itens_brutos, processo=None):
     wb.create_sheet("FONTES")
     wb.save(caminho)
     return caminho
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Mapa Comparativo de Preços de um processo")
+    ap.add_argument("--arquivo", required=True, help="caminho do .xlsx do MCP")
+    ap.add_argument("--novo", metavar="PEDIDO", help="cria o MCP a partir de um pedido .txt")
+    ap.add_argument("--pesquisa", action="store_true",
+                    help="busca alvo no PNCP para os itens sem preço de loja")
+    ap.add_argument("--aprovar", action="store_true", help="valida e carimba a aprovação")
+    ap.add_argument("--status", action="store_true", help="estado, itens pendentes e pendências")
+    a = ap.parse_args()
+
+    if a.novo:
+        criar_mcp(a.arquivo, sm.ler_pedido_txt(a.novo))
+        print(f"MCP criado: {a.arquivo}")
+        return
+    if a.pesquisa:
+        alvo_pela_pesquisa(a.arquivo)
+        print("alvos pela pesquisa gravados")
+    if a.aprovar:
+        try:
+            aprovar(a.arquivo)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            raise SystemExit(1)
+        print(f"APROVADO em {ler_mcp(a.arquivo)['processo']['aprovado_em']}")
+        return
+
+    dados = ler_mcp(a.arquivo)
+    proc = dados["processo"]
+    print(f"{a.arquivo} | status {proc['status']} | {len(dados['itens'])} itens")
+    pendentes = [i for i in dados["itens"] if i["status"] == STATUS_PENDENTE]
+    if pendentes:
+        print(f"  PENDENTES: {[i['num'] for i in pendentes]}")
+    for p in validar_mcp(dados):
+        print(f"  {p['nivel']}: {p['msg']}")
+
+
+if __name__ == "__main__":
+    main()

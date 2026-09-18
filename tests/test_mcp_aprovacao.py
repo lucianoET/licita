@@ -124,3 +124,18 @@ def test_aprovar_restaura_a_formula_do_alvo_quando_ha_preco_web(tmp_path):
     wb = openpyxl.load_workbook(arq)
     assert str(wb["ITENS"].cell(2, mp.IDX["alvo"]).value).startswith("=")
     assert mp.ler_mcp(arq)["itens"][0]["alvo"] == 26.0          # 20,00 x 1,30
+
+
+def test_cli_status_mostra_pendencias(pronto, capsys, monkeypatch):
+    _editar(pronto, 2, "qtd", None)
+    monkeypatch.setattr("sys.argv", ["mcp_processo.py", "--arquivo", pronto, "--status"])
+    mp.main()
+    saida = capsys.readouterr().out
+    assert "RASCUNHO" in saida and "quantidade" in saida
+
+
+def test_cli_aprovar_carimba(pronto, capsys, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["mcp_processo.py", "--arquivo", pronto, "--aprovar"])
+    mp.main()
+    assert "APROVADO" in capsys.readouterr().out
+    assert mp.ler_mcp(pronto)["processo"]["status"] == "APROVADO"

@@ -211,3 +211,28 @@ def test_preco_novo_sem_loja_nao_herda_a_loja_antiga(pronto):
     mp.aplicar_precos_web(pronto, {1: {"preco": 19.90, "link": "https://l/9"}})
     item = mp.ler_mcp(pronto)["itens"][0]
     assert item["link"] == "https://l/9" and item["loja"] is None
+
+
+def test_preco_digitado_a_mao_desfaz_o_pendente_e_deixa_o_aviso_do_link(tmp_path):
+    """
+    O caso mais comum da vida real: a pesquisa não achou nada, o usuário abre o MCP
+    no LibreOffice, digita o preço que encontrou na loja e manda aprovar. Linha com
+    preço não tem status de falta — o PENDENTE sai na reconciliação e a aprovação
+    passa. Digitação à mão costuma vir sem LINK; isso não bloqueia (o link chega
+    depois), mas a validação tem de continuar avisando, porque é o AVISO que faz o
+    usuário notar que falta a fonte auditável do preço.
+    """
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 2, "entrada": "fita isolante"}])
+    mp.alvo_pela_pesquisa(arq, buscador=lambda texto, **k: [])      # nenhuma fonte
+    assert mp.ler_mcp(arq)["itens"][0]["status"] == mp.STATUS_PENDENTE
+
+    _editar(arq, 2, "preco_web", 15.0)                              # digitado, sem link
+    mp.aprovar(arq)
+
+    dados = mp.ler_mcp(arq)
+    assert dados["processo"]["status"] == "APROVADO"
+    assert dados["itens"][0]["status"] is None
+    assert dados["itens"][0]["alvo"] == 19.5                        # 15,00 x 1,30
+    avisos = [p for p in mp.validar_mcp(dados) if p["nivel"] == "AVISO"]
+    assert any("sem link" in p["msg"] for p in avisos)

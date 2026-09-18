@@ -393,12 +393,18 @@ def _obs_sem_mediana(obs):
 
 def _limpar_rastro_da_pesquisa(ws, linha, item):
     """
-    STATUS "ALVO DA PESQUISA" e a OBS "alvo pela mediana ..., sem preço de mercado"
-    descrevem um item que não tinha preço de mercado. Digitado o preço de loja, as
-    duas frases passam a afirmar aos autos algo que deixou de ser verdade.
+    STATUS "ALVO DA PESQUISA", STATUS "PENDENTE" e a OBS "alvo pela mediana ..., sem
+    preço de mercado" descrevem um item sem preço de mercado. Digitado o preço de
+    loja, passam a afirmar aos autos algo que deixou de ser verdade — e o PENDENTE
+    ainda barrava a aprovação de uma linha que tem preço. A regra é simples de
+    explicar ao usuário: linha com preço não tem status de falta.
+
+    Preço digitado à mão no LibreOffice costuma vir sem LINK. Isso não impede
+    aprovar (o link pode chegar depois); a validação segue emitindo o AVISO
+    "preço de loja sem link", que é o que faz o usuário notar a fonte faltando.
     """
     mudou = False
-    if item["status"] == STATUS_ALVO_PESQUISA:
+    if item["status"] in (STATUS_ALVO_PESQUISA, STATUS_PENDENTE):
         _apagar(ws, linha, IDX["status"])
         mudou = True
     obs = _obs_sem_mediana(item["obs"])

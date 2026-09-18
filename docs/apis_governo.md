@@ -128,3 +128,62 @@ Fluxo de licitações tem cobertura **100% sem autenticação** entre PNCP + Dad
 `numeroItemCompra`, `codigoUasg`, `nomeUasg`, `nomeOrgao`, `estado`, `municipio`, `esfera`,
 `poder`, `niFornecedor`, `nomeFornecedor`, `marca`, `codigoItemCatalogo`, `descricaoItem`,
 `siglaUnidadeFornecimento`, `codigoClasse`, `nomeClasse`, `codigoPdm`, `nomePdm`.
+
+---
+
+## 5. Pesquisa de Preços do Compras.gov (SERPRO) — `https://pesqpreco.estaleiro.serpro.gov.br/pesquisa-precos-backend`
+
+**Não é API pública.** É o backend do frontend Angular do "Pesquisa de Preços" do
+Compras.gov. Só responde com um JWT de sessão do gov.br. Diferença prática em
+relação às APIs acima: aqui o script **escreve** no sistema do governo (cria a
+cotação do processo), então tudo é feito com a sessão do próprio usuário.
+
+### Autenticação
+
+| item | valor |
+|---|---|
+| token | JWT em `localStorage.accessToken` (≈1150 chars) |
+| renovação | `localStorage.refreshToken` (≈820 chars) — rota ainda **não confirmada** |
+| validade | **600 s** (10 min) — campo `exp` |
+| claims | `sub`, `tipo`, `numero_uasg`, `id_sessao`, `mnemonicos`, `autenticacao`, `iat`, `exp` |
+| cabeçalhos | `Authorization: Bearer <token>`, `Origin`/`Referer` do pesqpreco |
+
+O token só nasce do login gov.br no navegador. `compras_sessao.py --capturar`
+sobe um ouvinte em `127.0.0.1` e imprime uma linha de JS para colar no console
+do navegador logado — o token vai do navegador direto para
+`~/.config/dev_licita/compras_sessao.json` (modo 600), sem passar pelo
+histórico do terminal nem pelo repositório.
+
+Detalhe de navegador: a página é `https` e o destino é `http://127.0.0.1`.
+Isso é permitido (localhost é origem confiável), mas o Chrome manda um
+preflight de *Private Network Access* — por isso o ouvinte responde
+`Access-Control-Allow-Private-Network: true` no `OPTIONS`.
+
+### Rotas do bundle do frontend (levantadas em 2026-09-18)
+
+Os métodos HTTP não saem do bundle (são montados a partir de variáveis).
+Confirmado por enquanto só o `GET` de leitura.
+
+```
+v1/cotacoes                                  v1/itens-cotacao-fonte/
+v1/cotacoes/                                 v1/itens-cotacao-fonte/item-cotacao/
+v1/itens-cotacao/                            v1/itens-cotacao-fonte-compra/
+v1/itens-cotacao/cotacao/                    v1/itens-cotacao-fonte-compra/aplicar-indice
+v1/itens-cotacao/cotacao/unidade-secundaria/ v1/itens-cotacao-fonte-compra/excluir-indice
+v1/itens-cotacao/recalculo/                  v1/itens-cotacao-fonte-compra/item-cotacao/
+v1/anexo-manual/                             v1/itens-cotacao-fonte-manual/
+v1/fornecedor/                               v1/tabelas/
+v1/uasgs-compras
+```
+
+Confirmado em 2026-09-18 contra a cotação 1445924:
+`GET /v1/itens-cotacao/cotacao/1445924?page=0&size=5` → **HTTP 200**, 0 itens.
+
+### O que falta mapear
+
+1. Se o backend publica o contrato (`/v3/api-docs` e afins) — `--sondar` varre
+   os candidatos. Achando, não é preciso adivinhar corpo de requisição nenhum.
+2. Corpo do `POST` de criação de item e se o `DELETE` do item é aceito
+   (define se dá para testar candidatos de CATMAT dentro da cotação real).
+3. Rota de renovação pelo `refreshToken` — `--renovar` testa os candidatos.
+   Sem ela, a janela de trabalho é de 10 min por captura.

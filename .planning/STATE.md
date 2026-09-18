@@ -101,7 +101,8 @@ Recent decisions affecting current work:
 - [2026-09-18]: Estrutura do ETP conferida contra ETP real do ETP Digital (41/2026): entra `area_requisitante` (campo 3), títulos passam a ser os da tela e a numeração dos blocos começa em 2 (campo 1 = Informações Básicas, do sistema).
 - [2026-09-18]: Estrutura do TR corrigida contra documento real assinado (modelo CGU/AGU DEZ/2025): sanções é a seção 7 e obrigatória, entra DISPOSIÇÕES FINAIS, garantia vira subtítulo de MODELO DE EXECUÇÃO e obrigações das partes saem do corpo para o anexo.
 - [2026-09-18]: Novo fluxo em 4 etapas desenhado com o usuário (MCP → preço-alvo → pesquisa no Compras.gov → DFD/ETP/TR). Spec e plano em docs/superpowers/. As etapas 1 e 2 estão implementadas em `mcp_processo.py`; 3 e 4 têm spec própria a fazer.
-- [2026-09-18]: Método de composição corrigido pelo usuário: ele mantém o MÁXIMO de fontes e desabilita PELOS EXTREMOS até a mediana chegar perto do alvo. O `compor_mediana` hoje escolhe a melhor combinação de 2-3 — pendente de correção (tarefa separada).
+- [2026-09-18]: Composição da mediana: o usuário parte do máximo de fontes e desabilita pelos extremos até chegar perto do alvo, mas **confirmou que manter 2-3 preços na combinação está correto** — o `compor_mediana` fica como está.
+- [2026-09-18]: Prioridade dada pelo usuário: o que mais importa é a **pesquisa de preços no Compras.gov (etapa 3)** e o **MCP**. DFD/ETP/TR hoje são feitos em Word/Excel e transcritos à mão — a etapa 4 é a de menor urgência.
 - [2026-09-18]: Alerta de CATMAT compartilhada passa a ser por item: a faixa parte do menor preço-alvo do grupo, quem está dentro recebe a justificativa de compartilhamento e só o divergente (ou o item sem alvo) é alertado. No pedido_exemplo os alertas caíram de 19 para 16 e o item legítimo deixou de ser acusado.
 - [2026-09-18]: PRECO-02 (NFe do Portal da Transparência) descartado. A IN 65/2021, art. 5º, §1º manda priorizar os incisos I e II (mediana de sistemas oficiais e contratações similares); a NFe é o inciso V. Somado a isso, a API do Transparência não busca NF por produto — só por órgão/emitente/chave. Com painel + contratações + busca textual no PNCP, a NFe não acrescenta defensabilidade.
 - [2026-09-18]: Planilha do processo passa a Arial 12 preto, sem cor: alerta se marca por negrito e pelo prefixo "ALERTA:" (mesmo padrão do DFD/ETP/TR).
@@ -113,7 +114,6 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- `compor_mediana` deve seguir o método real: manter o máximo de fontes e aparar pelos extremos até a mediana se aproximar do alvo (hoje escolhe a melhor combinação de 2-3, o oposto — e pior para a IN 65, que pede no mínimo 3)
 - Etapa 3 do fluxo (criar a pesquisa no Compras.gov logado e sincronizar CATMAT/mediana no MCP): spec própria
 - Etapa 4 do fluxo (DFD/ETP/TR a partir do MCP aprovado e da aba PROCESSO): spec própria
 

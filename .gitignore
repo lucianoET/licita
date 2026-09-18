@@ -14,3 +14,7 @@ _arquivo/
 # documentos reais do processo (assinados/emitidos pelos sistemas do governo):
 # ficam em examples/samples/ apenas como referencia local, fora do repositorio
 examples/samples/ETP7440*.pdf
+
+# credencial de sessão do Compras.gov (nunca no repo)
+compras_sessao.json
+*.jwt

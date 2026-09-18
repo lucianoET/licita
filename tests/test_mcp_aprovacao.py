@@ -157,3 +157,30 @@ def test_cli_aprovar_carimba(pronto, capsys, monkeypatch):
     mp.main()
     assert "APROVADO" in capsys.readouterr().out
     assert mp.ler_mcp(pronto)["processo"]["status"] == "APROVADO"
+
+
+def test_preco_de_loja_apaga_o_status_e_a_obs_da_pesquisa(tmp_path):
+    """
+    A cascata da pesquisa carimba STATUS "ALVO DA PESQUISA" e escreve na OBS que o
+    alvo veio da mediana do PNCP "sem preço de mercado". No instante em que o preço
+    de loja é digitado, as duas frases deixam de ser verdade — e elas vão aos autos.
+    Ao restaurar a fórmula do alvo, aprovar() limpa o STATUS e remove da OBS apenas
+    o trecho da mediana, preservando o resto (conversão de embalagem, pista de
+    catálogo), que continua válido.
+    """
+    arq = str(tmp_path / "MCP.xlsx")
+    mp.criar_mcp(arq, [{"qtd_sol": 2, "entrada": "fita isolante"}])
+    _editar(arq, 2, "obs", "caixa com 10 un")
+    mp.alvo_pela_pesquisa(arq, buscador=lambda texto, **k: [
+        {"precoUnitario": p, "forma": "SISRP"} for p in (9.0, 10.0, 11.0)])
+    depois_da_pesquisa = mp.ler_mcp(arq)["itens"][0]
+    assert depois_da_pesquisa["status"] == mp.STATUS_ALVO_PESQUISA
+    assert "mediana" in depois_da_pesquisa["obs"]
+
+    _editar(arq, 2, "preco_web", 20.0)                          # digitado no LibreOffice
+    _editar(arq, 2, "link", "https://l/1")
+    mp.aprovar(arq)
+
+    item = mp.ler_mcp(arq)["itens"][0]
+    assert item["status"] is None
+    assert item["obs"] == "caixa com 10 un"

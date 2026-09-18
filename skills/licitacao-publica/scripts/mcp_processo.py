@@ -279,6 +279,14 @@ def aplicar_precos_web(caminho, precos):
     return caminho
 
 
+PREFIXO_OBS_MEDIANA = "alvo pela mediana de"
+
+
+def _obs_mediana(n_fontes):
+    return (f"{PREFIXO_OBS_MEDIANA} {n_fontes} contratação(ões) do PNCP, "
+            "sem preço de mercado")
+
+
 def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
     """
     Item sem preço de loja: procura a contratação pelo TEXTO no PNCP (PRECO-01) e usa
@@ -298,9 +306,7 @@ def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
             _cel(ws, linha, IDX["alvo"], round(est["mediana_bruta"], 2), fmt=FMT_R)
             _cel(ws, linha, IDX["status"], STATUS_ALVO_PESQUISA)
             _cel(ws, linha, IDX["obs"],
-                 (item["obs"] + " | " if item["obs"] else "")
-                 + f"alvo pela mediana de {len(fontes)} contratação(ões) do PNCP, "
-                   "sem preço de mercado")
+                 (item["obs"] + " | " if item["obs"] else "") + _obs_mediana(len(fontes)))
         else:
             _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
     wb.save(caminho)
@@ -365,13 +371,48 @@ def _gravar_processo(caminho, valores):
     wb.save(caminho)
 
 
-def _restaurar_formula_do_alvo(caminho):
+def _apagar(ws, linha, col):
+    """Esvazia a célula: openpyxl ignora valor None em ws.cell(linha, col, None)."""
+    ws.cell(linha, col).value = None
+
+
+def _obs_sem_mediana(obs):
+    """OBS sem o trecho da mediana; o resto (conversão, catálogo) é preservado."""
+    if not obs:
+        return obs
+    partes = [p for p in obs.split(" | ") if not p.strip().startswith(PREFIXO_OBS_MEDIANA)]
+    return " | ".join(partes) or None
+
+
+def _limpar_rastro_da_pesquisa(ws, linha, item):
     """
-    A cascata da pesquisa grava o alvo como literal. Se depois o usuário digitar o
-    PREÇO WEB à mão, aquele literal não recalcula: a planilha continua mostrando a
-    mediana antiga enquanto ler_mcp já devolve o alvo novo. Antes de validar e
-    carimbar, toda linha com preço de loja volta à fórmula viva — o que o usuário vê
-    na planilha e o que a assinatura cobre passam a ser o mesmo número.
+    STATUS "ALVO DA PESQUISA" e a OBS "alvo pela mediana ..., sem preço de mercado"
+    descrevem um item que não tinha preço de mercado. Digitado o preço de loja, as
+    duas frases passam a afirmar aos autos algo que deixou de ser verdade.
+    """
+    mudou = False
+    if item["status"] == STATUS_ALVO_PESQUISA:
+        _apagar(ws, linha, IDX["status"])
+        mudou = True
+    obs = _obs_sem_mediana(item["obs"])
+    if obs != item["obs"]:
+        if obs is None:
+            _apagar(ws, linha, IDX["obs"])
+        else:
+            _cel(ws, linha, IDX["obs"], obs)
+        mudou = True
+    return mudou
+
+
+def _reconciliar_linhas_com_preco_web(caminho):
+    """
+    A cascata da pesquisa grava o alvo como literal e carimba STATUS e OBS dizendo
+    que o alvo veio da mediana. Se depois o usuário digitar o PREÇO WEB à mão, aquele
+    literal não recalcula: a planilha continua mostrando a mediana antiga enquanto
+    ler_mcp já devolve o alvo novo, e STATUS e OBS seguem contando a história errada.
+    Antes de validar e carimbar, toda linha com preço de loja volta à fórmula viva e
+    perde o rastro da pesquisa — o que o usuário vê na planilha, o que a assinatura
+    cobre e o que os autos afirmam passam a ser a mesma coisa.
     """
     wb = load_workbook(caminho)
     ws = wb["ITENS"]
@@ -383,13 +424,14 @@ def _restaurar_formula_do_alvo(caminho):
         if not (isinstance(atual, str) and atual.startswith("=")):
             _formula_alvo(ws, linha)
             mudou = True
+        mudou = _limpar_rastro_da_pesquisa(ws, linha, item) or mudou
     if mudou:
         wb.save(caminho)
 
 
 def aprovar(caminho):
     """Valida e carimba. ValueError com a lista de erros se não puder aprovar."""
-    _restaurar_formula_do_alvo(caminho)
+    _reconciliar_linhas_com_preco_web(caminho)
     dados = ler_mcp(caminho)
     erros = [p for p in validar_mcp(dados) if p["nivel"] == "ERRO"]
     if erros:

@@ -188,10 +188,16 @@ NORMA_PESQUISA = ("IN SEGES/ME 65/2021 — pesquisa de preços por item, com reg
 MIN_FONTES = 3
 
 
+def _un(x):
+    return str(x or "").strip().upper()
+
+
 def _fonte_auditavel(f, preco, habilitada, motivo):
     return {
         "preco": preco,
         "quantidade": f.get("quantidade"),
+        "unidade": f.get("siglaUnidadeFornecimento"),
+        "capacidade_unidade": f.get("capacidadeUnidadeFornecimento"),
         "data_compra": f.get("dataCompra"),
         "data_resultado": f.get("dataResultado"),
         "forma": f.get("forma"),                      # SISPP / SISRP
@@ -214,7 +220,7 @@ def _fonte_auditavel(f, preco, habilitada, motivo):
 
 
 def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico=False,
-            descricao=None, item=None):
+            descricao=None, item=None, unidade=None):
     """
     Registro de auditoria de UMA pesquisa (um item): o que foi consultado, o que
     entrou na mediana e por quê. Serializável em JSON e exportável junto do xlsx.
@@ -236,6 +242,7 @@ def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico
         "endpoint": BASE + _endpoint(servico),
         "parametros": parametros or {},
         "alvo": alvo,
+        "unidade_item": unidade,
         "n_consultadas": len(fontes),
         "alertas": [],
         "observacoes": [],
@@ -297,6 +304,17 @@ def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico
     if not any(str(f.get("forma") or "").upper() in ("SISRP", "SISPP")
                for f in auditadas if f["habilitada"]):
         registro["alertas"].append("nenhuma fonte governamental (SISRP/SISPP) entre as habilitadas")
+
+    # a cotação é de 1 unidade do item JÁ otimizado (1 PCT com 100, 1 CX com 5...);
+    # preço em outra unidade não é comparável e distorce a mediana
+    if unidade:
+        divergentes = sorted({_un(f["unidade"]) for f in auditadas
+                              if f["habilitada"] and f["unidade"] and _un(f["unidade"]) != _un(unidade)})
+        if divergentes:
+            registro["alertas"].append(
+                f"fontes habilitadas em unidade diferente do item ({_un(unidade)} x "
+                f"{', '.join(divergentes)}): o preço não é comparável — conferir a unidade "
+                "de fornecimento antes de usar a mediana")
     return registro
 
 

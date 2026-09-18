@@ -13,6 +13,10 @@ pesquisa **não** é a descrição do item e nunca deve ser copiado para o TR.
 Cada item da cotação recebe busca de fontes própria, seleção própria (habilitar/desabilitar)
 e mediana própria, composta ao seu preço-alvo.
 
+**Quantidade da pesquisa é sempre 1**, na unidade do item **após a otimização de embalagem**.
+Preço de fonte em outra unidade (UN contra CX/PCT) não é comparável: a aba FONTES registra a
+unidade de cada fonte e alerta quando uma habilitada diverge da unidade do item.
+
 **Preço-alvo = preço de mercado (link/cotação da internet) x overprice.** Ele vem de fora da
 pesquisa; a pesquisa só procura preços públicos que sustentem esse valor.
 
@@ -298,7 +302,9 @@ Salvar estado após cada etapa (JSON) para retomar com novo token.
 1. Adicionar item na pesquisa.
 2. Buscar pelo termo simples do produto (ex.: `parafuso`) — não pela especificação do TR.
 3. Escolher uma descrição/CATMAT **similar** entre as primeiras; preencher quantidade **1**
-   e a unidade do item (UN, M, CX com 5...).
+   — a cotação é unitária — na **unidade do item depois da otimização de embalagem**:
+   item otimizado para PCT com 100 cota 1 PCT com 100, não 1 UN. Unidades possíveis: UN, M,
+   CX com 5, PCT com 100...
 4. Abrir o item em **editar**: se houver preços suficientes, ordenar por preço e ir
    habilitando/desabilitando até a mediana chegar perto do preço-alvo.
 5. Encerrar a edição **mantendo todos os preços no item** (habilitados e desabilitados).

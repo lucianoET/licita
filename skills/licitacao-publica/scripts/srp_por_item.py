@@ -363,8 +363,11 @@ def processar_item(idx, catmat, desc, un, v_mercado, overhead, state):
 
     # PASSO 1 — Inserir se não existe
     if not iid:
-        payload = [{"descricao": desc[:255], "siglaUnidadeFornecimento": un[:10],
-                    "tipo":"M","quantidade":1}]
+        # quantidade 1 (cotação unitária) na unidade do item JÁ otimizada:
+        # item em CX com 5 cota 1 CX com 5, não 1 UN.
+        payload = [{"descricao": desc[:255], "siglaUnidadeFornecimento": str(un)[:3].strip().upper(),
+                    "nomeUnidadeFornecimento": un,
+                    "tipo": "M", "quantidade": 1}]
         st, data = api_post(f"/v1/itens-cotacao/cotacao/{COT}", payload)
         if st == 200:
             items = data if isinstance(data, list) else [data]

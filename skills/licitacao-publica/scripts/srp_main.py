@@ -573,6 +573,8 @@ def otimizar_embalagem(item_bruto, info_produto):
             "qtd_otm": qtd_sol,
             "qtd": qtd_sol,
             "un": un,
+            "embalagem": emb,
+            "qtd_emb": qtd_emb,
             "conversao": f"1 {un} = 1 {emb}. Sem otimização necessária.",
         }
 
@@ -593,6 +595,8 @@ def otimizar_embalagem(item_bruto, info_produto):
         "qtd_otm": n_emb,
         "qtd": n_emb,
         "un": un,
+        "embalagem": emb,
+        "qtd_emb": qtd_emb,
         "conversao": conversao,
     }
 
@@ -650,6 +654,8 @@ def processar_pedido(itens_brutos):
             "qtd_otm": otim["qtd_otm"],
             "qtd": otim["qtd"],
             "un": otim["un"],
+            "embalagem": otim["embalagem"],
+            "qtd_emb": otim["qtd_emb"],
             "conversao": otim["conversao"],
             "vmerc": info["vmerc"],
             "alerta": info["alerta"],
@@ -696,8 +702,8 @@ def cel(ws, row, col, val, font=None, align=None, fmt=None, alerta=False):
     return c
 
 # ─── TRILHA DE AUDITORIA (IN SEGES/ME 65/2021) ───────────────────────────────
-FONTES_CAB = ["ITEM", "CATMAT", "DESCRIÇÃO DO ITEM", "PREÇO (R$)", "HABILITADA", "MOTIVO",
-              "FORNECEDOR", "CNPJ", "MARCA", "UASG", "ÓRGÃO", "UF", "DATA DA COMPRA",
+FONTES_CAB = ["ITEM", "CATMAT", "DESCRIÇÃO DO ITEM", "UNIDADE", "PREÇO (R$)", "HABILITADA",
+              "MOTIVO", "FORNECEDOR", "CNPJ", "MARCA", "UASG", "ÓRGÃO", "UF", "DATA DA COMPRA",
               "FORMA", "MODALIDADE", "ID COMPRA", "ITEM DA COMPRA", "ORIGEM"]
 
 
@@ -710,6 +716,7 @@ def _aba_fontes(wb, auditoria):
     linha = 3
     for reg in auditoria:
         resumo = (f"Item {reg.get('item') or '-'} | CATMAT {reg['catalogo']} | "
+                  f"cotação de 1 {reg.get('unidade_item') or 'UN'} | "
                   f"pesquisa em {reg['data_pesquisa']} | {reg['metodo']} | "
                   f"mediana {'R$ %.2f' % reg['mediana'] if reg.get('mediana') else '-'} | "
                   f"alvo {'R$ %.2f' % reg['alvo'] if reg.get('alvo') else '-'} | "
@@ -735,7 +742,8 @@ def _aba_fontes(wb, auditoria):
         for f in reg["fontes"]:
             valores = [
                 reg.get("item"), reg["catalogo"], reg.get("descricao") or f.get("descricao"),
-                f.get("preco"), "SIM" if f["habilitada"] else "NÃO", f.get("motivo"),
+                f.get("unidade"), f.get("preco"), "SIM" if f["habilitada"] else "NÃO",
+                f.get("motivo"),
                 f.get("fornecedor"), f.get("cnpj_fornecedor"), f.get("marca"),
                 f.get("uasg"), f.get("orgao"), f.get("uf"), f.get("data_compra"),
                 f.get("forma"), f.get("modalidade"),
@@ -744,14 +752,14 @@ def _aba_fontes(wb, auditoria):
             ]
             for col, v in enumerate(valores, 1):
                 c = cel(ws, linha, col, v, alerta=not f["habilitada"])
-                if col == 4:
+                if col == 5:
                     c.number_format = FMT_R
                     c.alignment = RGT
             linha += 1
         linha += 1
 
     for col, largura in zip(range(1, len(FONTES_CAB) + 1),
-                            (6, 10, 40, 12, 11, 46, 30, 16, 14, 10, 28, 6, 14, 8, 11, 16, 12, 26)):
+                            (6, 10, 40, 10, 12, 11, 46, 30, 16, 14, 10, 28, 6, 14, 8, 11, 16, 12, 26)):
         ws.column_dimensions[get_column_letter(col)].width = largura
     ws.freeze_panes = "A4"
     return ws
@@ -929,16 +937,19 @@ def verificar_token(token):
 def criar_item_pncp(cotacao_id, item):
     """Cria item na pesquisa de preços do Compras.gov.br."""
     desc = item["produto"][:200]
+    # quantidade é SEMPRE 1 (a cotação é unitária), mas na unidade do item DEPOIS
+    # da otimização de embalagem: item em PCT com 100 cota 1 PCT com 100, não 1 UN.
     body = [{
         "codigo": int(item["catmat"]),
         "descricao": desc,
-        "siglaUnidadeFornecimento": item["un"][:3],
-        "nomeUnidadeFornecimento": item["un"],
+        "siglaUnidadeFornecimento": str(item["un"])[:3].strip().upper(),
+        "nomeUnidadeFornecimento": item.get("embalagem") or item["un"],
         "tipo": "M",
-        "quantidade": 1,  # SEMPRE 1 na pesquisa PNCP
+        "quantidade": 1,
     }]
     resp = req("POST", f"/v1/itens-cotacao/cotacao/{cotacao_id}", body)
-    if resp.get("_err"):
+    # a API responde com LISTA de itens criados; só o caso de erro vem como dict
+    if isinstance(resp, dict) and resp.get("_err"):
         log(f"Erro ao criar item '{desc[:40]}': {resp}", "WARN")
         return None
     return resp
@@ -1222,7 +1233,8 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         auditoria.append(pa.auditar(
             cm, fontes, alvo=alvo, composta=comp,
             parametros=pa._params_pesquisa(cm, pagina=1, estado=estado, meses=meses),
-            item=p.get("num"), descricao=p.get("desc_tecnica") or p.get("produto")))
+            item=p.get("num"), descricao=p.get("desc_tecnica") or p.get("produto"),
+            unidade=p.get("un")))
         if comp:
             p["_comp"] = comp
             comp_itens.append({"catalogo": cm, "alvo": alvo, "composta": comp, "_p": p})

@@ -182,14 +182,103 @@ def compor_mediana(fontes, alvo, margem_outlier=3.0):
             "delta_alvo_pct": round((med / alvo - 1) * 100, 1)}
 
 
+# ─── FONTE: CONTRATAÇÕES LEI 14.133 (modulo-contratacoes) ────────────────────
+# Itens homologados de contratações sob a Lei 14.133, sem varredura no navegador.
+# O endpoint de itens já traz valorUnitarioResultado + fornecedor quando
+# temResultado=true, então não é preciso consultar o endpoint de resultados por item.
+ENDPOINT_CONTRATACOES = "/modulo-contratacoes/2_consultarItensContratacoes_PNCP_14133"
+ORIGEM_CONTRATACOES = "PNCP / contratações Lei 14.133"
+
+
+MAX_DIAS_CONTRATACOES = 365   # a API recusa janela maior ("Período ... maior que 365 dias")
+
+
+def _params_contratacoes(catalogo, servico=False, pagina=1, meses=12, tam=TAM,
+                         uasg=None, uf=None):
+    """Query do modulo-contratacoes. tamanhoPagina fora de 10..500 = HTTP 400;
+    janela de datas limitada a 365 dias."""
+    hoje = datetime.date.today()
+    dias = min(int(meses * 30.5), MAX_DIAS_CONTRATACOES)
+    return {
+        "pagina": pagina,
+        "tamanhoPagina": min(max(int(tam), 10), 500),
+        "codItemCatalogo": catalogo,
+        "materialOuServico": "S" if servico else "M",
+        "temResultado": "true",
+        "unidadeOrgaoCodigoUnidade": uasg,
+        "unidadeOrgaoUfSigla": uf,
+        "dataInclusaoPncpInicial": (hoje - datetime.timedelta(days=dias)).isoformat(),
+        "dataInclusaoPncpFinal": hoje.isoformat(),
+    }
+
+
+def _normalizar_contratacao(item):
+    """Item de contratação → fonte no formato comum. None se não tem preço homologado."""
+    preco = item.get("valorUnitarioResultado")
+    if not isinstance(preco, (int, float)) or preco <= 0:
+        return None
+    data = str(item.get("dataResultado") or item.get("dataInclusaoPncp") or "")[:10] or None
+    return {
+        "precoUnitario": float(preco),
+        "quantidade": item.get("quantidadeResultado") or item.get("quantidade"),
+        "dataCompra": data,
+        "dataResultado": data,
+        "forma": "PNCP-14133",
+        "governamental": True,
+        "modalidade": item.get("itemCategoriaNome"),
+        "criterioJulgamento": item.get("criterioJulgamentoNome"),
+        "codigoUasg": item.get("unidadeOrgaoCodigoUnidade"),
+        "nomeUasg": None,
+        "nomeOrgao": item.get("orgaoEntidadeCnpj"),
+        "estado": item.get("unidadeOrgaoUfSigla"),
+        "niFornecedor": item.get("codFornecedor"),
+        "nomeFornecedor": item.get("nomeFornecedor"),
+        "marca": None,
+        "idCompra": item.get("idCompra"),
+        "numeroItemCompra": item.get("numeroItemCompra"),
+        "descricaoItem": item.get("descricaodetalhada") or item.get("descricaoResumida"),
+        "siglaUnidadeFornecimento": item.get("unidadeMedida"),
+        "capacidadeUnidadeFornecimento": None,
+        "origem": ORIGEM_CONTRATACOES,
+        "contratacao_pncp": item.get("idContratacaoPNCP"),
+    }
+
+
+def coletar_contratacoes(catalogo, servico=False, estado=None, meses=12, uasg=None,
+                         max_paginas=5):
+    """Preços homologados de contratações 14.133 por CATMAT/CATSER (sem token)."""
+    fontes = []
+    for pagina in range(1, max_paginas + 1):
+        d = _get(ENDPOINT_CONTRATACOES,
+                 _params_contratacoes(catalogo, servico, pagina=pagina, meses=meses,
+                                      uasg=uasg, uf=estado))
+        if d.get("_err"):
+            print(f"  ! erro contratações catalogo={catalogo}: {d['_err']} {d.get('_msg','')}",
+                  file=sys.stderr)
+            break
+        res = d.get("resultado") or []
+        fontes += [f for f in (_normalizar_contratacao(i) for i in res) if f]
+        if d.get("paginasRestantes", 0) <= 0 or not res:
+            break
+    return fontes
+
+
 # ─── TRILHA DE AUDITORIA (IN SEGES/ME 65/2021) ───────────────────────────────
 NORMA_PESQUISA = ("IN SEGES/ME 65/2021 — pesquisa de preços por item, com registro das fontes "
                   "consultadas, das habilitadas/desabilitadas e da mediana resultante")
 MIN_FONTES = 3
 
 
+ORIGEM_PADRAO = "Compras.gov.br Dados Abertos"
+
+
 def _un(x):
     return str(x or "").strip().upper()
+
+
+def _eh_governamental(f):
+    """Compra pública: SISRP/SISPP do painel de preços ou contratação 14.133."""
+    return bool(f.get("governamental")) or _un(f.get("forma")) in ("SISRP", "SISPP")
 
 
 def _fonte_auditavel(f, preco, habilitada, motivo):
@@ -214,6 +303,8 @@ def _fonte_auditavel(f, preco, habilitada, motivo):
         "id_compra": f.get("idCompra"),
         "item_compra": f.get("numeroItemCompra"),
         "descricao": f.get("descricaoItem"),
+        "origem": f.get("origem") or ORIGEM_PADRAO,
+        "governamental": _eh_governamental(f),
         "habilitada": habilitada,
         "motivo": motivo,
     }
@@ -301,8 +392,7 @@ def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico
         registro["alertas"].append(
             f"apenas {registro['n_habilitadas']} fonte(s) habilitada(s): a IN 65/2021 pede no "
             f"mínimo {MIN_FONTES} fontes — justificar ou ampliar a pesquisa")
-    if not any(str(f.get("forma") or "").upper() in ("SISRP", "SISPP")
-               for f in auditadas if f["habilitada"]):
+    if not any(f["governamental"] for f in auditadas if f["habilitada"]):
         registro["alertas"].append("nenhuma fonte governamental (SISRP/SISPP) entre as habilitadas")
 
     # a cotação é de 1 unidade do item JÁ otimizado (1 PCT com 100, 1 CX com 5...);

@@ -41,7 +41,9 @@ Swagger: `/v3/api-docs` (77 endpoints). Muitos têm gêmeo `_CSV`.
 | `modulo-servico/6_consultarItemServico` | Catálogo CATSER. |
 | `modulo-arp/2_consultarARPItem?codigoUnidadeGerenciadora=&dataVigenciaInicialMin=&dataVigenciaInicialMax=` | Itens de ARP: valor, fornecedor, qtd homologada. (empenho vem zerado aqui) |
 | `modulo-arp/4_consultarEmpenhosSaldoItem?numeroAta=&unidadeGerenciadora=` | **Empenho/saldo REAL por item.** Juntar com o 2 por (ata, item). → `scripts/arp_abertos.py` |
-| `modulo-contratacoes/1_consultarContratacoes_PNCP_14133` (+ itens 2, resultados 3) | Contratações 14.133. |
+| `modulo-contratacoes/2_consultarItensContratacoes_PNCP_14133?codItemCatalogo=&temResultado=true&materialOuServico=M&dataInclusaoPncpInicial=&dataInclusaoPncpFinal=` | **Preço homologado por CATMAT em contratações 14.133** (verificado 2026-09-18). O item já traz `valorUnitarioResultado`, `nomeFornecedor`, `codFornecedor`, `unidadeMedida` e `dataResultado` — não é preciso chamar o endpoint 3 por item. Janela máxima de **365 dias** e `tamanhoPagina` 10..500, senão HTTP 400. → `precos_abertos.coletar_contratacoes()` |
+| `modulo-contratacoes/3.1_consultarResultadoItensContratacoes_PNCP_14133_Id?tipo=idCompra&codigo=&idCompraItem=` | Detalhe do resultado (porte do fornecedor, natureza jurídica, classificação SRP). Útil para SICAF/PRECO-03. |
+| `modulo-contratacoes/1_consultarContratacoes_PNCP_14133` | Contratações 14.133 (`codigoModalidade` e datas de publicação obrigatórios). |
 | `modulo-contratos/1_consultarContratos` (+ itens 2) | Contratos. |
 | `modulo-fornecedor/1_consultarFornecedor?cnpj=&ativo=true` | SICAF básico: flag `habilitadoLicitar`, CNAE, porte. |
 | `modulo-uasg/1_consultarUasg` · `modulo-pgc/*` · `modulo-legado/*` (pregões pré-PNCP) · `modulo-ocds/1_releases` | UASG / plano de gestão / legado / Open Contracting. |

@@ -1151,6 +1151,10 @@ def pesquisar_todos_itens(processados, cotacao_id, planilha_path=None):
 # PESQUISA DE PREÇOS — DADOS ABERTOS (sem token), com composição ao teto
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Abaixo deste número de fontes no painel de preços, a pesquisa é complementada
+# com as contratações homologadas da Lei 14.133 (a IN 65 pede no mínimo 3 fontes).
+MIN_COMPLEMENTAR = 3
+
 # Até este % de diferença entre os preços-alvo, itens que dividem o mesmo item de
 # pesquisa são tratados como variantes (parafuso M2/M3/M4) — compartilhamento legítimo.
 TOL_COMPARTILHAMENTO_PCT = 30
@@ -1224,17 +1228,31 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
                 f12 = pa.coletar_precos(cm, estado=None, meses=meses)
                 f24 = pa.coletar_precos(cm, estado=None, meses=24) if meses < 24 else f12
                 f = max([f, f12, f24], key=len)
+            # PRECO-05: poucas fontes no painel de preços → complementa com as
+            # contratações homologadas sob a Lei 14.133 (mesma API, sem token)
+            if len(f) < MIN_COMPLEMENTAR:
+                extras = pa.coletar_contratacoes(cm, estado=estado, meses=meses)
+                if extras:
+                    log(f"  [{p['num']}] {cm}: {len(f)} fonte(s) no painel → "
+                        f"+{len(extras)} de contratações 14.133")
+                    f = f + extras
             cache[cm] = f
         fontes = cache[cm]
         vmerc = p.get("vmerc")
         alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None
 
         comp = pa.compor_mediana(fontes, alvo) if alvo else None
-        auditoria.append(pa.auditar(
+        reg = pa.auditar(
             cm, fontes, alvo=alvo, composta=comp,
             parametros=pa._params_pesquisa(cm, pagina=1, estado=estado, meses=meses),
             item=p.get("num"), descricao=p.get("desc_tecnica") or p.get("produto"),
-            unidade=p.get("un")))
+            unidade=p.get("un"))
+        origens = sorted({f["origem"] for f in reg["fontes"]})
+        if len(origens) > 1:
+            reg["observacoes"].append(
+                "pesquisa complementada com contratações Lei 14.133: fontes de "
+                + " e ".join(origens))
+        auditoria.append(reg)
         if comp:
             p["_comp"] = comp
             comp_itens.append({"catalogo": cm, "alvo": alvo, "composta": comp, "_p": p})

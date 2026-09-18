@@ -29,7 +29,7 @@ Old scratch copies (loose `.py`/`.html`/`.xlsx`, `licitacao-publica-v2/`, `srp_l
 # Ubuntu is PEP 668-managed — use the repo venv, not system pip
 .venv/bin/pip install openpyxl requests pytest python-docx
 
-# Tests (181 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
+# Tests (194 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest tests/test_precos_abertos.py -q                    # one file
 .venv/bin/python -m pytest -q -k compor_mediana                               # one case
@@ -62,6 +62,10 @@ python skills/licitacao-publica/scripts/docs_processo.py tr  conteudo_tr.json --
 No linter/formatter, no CI. Scripts run directly. `srp_main.py` writes to `output/` (cwd-relative).
 
 ## How the pieces fit
+
+**Price sources (PRECO-05):** `pa.coletar_precos()` (painel de preços, `modulo-pesquisa-preco`) and `pa.coletar_contratacoes()` (homologated items of Lei 14.133 contracts, `modulo-contratacoes`) both return sources in the SAME normalised shape, so `compor_mediana`/`estatisticas`/`auditar` take either. `pesquisar_abertos` complements the painel with contratações when it finds fewer than `MIN_COMPLEMENTAR` (3) sources; the audit records the mixed origins. Contratações: 365-day window max, `tamanhoPagina` 10..500.
+
+**Tests never touch the network** — `tests/conftest.py` has an autouse fixture that makes `pa._get` raise; simulate with your own monkeypatch of `_get`/`coletar_*`.
 
 **Audit trail (LIB-02):** `pa.auditar(catalogo, fontes, alvo, composta, parametros, item, descricao)` returns the IN 65/2021 record for one item (every source consulted, enabled/disabled + reason, method, median, endpoint, params, alerts). `srp_main.pesquisar_abertos` now returns `(processados, auditoria)`; `gerar_planilha(..., auditoria=...)` writes the **FONTES** sheet and `salvar_auditoria()` writes `<planilha>_auditoria.json`. Alerts: <3 enabled sources, no SISRP/SISPP source, and same CATMAT reused across items (block-research violation).
 

@@ -9,7 +9,24 @@ srp_main.py, que importa precos_abertos como `pa`).
 import os
 import sys
 
+import pytest
+
 sys.path.insert(
     0,
     os.path.join(os.path.dirname(__file__), "..", "skills", "licitacao-publica", "scripts"),
 )
+
+
+@pytest.fixture(autouse=True)
+def _sem_rede(monkeypatch):
+    """
+    Nenhum teste acessa a rede: _get é o único ponto de saída HTTP da lib de
+    preços. Quem precisa simular resposta faz seu próprio monkeypatch de _get
+    (ou de coletar_precos/coletar_contratacoes), que sobrescreve este.
+    """
+    import precos_abertos as pa
+
+    def bloqueado(path, params=None):
+        raise AssertionError(f"teste tentou acessar a rede: {path}")
+
+    monkeypatch.setattr(pa, "_get", bloqueado)

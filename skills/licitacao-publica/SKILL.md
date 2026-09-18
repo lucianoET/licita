@@ -162,6 +162,10 @@ Critério de seleção de fontes:
 - Desabilitar outliers: acima de 3× o mercado ou abaixo de 50% do mercado
 - Registrar: CATMAT PNCP, mediana, data, nº fontes habilitadas
 
+**Fontes de preço sem token:** painel de preços (`modulo-pesquisa-preco`) e, quando ele traz
+menos de 3 fontes, as contratações homologadas da Lei 14.133 (`modulo-contratacoes`) entram
+automaticamente como complemento — são compras públicas, valem como fonte governamental.
+
 **Trilha de auditoria (IN 65/2021) — automática no modo `--abertos`:**
 a planilha ganha a aba **FONTES** (uma linha por fonte consultada, com habilitada/desabilitada
 e o motivo) e sai um `<planilha>_auditoria.json` ao lado. Alertas emitidos:

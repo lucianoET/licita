@@ -11,6 +11,8 @@ repetem respeitando os N segundos anunciados (`_obter`, 4 tentativas) e, se aind
 registram a falha e marcam `coleta_incompleta()` — o relatório avisa em vez de sair parcial com
 cara de completo.
 
+**Contrato dos endpoints:** `https://dadosabertos.compras.gov.br/v3/api-docs` devolve o OpenAPI completo (77 rotas, com os parâmetros obrigatórios de cada uma). Consultar ali antes de supor assinatura — foi assim que apareceram o `tipo`+`codigo` do `1_consultarMaterial` e o `ativo` obrigatório do `1_consultarFornecedor`.
+
 ## Regra de CORS — onde cada API pode ser chamada
 
 | Origem da chamada | Pode usar |
@@ -52,7 +54,7 @@ Swagger: `/v3/api-docs` (77 endpoints). Muitos têm gêmeo `_CSV`.
 | `modulo-contratacoes/3.1_consultarResultadoItensContratacoes_PNCP_14133_Id?tipo=idCompra&codigo=&idCompraItem=` | Detalhe do resultado (porte do fornecedor, natureza jurídica, classificação SRP). Útil para SICAF/PRECO-03. |
 | `modulo-contratacoes/1_consultarContratacoes_PNCP_14133` | Contratações 14.133 (`codigoModalidade` e datas de publicação obrigatórios). |
 | `modulo-contratos/1_consultarContratos` (+ itens 2) | Contratos. |
-| `modulo-fornecedor/1_consultarFornecedor?cnpj=&ativo=true` | SICAF básico: flag `habilitadoLicitar`, CNAE, porte. |
+| `modulo-fornecedor/1_consultarFornecedor?ativo=true&cnpj=` (ou `cpf=`) | SICAF básico (verificado 2026-09-18): `ativo`, `habilitadoLicitar`, `porteEmpresaNome`, `naturezaJuridicaNome`, CNAE, município/UF, razão social. **`ativo` é obrigatório** — sem ele o endpoint devolve `404 Resource not found`; `ativo=false` volta vazio (o cadastro some da consulta em vez de aparecer inativo), então *não encontrado = sem cadastro ativo*. → `precos_abertos.consultar_fornecedor()` / `--sicaf` |
 | `modulo-uasg/1_consultarUasg` · `modulo-pgc/*` · `modulo-legado/*` (pregões pré-PNCP) · `modulo-ocds/1_releases` | UASG / plano de gestão / legado / Open Contracting. |
 
 ## 3. Portal da Transparência — `https://api.portaldatransparencia.gov.br` (TOKEN grátis, **server-side**)

@@ -46,6 +46,7 @@ python skills/licitacao-publica/scripts/srp_main.py --relatorio 1187422 --token 
 
 # Token-FREE price research by CATMAT (Compras Dados Abertos)
 python skills/licitacao-publica/scripts/precos_abertos.py --catmat 467549 --estado RJ --meses 12
+python skills/licitacao-publica/scripts/precos_abertos.py --sicaf 01.968.236/0001-89   # situação do fornecedor
 python skills/licitacao-publica/scripts/precos_abertos.py --selftest   # offline stats check
 
 # ARP execution, token-free (Dados Abertos modulo-arp 2+4 joined)
@@ -69,6 +70,8 @@ No linter/formatter, no CI. Scripts run directly. `srp_main.py` writes to `outpu
 **Price sources (PRECO-05):** `pa.coletar_precos()` (painel de preços, `modulo-pesquisa-preco`) and `pa.coletar_contratacoes()` (homologated items of Lei 14.133 contracts, `modulo-contratacoes`) both return sources in the SAME normalised shape, so `compor_mediana`/`estatisticas`/`auditar` take either. `pesquisar_abertos` complements the painel with contratações when it finds fewer than `MIN_COMPLEMENTAR` (3) sources; the audit records the mixed origins. Contratações: 365-day window max, `tamanhoPagina` 10..500.
 
 **Tests never touch the network** — `tests/conftest.py` has an autouse fixture that makes `pa._get` raise; simulate with your own monkeypatch of `_get`/`coletar_*`.
+
+**SICAF (PRECO-03):** `pa.consultar_fornecedor(ni)` hits `modulo-fornecedor/1_consultarFornecedor` (token-free; **`ativo=true` is mandatory** — omitting it returns 404, and `ativo=false` returns empty, so *not found = no active registration*) and caches per run. `pa.anotar_sicaf(fontes)` writes `fonte["sicaf"]`; `auditar` carries it per source and alerts when an **enabled** source's supplier is not habilitado a licitar — it never drops the source (the IN asks for justification, not silent deletion). `srp_main` only checks the sources that compose the median (or the first `LIMITE_SICAF`=10 when there is no target): the painel returns up to 100 sources per item and one lookup each would burn the rate limit for nothing. Result goes in the FONTES sheet's SICAF column.
 
 **Audit trail (LIB-02):** `pa.auditar(catalogo, fontes, alvo, composta, parametros, item, descricao)` returns the IN 65/2021 record for one item (every source consulted, enabled/disabled + reason, method, median, endpoint, params, alerts). `srp_main.pesquisar_abertos` now returns `(processados, auditoria)`; `gerar_planilha(..., auditoria=...)` writes the **FONTES** sheet and `salvar_auditoria()` writes `<planilha>_auditoria.json`. Alerts: <3 enabled sources, no SISRP/SISPP source, and same CATMAT reused across items (block-research violation).
 

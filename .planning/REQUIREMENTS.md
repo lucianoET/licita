@@ -9,9 +9,9 @@
 
 - [ ] **PRECO-01**: Usuário busca contratações no PNCP por texto livre via `pncp.gov.br/api/search/` (com filtro `tem_resultado` e `tipos_documento`) nas ferramentas browser e CLI, com fallback ao scan `contratacoes/publicacao` atual
 - [ ] **PRECO-02**: Usuário obtém preços de notas fiscais via Portal da Transparência (`/api-de-dados/notas-fiscais`, header `chave-api-dados`) como fonte adicional na pesquisa Python
-- [ ] **PRECO-03**: Usuário consulta situação SICAF de fornecedor de uma fonte de preço (`modulo-fornecedor`, token-free)
-- [ ] **PRECO-04**: Usuário vê adesões/caronas por item de ARP (`modulo-arp/5_consultarAdesoesItem`) na análise de execução
-- [ ] **PRECO-05**: Usuário obtém itens + resultados homologados de contratações Lei 14.133 via `modulo-contratacoes` (server-side, sem scan browser)
+- [x] **PRECO-03**: Usuário consulta situação SICAF de fornecedor de uma fonte de preço (`modulo-fornecedor`, token-free)
+- [x] **PRECO-04**: Usuário vê adesões/caronas por item de ARP (`modulo-arp/5_consultarAdesoesItem`) na análise de execução
+- [x] **PRECO-05**: Usuário obtém itens + resultados homologados de contratações Lei 14.133 via `modulo-contratacoes` (server-side, sem scan browser)
 
 ### Auditoria & Fundação (LIB)
 

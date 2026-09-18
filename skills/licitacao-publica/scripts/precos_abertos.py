@@ -509,6 +509,63 @@ def coletar_contratacoes(catalogo, servico=False, estado=None, meses=12, uasg=No
     return fontes
 
 
+# ─── SITUAÇÃO DO FORNECEDOR — SICAF (PRECO-03) ───────────────────────────────
+# /modulo-fornecedor/1_consultarFornecedor (sem token) exige `ativo` e aceita
+# `cnpj` OU `cpf`. Serve para responder à auditoria se a fonte que compôs a
+# mediana veio de fornecedor com cadastro ativo e habilitado a licitar.
+END_FORNECEDOR = "/modulo-fornecedor/1_consultarFornecedor"
+_CACHE_SICAF = {}
+
+
+def limpar_cache_sicaf():
+    _CACHE_SICAF.clear()
+
+
+def _so_digitos(ni):
+    return re.sub(r"\D", "", str(ni or ""))
+
+
+def _normalizar_fornecedor(r):
+    return {
+        "ni": _so_digitos(r.get("cnpj") or r.get("cpf")),
+        "nome": r.get("nomeRazaoSocialFornecedor"),
+        "encontrado": True,
+        "ativo": bool(r.get("ativo")),
+        "habilitado": bool(r.get("habilitadoLicitar")),
+        "porte": r.get("porteEmpresaNome"),
+        "natureza_juridica": r.get("naturezaJuridicaNome"),
+        "cnae": r.get("codigoCnae"),
+        "nome_cnae": r.get("nomeCnae"),
+        "municipio": r.get("nomeMunicipio"),
+        "uf": r.get("ufSigla"),
+    }
+
+
+def consultar_fornecedor(ni):
+    """Situação SICAF de um CNPJ/CPF. Cacheia por execução (fontes repetem fornecedor)."""
+    d = _so_digitos(ni)
+    if not d:
+        return None
+    if d in _CACHE_SICAF:
+        return _CACHE_SICAF[d]
+    params = {"ativo": "true", "pagina": 1, "tamanhoPagina": 10}
+    params["cpf" if len(d) == 11 else "cnpj"] = d
+    res = (_obter(END_FORNECEDOR, params) or {}).get("resultado") or []
+    f = (_normalizar_fornecedor(res[0]) if res else
+         {"ni": d, "encontrado": False, "ativo": False, "habilitado": False})
+    _CACHE_SICAF[d] = f
+    return f
+
+
+def anotar_sicaf(fontes):
+    """Acrescenta f['sicaf'] a cada fonte que tenha CNPJ/CPF. Não descarta nada."""
+    for f in fontes:
+        situacao = consultar_fornecedor(f.get("niFornecedor"))
+        if situacao is not None:
+            f["sicaf"] = situacao
+    return fontes
+
+
 # ─── TRILHA DE AUDITORIA (IN SEGES/ME 65/2021) ───────────────────────────────
 NORMA_PESQUISA = ("IN SEGES/ME 65/2021 — pesquisa de preços por item, com registro das fontes "
                   "consultadas, das habilitadas/desabilitadas e da mediana resultante")
@@ -556,6 +613,7 @@ def _fonte_auditavel(f, preco, habilitada, motivo):
         "descricao": f.get("descricaoItem"),
         "origem": f.get("origem") or ORIGEM_PADRAO,
         "governamental": _eh_governamental(f),
+        "sicaf": f.get("sicaf"),
         "habilitada": habilitada,
         "motivo": motivo,
     }
@@ -645,6 +703,16 @@ def auditar(catalogo, fontes, alvo=None, composta=None, parametros=None, servico
             f"mínimo {MIN_FONTES} fontes — justificar ou ampliar a pesquisa")
     if not any(f["governamental"] for f in auditadas if f["habilitada"]):
         registro["alertas"].append("nenhuma fonte governamental (SISRP/SISPP) entre as habilitadas")
+
+    # fornecedor da fonte habilitada sem cadastro ativo/habilitado a licitar (PRECO-03):
+    # não descarta a fonte — obriga a justificar ou substituir
+    sem_sicaf = sorted({str(f["cnpj_fornecedor"] or (f["sicaf"] or {}).get("ni") or "?")
+                        for f in auditadas
+                        if f["habilitada"] and f["sicaf"] and not f["sicaf"].get("habilitado")})
+    if sem_sicaf:
+        registro["alertas"].append(
+            "fonte(s) habilitada(s) de fornecedor sem cadastro SICAF ativo/habilitado a licitar "
+            f"(CNPJ/CPF {', '.join(sem_sicaf)}): justificar o uso ou substituir a fonte")
 
     # a cotação é de 1 unidade do item JÁ otimizado (1 PCT com 100, 1 CX com 5...);
     # preço em outra unidade não é comparável e distorce a mediana
@@ -775,6 +843,8 @@ def main():
                     help="descobre CATMATs para um termo (ranqueadas por nº de contratações)")
     ap.add_argument("--conferir", nargs=2, metavar=("CATMAT", "TERMO"),
                     help="confere se a CATMAT descreve mesmo o produto pedido")
+    ap.add_argument("--sicaf", metavar="CNPJ",
+                    help="situação do fornecedor no SICAF (ativo/habilitado a licitar)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -783,6 +853,18 @@ def main():
     if a.sugerir:
         for c in sugerir_catmat(a.sugerir, servico=a.servico, meses=a.meses):
             print(f"{c['catmat']:>8}  {c['n_contratacoes']:>5} compras  {c['descricao'][:90]}")
+        return
+
+    if a.sicaf:
+        f = consultar_fornecedor(a.sicaf)
+        if not f or not f.get("encontrado"):
+            print(f"{a.sicaf}: sem cadastro ATIVO no SICAF (inativo ou inexistente)")
+            return
+        print(f"{f['ni']}  {f['nome']}")
+        print(f"  habilitado a licitar: {'SIM' if f['habilitado'] else 'NÃO'} | "
+              f"porte: {f['porte']} | {f['municipio']}/{f['uf']}")
+        print(f"  natureza jurídica: {f['natureza_juridica']}")
+        print(f"  CNAE {f['cnae']}: {f['nome_cnae']}")
         return
 
     if a.conferir:

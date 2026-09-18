@@ -96,9 +96,9 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] Correção: `modulo-pesquisa-preco/1_consultarMaterial` exige `tipo`+`codigo` (404 desde 2026-09)
 - [x] LIB-02 — trilha de auditoria IN 65 (aba FONTES + JSON)
-- [ ] PRECO-05 — itens/resultados homologados via `modulo-contratacoes`
-- [ ] PRECO-04 — adesões de ARP por item
-- [ ] PRECO-03 — situação SICAF do fornecedor
+- [x] PRECO-05 — itens/resultados homologados via `modulo-contratacoes`
+- [x] PRECO-04 — adesões de ARP por item (limites do art. 86 conferidos)
+- [x] PRECO-03 — situação SICAF do fornecedor das fontes da mediana
 - [ ] PRECO-01 — busca textual PNCP (risco: sem documentação)
 - [ ] PRECO-02 — NFe do Portal da Transparência (bloqueado: token)
 

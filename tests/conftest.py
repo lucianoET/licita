@@ -32,3 +32,5 @@ def _sem_rede(monkeypatch):
     # padrão; o teste que as exercita faz seu próprio monkeypatch
     monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (None, ""))
     monkeypatch.setattr(pa, "sugerir_catmat", lambda *a, **k: [])
+    # consulta SICAF do fornecedor (PRECO-03) idem: neutra por padrão
+    monkeypatch.setattr(pa, "consultar_fornecedor", lambda *a, **k: None)

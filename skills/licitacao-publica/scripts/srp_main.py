@@ -703,8 +703,19 @@ def cel(ws, row, col, val, font=None, align=None, fmt=None, alerta=False):
 
 # ─── TRILHA DE AUDITORIA (IN SEGES/ME 65/2021) ───────────────────────────────
 FONTES_CAB = ["ITEM", "CATMAT", "DESCRIÇÃO DO ITEM", "UNIDADE", "PREÇO (R$)", "HABILITADA",
-              "MOTIVO", "FORNECEDOR", "CNPJ", "MARCA", "UASG", "ÓRGÃO", "UF", "DATA DA COMPRA",
-              "FORMA", "MODALIDADE", "ID COMPRA", "ITEM DA COMPRA", "ORIGEM"]
+              "MOTIVO", "FORNECEDOR", "CNPJ", "SICAF", "MARCA", "UASG", "ÓRGÃO", "UF",
+              "DATA DA COMPRA", "FORMA", "MODALIDADE", "ID COMPRA", "ITEM DA COMPRA", "ORIGEM"]
+
+
+def _texto_sicaf(situacao):
+    """Situação do fornecedor para a aba FONTES (PRECO-03). '-' = não consultado."""
+    if not situacao:
+        return "-"
+    if situacao.get("habilitado"):
+        return "HABILITADO"
+    if situacao.get("encontrado"):
+        return "ATIVO, NÃO HABILITADO A LICITAR"
+    return "NÃO LOCALIZADO (cadastro inativo)"
 
 
 def _aba_fontes(wb, auditoria):
@@ -744,7 +755,8 @@ def _aba_fontes(wb, auditoria):
                 reg.get("item"), reg["catalogo"], reg.get("descricao") or f.get("descricao"),
                 f.get("unidade"), f.get("preco"), "SIM" if f["habilitada"] else "NÃO",
                 f.get("motivo"),
-                f.get("fornecedor"), f.get("cnpj_fornecedor"), f.get("marca"),
+                f.get("fornecedor"), f.get("cnpj_fornecedor"), _texto_sicaf(f.get("sicaf")),
+                f.get("marca"),
                 f.get("uasg"), f.get("orgao"), f.get("uf"), f.get("data_compra"),
                 f.get("forma"), f.get("modalidade"),
                 str(f.get("id_compra") or ""),   # 17 dígitos: texto, senão vira notação científica
@@ -759,7 +771,8 @@ def _aba_fontes(wb, auditoria):
         linha += 1
 
     for col, largura in zip(range(1, len(FONTES_CAB) + 1),
-                            (6, 10, 40, 10, 12, 11, 46, 30, 16, 14, 10, 28, 6, 14, 8, 11, 16, 12, 26)):
+                            (6, 10, 40, 10, 12, 11, 46, 30, 16, 30, 14, 10, 28, 6, 14, 8, 11,
+                             16, 12, 26)):
         ws.column_dimensions[get_column_letter(col)].width = largura
     ws.freeze_panes = "A4"
     return ws
@@ -1163,6 +1176,7 @@ TOL_COMPARTILHAMENTO_PCT = 30
 # A mediana composta pode ficar a até este % do preço-alvo; acima disso a CATMAT
 # escolhida não sustenta a referência de preço (docs/pncp_pesquisa_metodologia.md,
 # PASSO 5) e o script sugere alternativas.
+LIMITE_SICAF = 10          # sem mediana composta, confere o SICAF das N primeiras fontes
 TOL_MEDIANA_ALVO_PCT = 20
 
 
@@ -1284,6 +1298,14 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None
 
         comp = pa.compor_mediana(fontes, alvo) if alvo else None
+        # PRECO-03: situação SICAF só de quem compõe a mediana — o painel devolve
+        # até 100 fontes por item e uma consulta por fornecedor derrubaria o ritmo
+        # (e o limite de requisições) sem acrescentar nada à auditoria
+        if comp:
+            selecionados = set(comp["selecionados"])
+            pa.anotar_sicaf([f for f in fontes if f.get("precoUnitario") in selecionados])
+        else:
+            pa.anotar_sicaf(fontes[:LIMITE_SICAF])
         _avaliar_catmat(p, cm, fontes, comp, alvo, meses)
         reg = pa.auditar(
             cm, fontes, alvo=alvo, composta=comp,

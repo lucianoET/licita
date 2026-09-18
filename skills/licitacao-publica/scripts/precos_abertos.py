@@ -191,14 +191,31 @@ ORIGEM_CONTRATACOES = "PNCP / contratações Lei 14.133"
 
 
 MAX_DIAS_CONTRATACOES = 365   # a API recusa janela maior ("Período ... maior que 365 dias")
+MIN_DIAS_JANELA = 15          # sobra menor que isso não vale uma consulta a mais
+
+
+def _janelas_contratacoes(meses=12, hoje=None):
+    """
+    Divide o período em janelas de no máximo 365 dias (limite da API), da mais
+    recente para a mais antiga. [(data_inicial, data_final), ...]
+    """
+    hoje = hoje or datetime.date.today()
+    total = max(int(meses * 30.5), 1)
+    janelas, fim = [], hoje
+    while total >= MIN_DIAS_JANELA or not janelas:
+        dias = min(total, MAX_DIAS_CONTRATACOES)
+        ini = fim - datetime.timedelta(days=dias)
+        janelas.append((ini.isoformat(), fim.isoformat()))
+        total -= dias
+        fim = ini
+    return janelas
 
 
 def _params_contratacoes(catalogo, servico=False, pagina=1, meses=12, tam=TAM,
-                         uasg=None, uf=None):
+                         uasg=None, uf=None, janela=None):
     """Query do modulo-contratacoes. tamanhoPagina fora de 10..500 = HTTP 400;
     janela de datas limitada a 365 dias."""
-    hoje = datetime.date.today()
-    dias = min(int(meses * 30.5), MAX_DIAS_CONTRATACOES)
+    ini, fim = janela or _janelas_contratacoes(meses)[0]
     return {
         "pagina": pagina,
         "tamanhoPagina": min(max(int(tam), 10), 500),
@@ -207,8 +224,8 @@ def _params_contratacoes(catalogo, servico=False, pagina=1, meses=12, tam=TAM,
         "temResultado": "true",
         "unidadeOrgaoCodigoUnidade": uasg,
         "unidadeOrgaoUfSigla": uf,
-        "dataInclusaoPncpInicial": (hoje - datetime.timedelta(days=dias)).isoformat(),
-        "dataInclusaoPncpFinal": hoje.isoformat(),
+        "dataInclusaoPncpInicial": ini,
+        "dataInclusaoPncpFinal": fim,
     }
 
 
@@ -246,20 +263,24 @@ def _normalizar_contratacao(item):
 
 def coletar_contratacoes(catalogo, servico=False, estado=None, meses=12, uasg=None,
                          max_paginas=5):
-    """Preços homologados de contratações 14.133 por CATMAT/CATSER (sem token)."""
+    """
+    Preços homologados de contratações 14.133 por CATMAT/CATSER (sem token).
+    Períodos acima de 365 dias viram várias consultas (limite da API).
+    """
     fontes = []
-    for pagina in range(1, max_paginas + 1):
-        d = _get(ENDPOINT_CONTRATACOES,
-                 _params_contratacoes(catalogo, servico, pagina=pagina, meses=meses,
-                                      uasg=uasg, uf=estado))
-        if d.get("_err"):
-            print(f"  ! erro contratações catalogo={catalogo}: {d['_err']} {d.get('_msg','')}",
-                  file=sys.stderr)
-            break
-        res = d.get("resultado") or []
-        fontes += [f for f in (_normalizar_contratacao(i) for i in res) if f]
-        if d.get("paginasRestantes", 0) <= 0 or not res:
-            break
+    for janela in _janelas_contratacoes(meses):
+        for pagina in range(1, max_paginas + 1):
+            d = _get(ENDPOINT_CONTRATACOES,
+                     _params_contratacoes(catalogo, servico, pagina=pagina, meses=meses,
+                                          uasg=uasg, uf=estado, janela=janela))
+            if d.get("_err"):
+                print(f"  ! erro contratações catalogo={catalogo}: {d['_err']} "
+                      f"{d.get('_msg','')}", file=sys.stderr)
+                return fontes
+            res = d.get("resultado") or []
+            fontes += [f for f in (_normalizar_contratacao(i) for i in res) if f]
+            if d.get("paginasRestantes", 0) <= 0 or not res:
+                break
     return fontes
 
 

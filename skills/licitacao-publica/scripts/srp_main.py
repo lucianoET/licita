@@ -1231,7 +1231,9 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
             # PRECO-05: poucas fontes no painel de preços → complementa com as
             # contratações homologadas sob a Lei 14.133 (mesma API, sem token)
             if len(f) < MIN_COMPLEMENTAR:
-                extras = pa.coletar_contratacoes(cm, estado=estado, meses=meses)
+                # mesma janela ampliada usada no painel (a API de contratações
+                # divide sozinha em períodos de 365 dias)
+                extras = pa.coletar_contratacoes(cm, estado=estado, meses=max(meses, 24))
                 if extras:
                     log(f"  [{p['num']}] {cm}: {len(f)} fonte(s) no painel → "
                         f"+{len(extras)} de contratações 14.133")

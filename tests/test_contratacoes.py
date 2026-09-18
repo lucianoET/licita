@@ -178,3 +178,34 @@ def test_complementa_quando_o_painel_nao_retorna_nada(monkeypatch):
     processados, auditoria = sm.pesquisar_abertos([_item_processo()], margem_pct=15)
     assert processados[0]["mediana_pncp"]
     assert auditoria[0]["n_consultadas"] == 3
+
+
+# ── janelas de 365 dias (a API não aceita período maior) ────────────────────
+def test_janelas_divide_periodo_longo():
+    js = pa._janelas_contratacoes(24)
+    assert len(js) == 2
+    for ini, fim in js:
+        assert (datetime.date.fromisoformat(fim) - datetime.date.fromisoformat(ini)).days <= 365
+    # cobrem ~24 meses no total, sem buraco entre elas
+    assert (datetime.date.fromisoformat(js[0][1])
+            - datetime.date.fromisoformat(js[-1][0])).days >= 720
+    assert js[0][0] == js[1][1]        # a janela seguinte termina onde a primeira começa
+
+
+def test_janelas_periodo_curto_e_uma_so():
+    assert len(pa._janelas_contratacoes(12)) == 1
+    assert len(pa._janelas_contratacoes(6)) == 1
+
+
+def test_coletar_contratacoes_consulta_todas_as_janelas(monkeypatch):
+    vistos = []
+
+    def falso_get(path, params):
+        vistos.append((params["dataInclusaoPncpInicial"], params["dataInclusaoPncpFinal"]))
+        return {"resultado": [dict(ITEM, valorUnitarioResultado=100.0 + len(vistos))],
+                "paginasRestantes": 0}
+
+    monkeypatch.setattr(pa, "_get", falso_get)
+    fontes = pa.coletar_contratacoes("467549", meses=24)
+    assert len(vistos) == 2                      # duas janelas
+    assert [f["precoUnitario"] for f in fontes] == [101.0, 102.0]

@@ -22,7 +22,9 @@ Uso:
 
 Sem dependências externas (stdlib).
 """
-import argparse, itertools, json, sys, statistics, datetime, base64, time, urllib.parse, urllib.request, urllib.error
+import argparse, itertools, json, os, re, sys, statistics, datetime, base64, time, unicodedata
+from pathlib import Path
+import urllib.parse, urllib.request, urllib.error
 
 BASE = "https://dadosabertos.compras.gov.br"
 TIMEOUT = 30
@@ -182,6 +184,181 @@ def compor_mediana(fontes, alvo, margem_outlier=3.0):
             "delta_alvo_pct": round((med / alvo - 1) * 100, 1)}
 
 
+# ─── DESCOBRIDOR DE CATMAT (catálogo de material) ────────────────────────────
+# Replica a busca manual do Compras.gov: termo simples → PDM (padrão descritivo,
+# cujo nome é o substantivo do produto) → itens do PDM → ranqueados pelo número de
+# contratações. O CATMAT é chave de BUSCA de preço; a especificação é a do TR
+# (docs/pncp_pesquisa_metodologia.md).
+END_PDM = "/modulo-material/3_consultarPdmMaterial"
+END_ITENS_CATALOGO = "/modulo-material/4_consultarItemMaterial"
+RUIDO = {"de", "da", "do", "das", "dos", "e", "com", "para", "em", "por", "a", "o", "as", "os",
+         "un", "cx", "pct", "tipo", "nome"}
+CACHE_DIAS = 30
+_CACHE_PDMS = []
+
+
+def _caminho_cache():
+    destino = os.environ.get("CATALOGO_PDM_CACHE")
+    if destino:
+        return Path(destino)
+    return Path.home() / ".cache" / "dev_licita" / "catalogo_pdm.json"
+
+
+def limpar_cache_catalogo():
+    """Esquece o catálogo carregado em memória (o arquivo de cache continua)."""
+    _CACHE_PDMS.clear()
+
+
+def _palavras(texto):
+    """Palavras significativas, sem acento e em minúsculas."""
+    return [p for p in re.findall(r"[a-z0-9]+", _sem_acento(texto).lower())
+            if len(p) > 1 and p not in RUIDO]
+
+
+def listar_pdms(max_paginas=40):
+    """
+    Todos os PDMs ativos (~15 mil). Baixa uma vez e guarda em cache no disco
+    (CATALOGO_PDM_CACHE ou ~/.cache/dev_licita/catalogo_pdm.json), válido por 30 dias.
+    """
+    if _CACHE_PDMS:
+        return _CACHE_PDMS
+    cache = _caminho_cache()
+    try:
+        dados = json.loads(cache.read_text(encoding="utf-8"))
+        idade = time.time() - dados.get("gerado_em", 0)
+        if dados.get("pdms") and idade < CACHE_DIAS * 86400:
+            _CACHE_PDMS.extend(dados["pdms"])
+            return _CACHE_PDMS
+    except (OSError, ValueError):
+        pass
+
+    for pagina in range(1, max_paginas + 1):
+        d = _get(END_PDM, {"pagina": pagina, "tamanhoPagina": 500, "statusPdm": "true"})
+        res = d.get("resultado") or []
+        _CACHE_PDMS.extend({"codigoPdm": i.get("codigoPdm"), "nomePdm": i.get("nomePdm"),
+                            "codigoClasse": i.get("codigoClasse")} for i in res)
+        if d.get("_err") or d.get("paginasRestantes", 0) <= 0 or not res:
+            break
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"gerado_em": time.time(), "pdms": _CACHE_PDMS},
+                                    ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+    return _CACHE_PDMS
+
+
+def pdms_por_termo(termo, max_pdms=3):
+    """PDMs cujo nome casa com o termo. A palavra principal é obrigatória."""
+    palavras = _palavras(termo)
+    if not palavras:
+        return []
+    marcados = []
+    for p in listar_pdms():
+        nome = _palavras(p.get("nomePdm") or "")
+        if palavras[0] not in nome:
+            continue
+        acertos = sum(1 for w in palavras if w in nome)
+        marcados.append((-acertos, len(nome), p))
+    marcados.sort(key=lambda t: (t[0], t[1]))
+    return [p for _, _, p in marcados[:max_pdms]]
+
+
+def itens_do_pdm(pdm, termo=None, max_paginas=3):
+    """Itens ativos de um PDM, com quantas palavras do termo casam na descrição."""
+    palavras = _palavras(termo or "")
+    itens = []
+    for pagina in range(1, max_paginas + 1):
+        d = _get(END_ITENS_CATALOGO, {"pagina": pagina, "tamanhoPagina": TAM,
+                                      "codigoPdm": pdm, "statusItem": "true"})
+        res = d.get("resultado") or []
+        for i in res:
+            desc = i.get("descricaoItem") or i.get("nomePdm") or ""
+            alvo = _palavras(desc)
+            itens.append({"catmat": int(i.get("codigoItem")), "descricao": desc,
+                          "pdm": i.get("codigoPdm") or pdm, "classe": i.get("codigoClasse"),
+                          "acertos": sum(1 for w in palavras if w in alvo)})
+        if d.get("_err") or d.get("paginasRestantes", 0) <= 0 or not res:
+            break
+    itens.sort(key=lambda i: -i["acertos"])
+    return itens
+
+
+def contar_precos(catalogo, servico=False, meses=12):
+    """Quantas contratações com preço o CATMAT teve no período (0 = sem histórico)."""
+    d = _get(_endpoint(servico), _params_pesquisa(catalogo, servico, pagina=1, meses=meses, tam=10))
+    return int(d.get("totalRegistros") or 0)
+
+
+def compras_do_pdm(pdm, servico=False, meses=12, max_paginas=5):
+    """
+    Contagem de contratações por CATMAT dentro de um PDM, lida direto do painel de
+    preços (uma consulta por página, em vez de uma por item candidato).
+    {catmat: {"n": int, "descricao": str}}
+    """
+    tally = {}
+    for pagina in range(1, max_paginas + 1):
+        d = _get(_endpoint(servico), dict(
+            _params_pesquisa("", servico, pagina=pagina, meses=meses),
+            tipo="codigoPdm", codigo=str(pdm)))
+        res = d.get("resultado") or []
+        for c in res:
+            cat = c.get("codigoItemCatalogo")
+            if not cat:
+                continue
+            reg = tally.setdefault(int(cat), {"n": 0, "descricao": c.get("descricaoItem") or ""})
+            reg["n"] += 1
+        if d.get("_err") or d.get("paginasRestantes", 0) <= 0 or not res:
+            break
+    return tally
+
+
+def sugerir_catmat(termo, servico=False, pdm=None, meses=12, max_pdms=2, max_candidatos=8):
+    """
+    CATMATs candidatos para um termo, ordenados por número de contratações
+    (mais compras = mediana mais estável e fácil de compor ao alvo).
+    [{catmat, descricao, pdm, classe, n_contratacoes}]
+    """
+    pdms = [{"codigoPdm": pdm}] if pdm else pdms_por_termo(termo, max_pdms)
+    palavras = _palavras(termo)
+    saida = []
+    for p in pdms[:max_pdms]:
+        codigo = p["codigoPdm"]
+        for cat, reg in compras_do_pdm(codigo, servico, meses).items():
+            alvo = _palavras(reg["descricao"])
+            acertos = sum(1 for w in palavras if w in alvo)
+            saida.append({"catmat": cat, "descricao": reg["descricao"], "pdm": codigo,
+                          "classe": p.get("codigoClasse"), "n_contratacoes": reg["n"],
+                          "acertos": acertos})
+    # termo com qualificador ("camera IP"): se algum candidato casa além da palavra
+    # principal, os que só casam a principal saem (câmera fotográfica não é câmera IP)
+    if len(palavras) > 1 and any(c["acertos"] > 1 for c in saida):
+        saida = [c for c in saida if c["acertos"] > 1]
+    saida.sort(key=lambda c: (-c["n_contratacoes"], -c["acertos"]))
+    for c in saida:
+        c.pop("acertos", None)
+    return saida[:max_candidatos]
+
+
+def conferir_catmat(catalogo, descricao_item):
+    """
+    A descrição oficial do CATMAT casa com o item pedido?
+    (ok, descricao_oficial). ok=None quando o CATMAT não existe no catálogo.
+    """
+    d = _get(END_ITENS_CATALOGO, {"pagina": 1, "tamanhoPagina": 10, "codigoItem": catalogo})
+    res = d.get("resultado") or []
+    if not res:
+        return None, ""
+    oficial = res[0].get("descricaoItem") or res[0].get("nomePdm") or ""
+    palavras_item = _palavras(descricao_item)
+    # compara com o SUBSTANTIVO do catálogo (trecho antes da primeira vírgula):
+    # "fita" pode aparecer no meio da especificação de uma SACOLA
+    substantivo = _palavras(oficial.split(",")[0])
+    if not palavras_item or not substantivo:
+        return None, oficial
+    return (palavras_item[0] in substantivo), oficial
+
+
 # ─── FONTE: CONTRATAÇÕES LEI 14.133 (modulo-contratacoes) ────────────────────
 # Itens homologados de contratações sob a Lei 14.133, sem varredura no navegador.
 # O endpoint de itens já traz valorUnitarioResultado + fornecedor quando
@@ -291,6 +468,11 @@ MIN_FONTES = 3
 
 
 ORIGEM_PADRAO = "Compras.gov.br Dados Abertos"
+
+
+def _sem_acento(txt):
+    return "".join(c for c in unicodedata.normalize("NFKD", str(txt or ""))
+                   if not unicodedata.combining(c))
 
 
 def _un(x):
@@ -541,10 +723,30 @@ def main():
     ap.add_argument("--uasg")
     ap.add_argument("--meses", type=int, default=12)
     ap.add_argument("--json")
+    ap.add_argument("--sugerir", metavar="TERMO",
+                    help="descobre CATMATs para um termo (ranqueadas por nº de contratações)")
+    ap.add_argument("--conferir", nargs=2, metavar=("CATMAT", "TERMO"),
+                    help="confere se a CATMAT descreve mesmo o produto pedido")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         _selftest(); return
+
+    if a.sugerir:
+        for c in sugerir_catmat(a.sugerir, servico=a.servico, meses=a.meses):
+            print(f"{c['catmat']:>8}  {c['n_contratacoes']:>5} compras  {c['descricao'][:90]}")
+        return
+
+    if a.conferir:
+        catmat, termo = a.conferir
+        ok, oficial = conferir_catmat(catmat, termo)
+        estado = {True: "CASA", False: "NÃO CASA", None: "não encontrada no catálogo"}[ok]
+        print(f"CATMAT {catmat}: {estado}\n  catálogo: {oficial}")
+        if ok is not True:
+            for c in sugerir_catmat(termo, servico=a.servico, meses=a.meses)[:5]:
+                print(f"  sugestão: {c['catmat']:>8}  {c['n_contratacoes']:>5} compras  "
+                      f"{c['descricao'][:70]}")
+        return
     cats = a.catser if a.servico else a.catmat
     if not cats:
         ap.error("informe --catmat (ou --catser --servico)")

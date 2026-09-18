@@ -29,7 +29,7 @@ Old scratch copies (loose `.py`/`.html`/`.xlsx`, `licitacao-publica-v2/`, `srp_l
 # Ubuntu is PEP 668-managed — use the repo venv, not system pip
 .venv/bin/pip install openpyxl requests pytest python-docx
 
-# Tests (194 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
+# Tests (209 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest tests/test_precos_abertos.py -q                    # one file
 .venv/bin/python -m pytest -q -k compor_mediana                               # one case
@@ -62,6 +62,8 @@ python skills/licitacao-publica/scripts/docs_processo.py tr  conteudo_tr.json --
 No linter/formatter, no CI. Scripts run directly. `srp_main.py` writes to `output/` (cwd-relative).
 
 ## How the pieces fit
+
+**CATMAT discovery:** `pa.sugerir_catmat(termo)` = PDM lookup (the PDM *name* is the product noun; the class name is useless as an index) → items of the PDM → ranked by how many purchases each CATMAT had, tallied from the painel with `tipo=codigoPdm`. `pa.conferir_catmat(catmat, termo)` compares the catalogue **noun** (text before the first comma) with the item. The ~15k PDM catalogue is cached on disk for 30 days (`CATALOGO_PDM_CACHE`, default `~/.cache/dev_licita/catalogo_pdm.json`). CLI: `--sugerir "fita isolante"`, `--conferir 410467 "fita isolante"`. In `pesquisar_abertos`, an item with **zero** sources triggers the check and the suggestions land as an audit ALERT — the script never swaps the CATMAT by itself. **The local `CATALOGO` dict in `srp_main` has wrong mappings** (checked 2026-09-18: `322027`=FONTE ALIMENTAÇÃO used for cameras/NVR/DVR, `410467`=SACOLA used for fita isolante, `150413`=BUCHA used for parafuso/porca/arruela) — verify with `--conferir` before trusting an entry.
 
 **Price sources (PRECO-05):** `pa.coletar_precos()` (painel de preços, `modulo-pesquisa-preco`) and `pa.coletar_contratacoes()` (homologated items of Lei 14.133 contracts, `modulo-contratacoes`) both return sources in the SAME normalised shape, so `compor_mediana`/`estatisticas`/`auditar` take either. `pesquisar_abertos` complements the painel with contratações when it finds fewer than `MIN_COMPLEMENTAR` (3) sources; the audit records the mixed origins. Contratações: 365-day window max, `tamanhoPagina` 10..500.
 

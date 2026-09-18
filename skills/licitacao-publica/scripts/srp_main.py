@@ -1160,6 +1160,33 @@ MIN_COMPLEMENTAR = 3
 TOL_COMPARTILHAMENTO_PCT = 30
 
 
+def _conferir_catmat_do_item(p, catmat, fontes, meses=12):
+    """
+    A CATMAT usada descreve mesmo o produto pedido? Se não casar (ou se não houver
+    fonte nenhuma), busca alternativas no catálogo e guarda o aviso para a auditoria.
+    A troca é decisão do oficial: o script não altera a CATMAT sozinho.
+    """
+    if fontes:
+        return          # achou preços: a CATMAT serve como chave de busca
+    termo = p.get("produto") or p.get("desc_tecnica") or ""
+    ok, oficial = pa.conferir_catmat(catmat, termo)
+    avisos = []
+    if ok is False:
+        avisos.append(f"CATMAT {catmat} não casa com o item: no catálogo é "
+                      f"\"{oficial[:60]}\" — a pesquisa de preço está no produto errado")
+    elif ok is None:
+        avisos.append(f"CATMAT {catmat} não encontrada no catálogo de material")
+    else:
+        avisos.append(f"CATMAT {catmat} sem contratações no período")
+
+    sugestoes = pa.sugerir_catmat(termo, meses=meses, max_candidatos=3)
+    if sugestoes:
+        lista = "; ".join(f"{c['catmat']} ({c['n_contratacoes']} compras) {c['descricao'][:45]}"
+                          for c in sugestoes)
+        avisos.append(f"CATMAT sugeridas para \"{termo}\": {lista}")
+    p["_avisos_catmat"] = avisos
+
+
 def _alertar_catalogo_reutilizado(auditoria, tol_pct=TOL_COMPARTILHAMENTO_PCT):
     """
     Um mesmo item de pesquisa (CATMAT) pode servir a vários itens do TR quando são
@@ -1244,11 +1271,14 @@ def pesquisar_abertos(processados, estado=None, meses=12, margem_pct=30, simplif
         alvo = round(vmerc * (1 + margem_pct / 100), 2) if vmerc else None
 
         comp = pa.compor_mediana(fontes, alvo) if alvo else None
+        _conferir_catmat_do_item(p, cm, fontes, meses)
         reg = pa.auditar(
             cm, fontes, alvo=alvo, composta=comp,
             parametros=pa._params_pesquisa(cm, pagina=1, estado=estado, meses=meses),
             item=p.get("num"), descricao=p.get("desc_tecnica") or p.get("produto"),
             unidade=p.get("un"))
+        for aviso in p.pop("_avisos_catmat", []):
+            reg["alertas"].append(aviso)
         origens = sorted({f["origem"] for f in reg["fontes"]})
         if len(origens) > 1:
             reg["observacoes"].append(

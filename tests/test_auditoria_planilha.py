@@ -101,6 +101,8 @@ def test_pesquisar_abertos_produz_auditoria(monkeypatch):
 def test_pesquisar_abertos_sem_fontes_registra_auditoria(monkeypatch):
     monkeypatch.setattr(pa, "coletar_precos", lambda *a, **k: [])
     monkeypatch.setattr(pa, "coletar_contratacoes", lambda *a, **k: [])
+    monkeypatch.setattr(pa, "conferir_catmat", lambda *a, **k: (True, "CABO"))
+    monkeypatch.setattr(pa, "sugerir_catmat", lambda *a, **k: [])
     _, auditoria = sm.pesquisar_abertos([_item(1, 10.0)])
     assert auditoria[0]["n_consultadas"] == 0
     assert auditoria[0]["alertas"]

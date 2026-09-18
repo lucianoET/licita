@@ -162,6 +162,15 @@ Critério de seleção de fontes:
 - Desabilitar outliers: acima de 3× o mercado ou abaixo de 50% do mercado
 - Registrar: CATMAT PNCP, mediana, data, nº fontes habilitadas
 
+**Descobridor de CATMAT** (a CATMAT é chave de busca, não especificação):
+```bash
+python3 scripts/precos_abertos.py --sugerir "fita isolante"      # ranqueia por nº de compras
+python3 scripts/precos_abertos.py --conferir 410467 "fita isolante"
+```
+ATENÇÃO: o catálogo local do `srp_main` tem mapeamentos errados (ex.: 322027 é FONTE DE
+ALIMENTAÇÃO e está sendo usada para câmeras; 410467 é SACOLA, usada para fita isolante;
+150413 é BUCHA, usada para parafuso). Conferir antes de usar.
+
 **Fontes de preço sem token:** painel de preços (`modulo-pesquisa-preco`) e, quando ele traz
 menos de 3 fontes, as contratações homologadas da Lei 14.133 (`modulo-contratacoes`) entram
 automaticamente como complemento — são compras públicas, valem como fonte governamental.

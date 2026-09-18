@@ -312,3 +312,26 @@ Salvar estado após cada etapa (JSON) para retomar com novo token.
 
 No código: passos 2-3 = `desc_busca`/CATMAT; passo 4 = `pa.compor_mediana`;
 passo 5 = `PUT` com `true`/`false` (`srp_por_item.planejar_fontes`); passo 6 = `--simplificar`.
+
+
+---
+
+## DESCOBRIDOR DE CATMAT (automatiza os passos 2 e 3 do fluxo manual)
+
+```bash
+python3 scripts/precos_abertos.py --sugerir "fita isolante"
+python3 scripts/precos_abertos.py --conferir 410467 "fita isolante"
+```
+
+Como funciona: termo simples → **PDM** (padrão descritivo; o nome do PDM é o substantivo do
+produto) → itens do PDM → ranqueados pelo **número de contratações** no período, lidas do
+painel de preços. Mais compras = mediana mais estável e mais fácil de compor ao alvo.
+
+- O nome da **classe** não serve de índice: "câmera" vive na classe "EQUIPAMENTO DE GRAVAÇÃO E
+  REPRODUÇÃO DE VÍDEO". Por isso a busca é por PDM.
+- O catálogo de PDMs (~15 mil) é baixado uma vez e fica em cache por 30 dias
+  (`~/.cache/dev_licita/catalogo_pdm.json`, ou `CATALOGO_PDM_CACHE`).
+- `--conferir` compara o **substantivo** do catálogo (trecho antes da primeira vírgula) com o
+  item pedido: "fita" no meio da especificação de uma SACOLA não vale correspondência.
+- No `srp_main --abertos`, item sem nenhuma fonte dispara a conferência e as sugestões entram
+  como ALERTA na aba FONTES. **O script não troca a CATMAT sozinho** — a escolha é do oficial.

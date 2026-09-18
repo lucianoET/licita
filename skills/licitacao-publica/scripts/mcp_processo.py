@@ -53,6 +53,8 @@ COLUNAS = [
 IDX = {chave: i + 1 for i, (chave, *_r) in enumerate(COLUNAS)}
 LINHA_CABECALHO = 1
 OVERPRICE_PADRAO = 30
+STATUS_PENDENTE = "PENDENTE"
+STATUS_ALVO_PESQUISA = "ALVO DA PESQUISA"
 
 
 def _cel(ws, linha, col, valor, negrito=False, fmt=None):
@@ -181,20 +183,25 @@ def _texto(valor):
     return None if valor is None else str(valor).strip() or None
 
 
-def ler_mcp(caminho):
-    """{'processo': {...}, 'itens': [...]} — o que está na planilha agora."""
-    wb = load_workbook(caminho)          # data_only=False: fórmula vem como texto
-    ws = wb["ITENS"]
-    itens, grupo = [], None
+def _linhas_de_itens(ws):
+    """[(linha, item normalizado)] — pula cabeçalho, linha de grupo e linha vazia."""
+    saida, grupo = [], None
     for linha in range(LINHA_CABECALHO + 1, ws.max_row + 1):
         primeira = _texto(ws.cell(linha, 1).value)
         if primeira and primeira.startswith(MARCA_GRUPO):
             grupo = primeira.lstrip(MARCA_GRUPO).strip()
             continue
-        item = {chave: ws.cell(linha, IDX[chave]).value for chave, *_r in COLUNAS}
-        if all(v is None or str(v).strip() == "" for v in item.values()):
+        bruto = {chave: ws.cell(linha, IDX[chave]).value for chave, *_r in COLUNAS}
+        if all(v is None or str(v).strip() == "" for v in bruto.values()):
             continue
-        itens.append(_normalizar_item(item, grupo, linha))
+        saida.append((linha, _normalizar_item(bruto, grupo, linha)))
+    return saida
+
+
+def ler_mcp(caminho):
+    """{'processo': {...}, 'itens': [...]} — o que está na planilha agora."""
+    wb = load_workbook(caminho)          # data_only=False: fórmula vem como texto
+    itens = [item for _linha, item in _linhas_de_itens(wb["ITENS"])]
     return {"processo": _ler_processo(wb), "itens": itens}
 
 
@@ -243,6 +250,33 @@ def _ler_processo(wb):
                   for lin in range(1, ws.max_row + 1)}
     return {chave: _texto(por_rotulo.get(rotulo))
             for rotulo, chave, _padrao in CAMPOS_PROCESSO}
+
+
+def aplicar_precos_web(caminho, precos):
+    """
+    Grava o que o Claude colheu no navegador. `precos`: {num: {preco, loja, link, data?}}.
+    Sem link não grava: fonte de preço sem origem verificável não vai aos autos.
+    Item que continua sem preço nem alvo fica PENDENTE.
+    """
+    for num, dado in precos.items():
+        if not dado.get("link"):
+            raise ValueError(f"item {num}: preço de loja exige o link do anúncio")
+    hoje = datetime.date.today().strftime("%d/%m/%Y")
+    wb = load_workbook(caminho)
+    ws = wb["ITENS"]
+    for linha, item in _linhas_de_itens(ws):
+        dado = precos.get(item["num"])
+        if dado:
+            _cel(ws, linha, IDX["preco_web"], float(dado["preco"]), fmt=FMT_R)
+            _cel(ws, linha, IDX["loja"], dado.get("loja"))
+            _cel(ws, linha, IDX["link"], dado.get("link"))
+            _cel(ws, linha, IDX["data_web"], dado.get("data") or hoje)
+            _formula_alvo(ws, linha)
+            _cel(ws, linha, IDX["status"], None)
+        elif item["preco_web"] is None and item["alvo"] is None:
+            _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
+    wb.save(caminho)
+    return caminho
 
 
 def criar_mcp(caminho, itens_brutos, processo=None):

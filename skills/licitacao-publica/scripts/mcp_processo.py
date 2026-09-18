@@ -164,6 +164,87 @@ def _aba_processo(wb, processo):
     return ws
 
 
+def _num(valor):
+    """Número a partir de célula: aceita float, '1.234,56' e 'R$ 12,50'. None se vazio."""
+    if valor is None or str(valor).strip() == "":
+        return None
+    if isinstance(valor, (int, float)):
+        return float(valor)
+    texto = str(valor).replace("R$", "").strip()
+    try:
+        return pa._parse_preco_br(texto)
+    except (ValueError, AttributeError):
+        return None
+
+
+def _texto(valor):
+    return None if valor is None else str(valor).strip() or None
+
+
+def ler_mcp(caminho):
+    """{'processo': {...}, 'itens': [...]} — o que está na planilha agora."""
+    wb = load_workbook(caminho)          # data_only=False: fórmula vem como texto
+    ws = wb["ITENS"]
+    itens, grupo = [], None
+    for linha in range(LINHA_CABECALHO + 1, ws.max_row + 1):
+        primeira = _texto(ws.cell(linha, 1).value)
+        if primeira and primeira.startswith(MARCA_GRUPO):
+            grupo = primeira.lstrip(MARCA_GRUPO).strip()
+            continue
+        item = {chave: ws.cell(linha, IDX[chave]).value for chave, *_r in COLUNAS}
+        if all(v is None or str(v).strip() == "" for v in item.values()):
+            continue
+        itens.append(_normalizar_item(item, grupo, linha))
+    return {"processo": _ler_processo(wb), "itens": itens}
+
+
+def _normalizar_item(bruto, grupo, linha):
+    item = {
+        "linha": linha,
+        "grupo": grupo,
+        "num": int(_num(bruto["num"]) or 0),
+        "desc_pedido": _texto(bruto["desc_pedido"]),
+        "desc_tr": _texto(bruto["desc_tr"]),
+        "un": _texto(bruto["un"]),
+        "qtd": _num(bruto["qtd"]),
+        "preco_web": _num(bruto["preco_web"]),
+        "loja": _texto(bruto["loja"]),
+        "link": _texto(bruto["link"]),
+        "data_web": _texto(bruto["data_web"]),
+        "overprice": _num(bruto["overprice"]),
+        "motivo": _texto(bruto["motivo"]),
+        "un_otm": _texto(bruto["un_otm"]),
+        "qtd_otm": _num(bruto["qtd_otm"]),
+        "catmat": _texto(bruto["catmat"]),
+        "mediana": _num(bruto["mediana"]),
+        "status": _texto(bruto["status"]),
+        "obs": _texto(bruto["obs"]),
+        "_alvo_bruto": bruto["alvo"],        # fórmula ou literal: entra na assinatura
+    }
+    item["alvo"] = _calcular_alvo(item, bruto["alvo"])
+    return item
+
+
+def _calcular_alvo(item, bruto_alvo):
+    """
+    Com preço web, o alvo é recalculado (a fórmula da planilha pode não ter valor
+    em cache). Sem preço web, vale o literal gravado pela cascata da pesquisa.
+    """
+    if item["preco_web"] is not None:
+        over = item["overprice"] if item["overprice"] is not None else OVERPRICE_PADRAO
+        return round(item["preco_web"] * (1 + over / 100), 2)
+    valor = _num(bruto_alvo)
+    return valor if valor is not None else None
+
+
+def _ler_processo(wb):
+    ws = wb["PROCESSO"]
+    por_rotulo = {_texto(ws.cell(lin, 1).value): ws.cell(lin, 2).value
+                  for lin in range(1, ws.max_row + 1)}
+    return {chave: _texto(por_rotulo.get(rotulo))
+            for rotulo, chave, _padrao in CAMPOS_PROCESSO}
+
+
 def criar_mcp(caminho, itens_brutos, processo=None):
     """Cria o MCP a partir do pedido. itens_brutos: [{qtd_sol, entrada}]."""
     processados = sm.processar_pedido(sm.ler_pedido_lista(itens_brutos))

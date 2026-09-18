@@ -98,6 +98,7 @@ Recent decisions affecting current work:
 - [2026-09-17]: Método confirmado pelo usuário — preço-alvo = preço de mercado x overprice; CATMAT é chave de busca e pode ser similar; a especificação real é a do TR; ao encerrar o item da pesquisa, todos os preços ficam nele (habilitados e desabilitados); um item de pesquisa pode servir a variantes de preço próximo (limite adotado: 30%).
 - [2026-09-17]: compor_mediana passou a escolher a mediana mais próxima do alvo, sem preferir acima nem abaixo.
 - [2026-09-18]: PRECO-04 — adesões por item (modulo-arp/5) com os limites do art. 86 (50% por órgão, 200% no total). Na UASG 744030/2024: 144 itens com carona, R$656.439,79 aderidos, 1 estouro real de 60% (ata 00605/2024 item 00063).
+- [2026-09-18]: Estrutura do ETP conferida contra ETP real do ETP Digital (41/2026): entra `area_requisitante` (campo 3), títulos passam a ser os da tela e a numeração dos blocos começa em 2 (campo 1 = Informações Básicas, do sistema).
 - [2026-09-18]: Estrutura do TR corrigida contra documento real assinado (modelo CGU/AGU DEZ/2025): sanções é a seção 7 e obrigatória, entra DISPOSIÇÕES FINAIS, garantia vira subtítulo de MODELO DE EXECUÇÃO e obrigações das partes saem do corpo para o anexo.
 - [2026-09-18]: PRECO-03 — SICAF conferido só das fontes que compõem a mediana (o painel devolve até 100 fontes por item); fornecedor sem cadastro ativo vira alerta, nunca descarte automático.
 - [2026-09-18]: `https://dadosabertos.compras.gov.br/v3/api-docs` publica o OpenAPI das 77 rotas — é a fonte para conferir parâmetros obrigatórios antes de supor assinatura.
@@ -108,7 +109,6 @@ Recent decisions affecting current work:
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
 - Planilha do srp_main ainda usa Calibri e fonte vermelha de alerta — avaliar alinhar a Arial/preto se for anexada ao processo
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar
-- Conferir títulos/ordem de ESTRUTURA do **ETP** contra a tela real do ETP Digital (o TR já foi conferido contra TR assinado)
 - Ampliar MARCAS_CONHECIDAS com as marcas recorrentes dos processos
 - Rever a identificação de itens do `pedido_exemplo`: 4 itens caem na CATMAT genérica 322027 (a auditoria agora acusa)
 - Refinar o alerta de compartilhamento: hoje o grupo da CATMAT é avaliado inteiro; um item sem alvo faz o grupo todo alertar, mesmo que os demais sejam variantes legítimas

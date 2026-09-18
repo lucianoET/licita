@@ -56,17 +56,20 @@ Exemplos completos: `examples/conteudo_etp_exemplo.json`, `examples/conteudo_tr_
 | 7 | `vinculacao` | vinculação/dependência com outro DFD ("Não há" é válido) |
 | 8 | `area_requisitante` | área requisitante e responsável |
 
-### ETP — IN SEGES/ME nº 58/2022, art. 9º (obrigatórias: 1, 5, 6, 7, 13)
+### ETP — campos do ETP Digital (IN SEGES/ME nº 58/2022, art. 9º)
+
+Numeração igual à da tela (o campo 1, "Informações Básicas", é do sistema; o conteúdo começa no 2).
+Obrigatórias: `necessidade`, `quantidades`, `valor`, `parcelamento`, `viabilidade`.
 
 | Nº | Chave | Nº | Chave |
 |----|-------|----|-------|
-| 1 | `necessidade` | 8 | `correlatas` |
-| 2 | `requisitos` | 9 | `pca` |
-| 3 | `levantamento_mercado` | 10 | `resultados` |
-| 4 | `solucao` | 11 | `providencias` |
-| 5 | `quantidades` | 12 | `impactos_ambientais` |
-| 6 | `valor` | 13 | `viabilidade` |
-| 7 | `parcelamento` | | |
+| 2 | `necessidade` | 9 | `parcelamento` |
+| 3 | `area_requisitante` | 10 | `correlatas` |
+| 4 | `requisitos` | 11 | `pca` |
+| 5 | `levantamento_mercado` | 12 | `resultados` (benefícios) |
+| 6 | `solucao` | 13 | `providencias` |
+| 7 | `quantidades` | 14 | `impactos_ambientais` |
+| 8 | `valor` | 15 | `viabilidade` |
 
 Detalhes de redação: `etp.md`.
 

@@ -60,23 +60,30 @@ ESTRUTURA = {
             ("area_requisitante", "ÁREA REQUISITANTE E RESPONSÁVEL", True, 10),
         ],
     },
+    # Títulos, ordem e numeração conferidos contra o ETP 41/2026 da UASG 744030
+    # (examples/samples/), impresso pelo ETP Digital. O campo 1 da tela é
+    # "Informações Básicas" (nº do processo, preenchido pelo sistema): por isso
+    # "offset": 1 — o conteúdo redigido começa no campo 2 e termina no 15.
+    # O sistema insere a tabela de itens dentro da seção "solução como um todo".
     "etp": {
         "titulo": "ESTUDO TÉCNICO PRELIMINAR",
         "base": "IN SEGES/ME nº 58/2022, art. 9º; Lei nº 14.133/2021, art. 18",
+        "offset": 1,
         "secoes": [
-            ("necessidade", "DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO", True, 40),
-            ("requisitos", "REQUISITOS DA CONTRATAÇÃO", False, 40),
-            ("levantamento_mercado", "LEVANTAMENTO DE MERCADO E JUSTIFICATIVA DA ESCOLHA DA SOLUÇÃO", False, 40),
+            ("necessidade", "DESCRIÇÃO DA NECESSIDADE", True, 40),
+            ("area_requisitante", "ÁREA REQUISITANTE", False, 10),
+            ("requisitos", "DESCRIÇÃO DOS REQUISITOS DA CONTRATAÇÃO", False, 40),
+            ("levantamento_mercado", "LEVANTAMENTO DE MERCADO", False, 40),
             ("solucao", "DESCRIÇÃO DA SOLUÇÃO COMO UM TODO", False, 40),
-            ("quantidades", "ESTIMATIVA DAS QUANTIDADES", True, 40),
+            ("quantidades", "ESTIMATIVA DAS QUANTIDADES A SEREM CONTRATADAS", True, 40),
             ("valor", "ESTIMATIVA DO VALOR DA CONTRATAÇÃO", True, 40),
             ("parcelamento", "JUSTIFICATIVA PARA O PARCELAMENTO OU NÃO DA SOLUÇÃO", True, 40),
             ("correlatas", "CONTRATAÇÕES CORRELATAS E/OU INTERDEPENDENTES", False, 5),
-            ("pca", "ALINHAMENTO ENTRE A CONTRATAÇÃO E O PLANEJAMENTO (PCA)", False, 5),
-            ("resultados", "RESULTADOS PRETENDIDOS", False, 40),
-            ("providencias", "PROVIDÊNCIAS A SEREM ADOTADAS PREVIAMENTE À CELEBRAÇÃO DO CONTRATO", False, 20),
-            ("impactos_ambientais", "POSSÍVEIS IMPACTOS AMBIENTAIS E MEDIDAS MITIGADORAS", False, 20),
-            ("viabilidade", "POSICIONAMENTO CONCLUSIVO SOBRE A ADEQUAÇÃO DA CONTRATAÇÃO", True, 40),
+            ("pca", "ALINHAMENTO ENTRE A CONTRATAÇÃO E O PLANEJAMENTO", False, 5),
+            ("resultados", "BENEFÍCIOS A SEREM ALCANÇADOS COM A CONTRATAÇÃO", False, 40),
+            ("providencias", "PROVIDÊNCIAS A SEREM ADOTADAS", False, 20),
+            ("impactos_ambientais", "POSSÍVEIS IMPACTOS AMBIENTAIS", False, 20),
+            ("viabilidade", "DECLARAÇÃO DE VIABILIDADE", True, 40),
         ],
     },
     # Ordem e títulos conferidos contra o TR 744030/000046/2026 assinado
@@ -303,7 +310,7 @@ def _secoes_presentes(doc):
     est = ESTRUTURA[doc["tipo"]]
     secoes = doc.get("secoes") or {}
     saida = []
-    for n, (k, titulo, _obrig, _min) in enumerate(est["secoes"], 1):
+    for n, (k, titulo, _obrig, _min) in enumerate(est["secoes"], 1 + est.get("offset", 0)):
         txt = texto_puro(secoes.get(k))
         if txt:
             saida.append((n, k, titulo, txt))

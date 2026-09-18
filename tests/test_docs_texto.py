@@ -70,9 +70,9 @@ def test_blocos_primeira_linha_rascunho():
 def test_blocos_em_ordem_e_numerados():
     txt = dp.blocos_txt(ETP)
     titulos = [l for l in txt.splitlines() if l.startswith("=== ")]
-    assert len(titulos) == 13
-    assert titulos[0] == "=== 1 DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO ==="
-    assert titulos[-1] == "=== 13 POSICIONAMENTO CONCLUSIVO SOBRE A ADEQUAÇÃO DA CONTRATAÇÃO ==="
+    assert len(titulos) == 14
+    assert titulos[0] == "=== 2 DESCRIÇÃO DA NECESSIDADE ==="        # 1 = Informações Básicas
+    assert titulos[-1] == "=== 15 DECLARAÇÃO DE VIABILIDADE ==="
 
 
 def test_blocos_numeracao_estavel_sem_secao():
@@ -80,9 +80,9 @@ def test_blocos_numeracao_estavel_sem_secao():
     del d["secoes"]["requisitos"]
     d["secoes"]["correlatas"] = "   "
     txt = dp.blocos_txt(d)
-    assert "=== 2 " not in txt
-    assert "=== 8 " not in txt
-    assert "=== 3 LEVANTAMENTO DE MERCADO" in txt
+    assert "=== 4 " not in txt          # requisitos: campo 4 da tela
+    assert "=== 10 " not in txt         # correlatas: campo 10
+    assert "=== 5 LEVANTAMENTO DE MERCADO" in txt
 
 
 def test_blocos_texto_puro_e_paragrafos_preservados():

@@ -85,8 +85,8 @@ def test_tabela_identificacao(etp_docx):
 
 def test_titulos_numerados_em_ordem(etp_docx):
     titulos = [p.text for p in etp_docx.paragraphs if p.runs and p.runs[0].bold and p.text[:1].isdigit()]
-    assert titulos[0] == "1. DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO"
-    assert titulos[-1] == "13. POSICIONAMENTO CONCLUSIVO SOBRE A ADEQUAÇÃO DA CONTRATAÇÃO"
+    assert titulos[0] == "2. DESCRIÇÃO DA NECESSIDADE"
+    assert titulos[-1] == "15. DECLARAÇÃO DE VIABILIDADE"
 
 
 def test_paragrafos_em_texto_puro(etp_docx):
@@ -111,5 +111,5 @@ def test_secao_ausente_nao_gera_titulo(tmp_path):
     caminho = tmp_path / "ETP.docx"
     dp.gerar_docx(d0, caminho)
     corpo = "\n".join(p.text for p in docx.Document(str(caminho)).paragraphs)
-    assert "RESULTADOS PRETENDIDOS" not in corpo
-    assert "11. PROVIDÊNCIAS" in corpo
+    assert "BENEFÍCIOS A SEREM ALCANÇADOS" not in corpo
+    assert "13. PROVIDÊNCIAS" in corpo

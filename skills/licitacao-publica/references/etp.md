@@ -20,73 +20,96 @@ Não há limiar de valor para exigir o ETP.
 
 ---
 
-## Estrutura — 13 elementos, na ordem do ETP Digital (IN 58/2022, art. 9º)
+## Estrutura — campos do ETP Digital (IN 58/2022, art. 9º)
 
-Obrigatórios (art. 9º, §1º; Lei 14.133, art. 18, §2º): **1, 5, 6, 7 e 13**.
-Os demais podem ser omitidos **com justificativa** (o gerador emite AVISO).
+Numeração, títulos e ordem conferidos contra ETP real impresso pelo sistema
+(`examples/samples/ETP744030_000041_2026.pdf`). **O campo 1 é "Informações Básicas"**
+(nº do processo, preenchido pelo sistema): o texto redigido começa no campo 2. O campo 16,
+"Responsáveis", são as assinaturas eletrônicas.
 
-| Nº | Chave JSON | Título do campo | Obrig. |
+Obrigatórios (art. 9º, §1º; Lei 14.133, art. 18, §2º): **necessidade, quantidades, valor,
+parcelamento e viabilidade**. Os demais podem ser omitidos **com justificativa** (o gerador
+emite AVISO).
+
+| Nº na tela | Chave JSON | Título do campo | Obrig. |
 |----|-----------|-----------------|--------|
-| 1 | `necessidade` | DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO | Sim |
-| 2 | `requisitos` | REQUISITOS DA CONTRATAÇÃO | |
-| 3 | `levantamento_mercado` | LEVANTAMENTO DE MERCADO E JUSTIFICATIVA DA ESCOLHA DA SOLUÇÃO | |
-| 4 | `solucao` | DESCRIÇÃO DA SOLUÇÃO COMO UM TODO | |
-| 5 | `quantidades` | ESTIMATIVA DAS QUANTIDADES | Sim |
-| 6 | `valor` | ESTIMATIVA DO VALOR DA CONTRATAÇÃO | Sim |
-| 7 | `parcelamento` | JUSTIFICATIVA PARA O PARCELAMENTO OU NÃO DA SOLUÇÃO | Sim |
-| 8 | `correlatas` | CONTRATAÇÕES CORRELATAS E/OU INTERDEPENDENTES | |
-| 9 | `pca` | ALINHAMENTO ENTRE A CONTRATAÇÃO E O PLANEJAMENTO (PCA) | |
-| 10 | `resultados` | RESULTADOS PRETENDIDOS | |
-| 11 | `providencias` | PROVIDÊNCIAS A SEREM ADOTADAS PREVIAMENTE À CELEBRAÇÃO DO CONTRATO | |
-| 12 | `impactos_ambientais` | POSSÍVEIS IMPACTOS AMBIENTAIS E MEDIDAS MITIGADORAS | |
-| 13 | `viabilidade` | POSICIONAMENTO CONCLUSIVO SOBRE A ADEQUAÇÃO DA CONTRATAÇÃO | Sim |
+| 2 | `necessidade` | DESCRIÇÃO DA NECESSIDADE | Sim |
+| 3 | `area_requisitante` | ÁREA REQUISITANTE (no sistema é tabela área/responsável) | |
+| 4 | `requisitos` | DESCRIÇÃO DOS REQUISITOS DA CONTRATAÇÃO | |
+| 5 | `levantamento_mercado` | LEVANTAMENTO DE MERCADO | |
+| 6 | `solucao` | DESCRIÇÃO DA SOLUÇÃO COMO UM TODO | |
+| 7 | `quantidades` | ESTIMATIVA DAS QUANTIDADES A SEREM CONTRATADAS | Sim |
+| 8 | `valor` | ESTIMATIVA DO VALOR DA CONTRATAÇÃO | Sim |
+| 9 | `parcelamento` | JUSTIFICATIVA PARA O PARCELAMENTO OU NÃO DA SOLUÇÃO | Sim |
+| 10 | `correlatas` | CONTRATAÇÕES CORRELATAS E/OU INTERDEPENDENTES | |
+| 11 | `pca` | ALINHAMENTO ENTRE A CONTRATAÇÃO E O PLANEJAMENTO | |
+| 12 | `resultados` | BENEFÍCIOS A SEREM ALCANÇADOS COM A CONTRATAÇÃO (art. 9º, IX) | |
+| 13 | `providencias` | PROVIDÊNCIAS A SEREM ADOTADAS (art. 18, §1º, X) | |
+| 14 | `impactos_ambientais` | POSSÍVEIS IMPACTOS AMBIENTAIS | |
+| 15 | `viabilidade` | DECLARAÇÃO DE VIABILIDADE (art. 18, §1º, XIII) | Sim |
 
 > A ordem da Lei (art. 18, §1º) é diferente: lá, PCA é o II e quantidades o IV. O sistema segue a IN.
+> O campo "Valor (R$)" da seção 8 é numérico e separado do texto. A tabela de itens é inserida pelo
+> próprio sistema dentro da seção 6 — não escreva tabela em nenhum campo.
 
 ---
 
-## O que escrever em cada elemento
+## O que escrever em cada campo (números da tela)
 
-**1. Necessidade** — problema a resolver sob a ótica do interesse público; missão/setor afetado;
-consequência da não contratação.
+**2. Descrição da necessidade** — problema a resolver sob a ótica do interesse público;
+missão/setor afetado; consequência da não contratação. O sistema aceita subitens: no ETP real
+o campo traz "2.1 Justificativa de Necessidade" (operacional) e "2.2 Justificativa Técnica"
+(dimensionamento, manuais, histórico).
 > "A presente contratação visa suprir a necessidade de [objeto] destinado ao [setor/missão],
 > em razão de [justificativa técnica/operacional], cujo não atendimento implicará [consequência]."
 
-**2. Requisitos** — requisitos necessários à escolha da solução, por desempenho (sem marca;
-se citar referência, "ou equivalente"), normas técnicas, certificações, critérios de
+**3. Área requisitante** — no sistema é uma tabela de duas colunas: setor e responsável
+(ex.: "Divisão de Manutenção Especializada" | "1T(RM2-EN) Fulano"). No JSON, uma linha de texto.
+
+**4. Requisitos da contratação** — requisitos necessários à escolha da solução, por desempenho
+(sem marca; se citar referência, "ou equivalente"), normas técnicas, certificações, critérios de
 sustentabilidade. Habilitação técnica pretendida pode ser antecipada aqui, proporcional ao objeto
 (Súmula 272 TCU).
 
-**3. Levantamento de mercado** — no mínimo 2 alternativas analisadas (compra, locação, adesão a
+**5. Levantamento de mercado** — no mínimo 2 alternativas analisadas (compra, locação, adesão a
 ata, outra tecnologia), com justificativa técnica e econômica da escolhida. Se houver poucos
 fornecedores, rever requisitos restritivos (art. 9º, §2º).
 
-**4. Solução como um todo** — o que será contratado, ciclo de vida, manutenção e assistência técnica
-quando houver.
+**6. Solução como um todo** — o que será contratado, ciclo de vida, manutenção e assistência técnica
+quando houver. É neste campo que o sistema insere a tabela de itens — não escreva a tabela.
 
-**5. Quantidades** — memória de cálculo (histórico de consumo, pontos, metragem) e interdependências
-que gerem economia de escala. SRP: quantidades máximas, sem obrigação de aquisição total.
+**7. Quantidades** — memória de cálculo (histórico de consumo, horas de operação, pontos, metragem)
+e interdependências que gerem economia de escala. SRP: quantidades máximas, sem obrigação de
+aquisição total.
 
-**6. Valor** — metodologia da pesquisa (IN SEGES/ME 65/2021, ver `planilha.md`), mediana de no mínimo
-3 fontes por item, valor total. Preços unitários ficam no anexo (pode ser sigiloso até a licitação).
-Informe `valor_total` no JSON: o gerador confere com a soma dos itens.
+**8. Valor** — o sistema tem um campo numérico "Valor (R$)" e o texto. No texto: metodologia da
+pesquisa (IN SEGES/ME 65/2021, ver `planilha.md`), mediana de no mínimo 3 fontes por item, valor
+total e, quando for o caso, o enquadramento no limite de dispensa (art. 75). Preços unitários ficam
+no anexo (podem ser sigilosos até a licitação). Informe `valor_total` no JSON: o gerador confere com
+a soma dos itens.
 
-**7. Parcelamento** — por item/lote/global e por quê (princípio do parcelamento, art. 40, V, "b").
+**9. Parcelamento** — por item/lote/global e por quê (princípio do parcelamento, art. 40, V, "b").
 Agrupamento em lote exige justificativa técnica ou econômica.
 
-**8. Contratações correlatas** — contratos vigentes que dependem desta, ou sobreposição de objeto.
+**10. Contratações correlatas** — contratos vigentes que dependem desta, ou sobreposição de objeto.
 "Não há" é resposta válida.
 
-**9. PCA** — item do Plano de Contratações Anual do exercício, ou justificativa de demanda extra-PCA.
+**11. Alinhamento com o planejamento** — item do Plano de Contratações Anual do exercício, ou
+justificativa de demanda extra-PCA, e a ligação com os objetivos institucionais.
 
-**10. Resultados pretendidos** — economicidade e melhor aproveitamento de recursos humanos, materiais
-e financeiros.
+**12. Benefícios a serem alcançados** (art. 9º, IX) — resultados mensuráveis: economicidade,
+disponibilidade, redução de parada, melhor aproveitamento de recursos humanos e materiais.
 
-**11. Providências prévias** — designação de gestor/fiscais, capacitação, adequação de ambiente.
+**13. Providências a serem adotadas** (art. 18, §1º, X) — designação de gestor/fiscais, capacitação,
+adequação de ambiente. "Não há providências específicas" é resposta válida quando a equipe já exerce
+a função.
 
-**12. Impactos ambientais** — resíduos, baixo consumo de energia, logística reversa (Decreto 7.746/2012).
+**14. Possíveis impactos ambientais** — resíduos, consumo de energia, logística reversa
+(Decreto 7.746/2012; Lei 12.305/2010 para descarte).
 
-**13. Posicionamento conclusivo**
+**15. Declaração de viabilidade** (art. 18, §1º, XIII) — declaração + justificativa nos três planos:
+técnica (disponibilidade de mercado, equivalentes), econômica (valor sustentado em pesquisa) e
+operacional (por que não pode ser postergada).
 > "Com base nos elementos deste Estudo Técnico Preliminar, declara-se VIÁVEL a contratação
 > pretendida, recomendando-se o prosseguimento com a elaboração do Termo de Referência."
 

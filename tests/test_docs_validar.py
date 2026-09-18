@@ -32,9 +32,10 @@ def niveis(pend, secao=None):
 
 # ── estrutura ────────────────────────────────────────────────────────────────
 def test_estrutura_etp_segue_in58_art9():
+    # ordem/títulos: test_etp_digital.py (conferidos contra ETP real do ETP Digital)
     chaves = [s[0] for s in dp.ESTRUTURA["etp"]["secoes"]]
-    assert chaves == ["necessidade", "requisitos", "levantamento_mercado", "solucao",
-                      "quantidades", "valor", "parcelamento", "correlatas", "pca",
+    assert chaves == ["necessidade", "area_requisitante", "requisitos", "levantamento_mercado",
+                      "solucao", "quantidades", "valor", "parcelamento", "correlatas", "pca",
                       "resultados", "providencias", "impactos_ambientais", "viabilidade"]
     obrig = {s[0] for s in dp.ESTRUTURA["etp"]["secoes"] if s[2]}
     # IN 58/2022 art. 9º §1º: incisos I, V, VI, VII e XIII

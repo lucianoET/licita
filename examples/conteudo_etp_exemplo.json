@@ -8,9 +8,10 @@
     "elaborado_por": "Seção de Eletrônica - Divisão de Manutenção Especializada",
     "data": ""
   },
-  "valor_total": 1240.00,
+  "valor_total": 1240.0,
   "secoes": {
     "necessidade": "O Centro de Mísseis e Armas Submarinas mantém instalações elétricas de oficinas, paióis e prédios administrativos que exigem reposição contínua de materiais de consumo.\n\nA falta desses materiais interrompe a manutenção corretiva e preventiva, com risco à segurança das instalações e à continuidade das atividades de manutenção de armamento.",
+    "area_requisitante": "Divisão de Manutenção Especializada (DME) — Seção de Eletrônica. Responsável: Encarregado da Seção de Eletrônica.",
     "requisitos": "Os materiais deverão ser novos, de primeiro uso, conformes às normas ABNT aplicáveis e com certificação compulsória do INMETRO quando exigida. As especificações são definidas por desempenho, sem indicação de marca, admitindo-se produtos equivalentes ou de qualidade superior. Critérios de sustentabilidade: embalagens recicláveis e ausência de substâncias restritas pela Diretiva RoHS, quando aplicável.",
     "levantamento_mercado": "Foram avaliadas três soluções: (1) aquisição imediata por dispensa de licitação, descartada pela recorrência da demanda e pelo risco de fracionamento; (2) adesão a ata de registro de preços de outro órgão, descartada por ausência de ata vigente com itens compatíveis; (3) licitação própria pelo Sistema de Registro de Preços, escolhida por permitir aquisições parceladas conforme a demanda, sem obrigação de consumo total.",
     "solucao": "A solução consiste no registro de preços de materiais elétricos de consumo, com entregas parceladas mediante emissão de nota de empenho, no local indicado pela Administração. Não há exigência de manutenção ou assistência técnica, por se tratar de material de consumo.",
@@ -25,8 +26,29 @@
     "viabilidade": "Com base nos elementos deste Estudo Técnico Preliminar, declara-se VIÁVEL a contratação pretendida, recomendando-se o prosseguimento com a elaboração do Termo de Referência."
   },
   "itens": [
-    {"num": 1, "catmat": "EXEMPLO", "descricao": "Fita isolante de PVC, largura 18 a 19 mm, comprimento mínimo 10 m, classe de tensão 750 V, antichama", "un": "UN", "qtd": 50, "valor_unit": 8.90},
-    {"num": 2, "catmat": "EXEMPLO", "descricao": "Abraçadeira de nylon 200 x 4,8 mm, resistente a UV, pacote com 100 unidades", "un": "PCT", "qtd": 20, "valor_unit": 18.00},
-    {"num": 3, "catmat": "EXEMPLO", "descricao": "Disjuntor termomagnético monopolar 20 A, curva C, capacidade de interrupção 3 kA, padrão DIN, conforme ABNT NBR NM 60898", "un": "UN", "qtd": 30, "valor_unit": 14.50}
+    {
+      "num": 1,
+      "catmat": "EXEMPLO",
+      "descricao": "Fita isolante de PVC, largura 18 a 19 mm, comprimento mínimo 10 m, classe de tensão 750 V, antichama",
+      "un": "UN",
+      "qtd": 50,
+      "valor_unit": 8.9
+    },
+    {
+      "num": 2,
+      "catmat": "EXEMPLO",
+      "descricao": "Abraçadeira de nylon 200 x 4,8 mm, resistente a UV, pacote com 100 unidades",
+      "un": "PCT",
+      "qtd": 20,
+      "valor_unit": 18.0
+    },
+    {
+      "num": 3,
+      "catmat": "EXEMPLO",
+      "descricao": "Disjuntor termomagnético monopolar 20 A, curva C, capacidade de interrupção 3 kA, padrão DIN, conforme ABNT NBR NM 60898",
+      "un": "UN",
+      "qtd": 30,
+      "valor_unit": 14.5
+    }
   ]
 }

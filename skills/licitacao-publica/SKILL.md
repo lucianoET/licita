@@ -34,6 +34,7 @@ Dados CMASM já conhecidos (usar como padrão):
 |---|---|
 | Lista de links / itens / pedido | Etapas 0→1→2→3 — ler references/pedido.md |
 | Token Bearer + planilha pronta | Etapa 4 — ler references/planilha.md (seção API SERPRO) |
+| "Montar o mapa de preços" / aprovar preços | MCP — ler references/mcp.md |
 | "Gerar ETP" | Etapa 5 — ler references/etp.md |
 | "Gerar TR" | Etapa 5 — ler references/tr.md |
 | CSV do PNCP | Preencher colunas MED.PNCP e N.FONTES na planilha |
@@ -106,6 +107,31 @@ Fórmulas:
 
 Descrição técnica: por desempenho, não por marca exclusiva.
 Sempre acrescentar "Ref.: [Marca Modelo] ou equivalente/superior."
+
+---
+
+## MCP — Mapa Comparativo de Preços (ponto de partida)
+
+Ler references/mcp.md. Um `.xlsx` por processo (abas ITENS, PROCESSO, FONTES) com os itens, o preço
+de internet com link, o overprice e o preço-alvo. É dele que saem a pesquisa de preços e os
+documentos; a aba PROCESSO guarda NUP, objeto e o estado (RASCUNHO → APROVADO → PESQUISADO).
+
+```bash
+P=scripts/mcp_processo.py
+python $P --arquivo MCP_ELETRICA_2026.xlsx --novo pedido.txt   # cria do pedido
+python $P --arquivo MCP_ELETRICA_2026.xlsx                     # estado + pendências
+python $P --arquivo MCP_ELETRICA_2026.xlsx --pesquisa          # alvo pelo PNCP (itens sem preço de loja)
+python $P --arquivo MCP_ELETRICA_2026.xlsx --aprovar           # valida e carimba
+```
+
+Cascata do preço: preço de loja (com link) → mediana do PNCP como alvo, **sem overprice** →
+`PENDENTE`. Item `PENDENTE`, sem alvo, sem descrição para o TR, com marca sem "ou equivalente" ou
+com quantidade inválida bloqueia a aprovação.
+
+**A pesquisa de preços (ETAPA 4) só roda com o MCP aprovado.** A aprovação carimba data/hora e a
+assinatura das colunas que mudam o resultado; se a assinatura não bater, o MCP mudou depois de
+aprovado e a etapa para pedindo nova aprovação. A pesquisa escreve apenas CATMAT, MEDIANA e a aba
+FONTES — a DESCRIÇÃO (TR) é do usuário.
 
 ---
 
@@ -213,6 +239,7 @@ Para compras.gov.br: texto plano, sem tabelas, sem símbolos especiais (o gerado
 
 ## Referências disponíveis
 
+references/mcp.md      — Mapa Comparativo de Preços: abas, cascata do preço, aprovação
 references/pedido.md   — processamento do pedido, consolidação, itens genéricos
 references/planilha.md — CATMAT, metodologia de preços, estrutura xlsx, embalagens
 references/etp.md      — 13 elementos do ETP (IN 58/2022 art. 9º), exceções, checklist

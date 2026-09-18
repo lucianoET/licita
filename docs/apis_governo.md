@@ -4,6 +4,13 @@ Endpoints verificados ao vivo (2026-06; modulo-pesquisa-preco reverificado em 20
 Paginação Dados Abertos: `tamanhoPagina` entre **10 e 500** (fora disso = erro); chamar sem o filtro
 obrigatório → `404`.
 
+**Limite de requisições (HTTP 429):** o Dados Abertos devolve
+`{ "statusCode": 429, "message": "Rate limit is exceeded. Try again in N seconds." }` em rajadas
+(aparece com 1 consulta por item, p.ex. adesões de ARP). `precos_abertos.py` e `arp_abertos.py`
+repetem respeitando os N segundos anunciados (`_obter`, 4 tentativas) e, se ainda assim falhar,
+registram a falha e marcam `coleta_incompleta()` — o relatório avisa em vez de sair parcial com
+cara de completo.
+
 ## Regra de CORS — onde cada API pode ser chamada
 
 | Origem da chamada | Pode usar |

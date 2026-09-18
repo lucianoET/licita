@@ -11,10 +11,8 @@ import sys
 
 import pytest
 
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "..", "skills", "licitacao-publica", "scripts"),
-)
+for _pasta in ("licitacao-publica", "analise-arp"):
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "skills", _pasta, "scripts"))
 
 
 @pytest.fixture(autouse=True)

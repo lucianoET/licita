@@ -19,7 +19,7 @@ Uso:
 
 Sem dependências externas (stdlib).
 """
-import argparse, json, sys, datetime, urllib.parse, urllib.request, urllib.error
+import argparse, json, re, sys, time, datetime, urllib.parse, urllib.request, urllib.error
 
 BASE = "https://dadosabertos.compras.gov.br"
 TIMEOUT = 30
@@ -39,12 +39,61 @@ def _get(path, params):
         return {"_err": str(e)}
 
 
+# ─── LIMITE DE REQUISIÇÕES (HTTP 429) ────────────────────────────────────────
+# A API devolve 429 "Rate limit is exceeded. Try again in N seconds". Sem tratar,
+# a página perdida virava relatório PARCIAL com cara de completo. Regra: repetir
+# respeitando a espera informada e, se não recuperar, marcar a coleta incompleta.
+TENTATIVAS = 4
+ESPERA_PADRAO = 10  # s, quando a API não informa o tempo
+_RE_429 = re.compile(r"try\s+again\s+in\s+(\d+)\s*second", re.I)
+_FALHAS = []
+
+
+def _segundos_do_429(msg):
+    """Segundos de espera anunciados pela API, ou None se não for limite de taxa."""
+    m = _RE_429.search(str(msg or ""))
+    return int(m.group(1)) if m else None
+
+
+def _e_limite(d):
+    return d.get("_err") == 429 or "rate limit" in str(d.get("_msg") or "").lower()
+
+
+def limpar_falhas():
+    _FALHAS.clear()
+
+
+def falhas():
+    return list(_FALHAS)
+
+
+def coleta_incompleta():
+    return bool(_FALHAS)
+
+
+def _registrar_falha(descricao):
+    _FALHAS.append(descricao)
+    print(f"  ! {descricao}", file=sys.stderr)
+
+
+def _obter(path, params):
+    """_get com repetição em 429 (respeita a espera anunciada)."""
+    d = _get(path, params)
+    for tentativa in range(TENTATIVAS - 1):
+        if not (isinstance(d, dict) and d.get("_err")) or not _e_limite(d):
+            return d
+        espera = _segundos_do_429(d.get("_msg"))
+        time.sleep(espera if espera is not None else ESPERA_PADRAO)
+        d = _get(path, params)
+    return d
+
+
 def _paginar(path, params, max_paginas=20):
     out = []
     for pagina in range(1, max_paginas + 1):
-        d = _get(path, {**params, "pagina": pagina, "tamanhoPagina": 500})
+        d = _obter(path, {**params, "pagina": pagina, "tamanhoPagina": 500})
         if d.get("_err"):
-            print(f"  ! {path} pág {pagina}: {d['_err']} {d.get('_msg','')}", file=sys.stderr)
+            _registrar_falha(f"{path} pág {pagina}: {d['_err']} {d.get('_msg','')}".strip())
             break
         res = d.get("resultado") or []
         out += res
@@ -68,8 +117,96 @@ def _item_key(n):
         return n
 
 
-def coletar(uasg, vig_min, vig_max):
-    """Coleta itens de ARP (endpoint 2) e junta com empenho/saldo real (endpoint 4)."""
+# ─── ADESÕES / CARONAS POR ITEM (PRECO-04) ───────────────────────────────────
+# Lei 14.133/2021, art. 86:
+#   §4º cada órgão aderente pode aderir a até 50% do quantitativo registrado do item
+#   §5º o total das adesões não pode exceder o dobro (200%) do quantitativo do item
+END_ADESOES = "/modulo-arp/5_consultarAdesoesItem"
+LIMITE_ORGAO_PCT = 50
+LIMITE_TOTAL_PCT = 200
+
+
+def _normalizar_adesao(a):
+    """Registro de adesão → dict achatado ('781402 - ERMRJ' vira código + nome)."""
+    bruto = str(a.get("unidadeNaoParticipante") or "")
+    codigo, _, nome = bruto.partition(" - ")
+    return {
+        "uasg_aderente": codigo.strip(),
+        "orgao_aderente": nome.strip(),
+        "unidade": bruto,
+        "data": str(a.get("dataAprovacaoAnalise") or "")[:10] or None,
+        "quantidade": _f(a.get("quantidadeAprovadaAdesao")),
+    }
+
+
+def coletar_adesoes(uasg, linhas, max_paginas=3):
+    """
+    Adesões por item — uma consulta por item (a API exige ata + item).
+    {(ata, item_int): {qtd_aderida, n_adesoes, orgaos, por_orgao, adesoes}}
+    """
+    mapa = {}
+    for l in linhas:
+        ata, item = l.get("ata"), l.get("item")
+        chave = (ata, _item_key(item))
+        if chave in mapa:
+            continue
+        registros = _paginar(END_ADESOES, {"numeroAta": ata, "unidadeGerenciadora": uasg,
+                                           "numeroItem": item}, max_paginas=max_paginas)
+        adesoes = [_normalizar_adesao(a) for a in registros]
+        por_orgao = {}
+        for a in adesoes:
+            por_orgao[a["unidade"]] = por_orgao.get(a["unidade"], 0.0) + a["quantidade"]
+        mapa[chave] = {
+            "qtd_aderida": round(sum(a["quantidade"] for a in adesoes), 4),
+            "n_adesoes": len(adesoes),
+            "orgaos": sorted(por_orgao),
+            "por_orgao": por_orgao,
+            "adesoes": adesoes,
+        }
+    return mapa
+
+
+def _alertas_adesao(registrada, dados):
+    """Limites do art. 86 da Lei 14.133 conferidos sobre o quantitativo registrado."""
+    if not registrada:
+        return []
+    alertas = []
+    for unidade, qtd in sorted(dados["por_orgao"].items()):
+        pct = qtd / registrada * 100
+        if pct > LIMITE_ORGAO_PCT:
+            alertas.append(f"{unidade} aderiu a {pct:.0f}% do quantitativo registrado "
+                           f"(limite de {LIMITE_ORGAO_PCT}% por órgão — Lei 14.133, art. 86, §4º)")
+    total_pct = dados["qtd_aderida"] / registrada * 100
+    if total_pct > LIMITE_TOTAL_PCT:
+        alertas.append(f"adesões somam {total_pct:.0f}% do quantitativo registrado: acima do "
+                       f"dobro permitido (Lei 14.133, art. 86, §5º)")
+    return alertas
+
+
+def aplicar_adesoes(linhas, mapa):
+    """Acrescenta as adesões a cada linha de item (qtd, valor, saldo e alertas)."""
+    for l in linhas:
+        dados = mapa.get((l.get("ata"), _item_key(l.get("item"))))
+        if dados is None:
+            continue
+        registrada = _f(l.get("qtd_homologada"))
+        qtd = dados["qtd_aderida"]
+        l["qtd_aderida"] = qtd
+        l["n_adesoes"] = dados["n_adesoes"]
+        l["orgaos_aderentes"] = dados["orgaos"]
+        l["valor_aderido"] = round(qtd * _f(l.get("valor_unit")), 2)
+        l["saldo_apos_adesoes"] = round(_f(l.get("saldo")) - qtd, 4)
+        l["pct_aderido"] = round(qtd / registrada * 100, 1) if registrada else 0.0
+        l["alertas_adesao"] = _alertas_adesao(registrada, dados)
+    return linhas
+
+
+def coletar(uasg, vig_min, vig_max, adesoes=False):
+    """
+    Coleta itens de ARP (endpoint 2) e junta com empenho/saldo real (endpoint 4).
+    Com adesoes=True, acrescenta as caronas por item (endpoint 5 — uma consulta por item).
+    """
+    limpar_falhas()
     base = [i for i in _paginar("/modulo-arp/2_consultarARPItem", {
         "codigoUnidadeGerenciadora": uasg,
         "dataVigenciaInicialMin": vig_min, "dataVigenciaInicialMax": vig_max,
@@ -102,6 +239,8 @@ def coletar(uasg, vig_min, vig_max):
             "valor_unit": vu, "valor_empenhado": round(qemp * vu, 2),
             "pct_executado": round(qemp / hom * 100, 1) if hom else 0.0,
         })
+    if adesoes:
+        aplicar_adesoes(linhas, coletar_adesoes(uasg, linhas))
     return linhas
 
 
@@ -116,6 +255,8 @@ def kpis(linhas):
         "saldo_financeiro": round(tot_hom - tot_emp, 2),
         "pct_executado_financeiro": round(tot_emp / tot_hom * 100, 1) if tot_hom else 0.0,
         "itens_sem_empenho": sum(1 for l in linhas if l["qtd_empenhada"] == 0),
+        "valor_aderido_total": round(sum(_f(l.get("valor_aderido")) for l in linhas), 2),
+        "itens_com_adesao": sum(1 for l in linhas if _f(l.get("qtd_aderida")) > 0),
     }
 
 
@@ -140,6 +281,9 @@ def main():
     ap.add_argument("--ano", type=int, help="ano de início de vigência (atalho p/ o período)")
     ap.add_argument("--vig-min", help="data início vigência mínima AAAA-MM-DD")
     ap.add_argument("--vig-max", help="data início vigência máxima AAAA-MM-DD")
+    ap.add_argument("--adesoes", action="store_true",
+                    help="incluir caronas por item (1 consulta por item; confere os limites "
+                         "de 50%% por órgão e do dobro no total — Lei 14.133, art. 86)")
     ap.add_argument("--json", help="salvar detalhamento por item")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -152,17 +296,30 @@ def main():
     if not vmin:
         ap.error("informe --ano ou --vig-min/--vig-max")
 
-    linhas = coletar(a.uasg, vmin, vmax)
+    linhas = coletar(a.uasg, vmin, vmax, adesoes=a.adesoes)
     k = kpis(linhas)
     print(f"UASG {a.uasg} | vigência {vmin}..{vmax}")
+    if coleta_incompleta():
+        print("  !! COLETA INCOMPLETA — os números abaixo NÃO representam a execução total:",
+              file=sys.stderr)
+        for f in falhas():
+            print(f"     - {f}", file=sys.stderr)
     print(f"  atas: {k['atas']} | itens: {k['itens']} | sem empenho: {k['itens_sem_empenho']}")
     print(f"  homologado: R${k['valor_homologado_total']:,.2f} | "
           f"empenhado: R${k['valor_empenhado_total']:,.2f} | "
           f"executado: {k['pct_executado_financeiro']}% | "
           f"saldo: R${k['saldo_financeiro']:,.2f}")
+    if a.adesoes:
+        print(f"  adesões: {k['itens_com_adesao']} item(ns) com carona | "
+              f"valor aderido: R${k['valor_aderido_total']:,.2f}")
+        for l in linhas:
+            for alerta in l.get("alertas_adesao") or []:
+                print(f"  ! ata {l['ata']} item {l['item']}: {alerta}")
+
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:
-            json.dump({"kpi": k, "itens": linhas}, f, ensure_ascii=False, indent=2)
+            json.dump({"kpi": k, "itens": linhas, "coleta_incompleta": coleta_incompleta(),
+                   "falhas": falhas()}, f, ensure_ascii=False, indent=2)
         print(f"→ {a.json}")
 
 

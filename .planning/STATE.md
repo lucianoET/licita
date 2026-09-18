@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 3
 current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 status: executing
-stopped_at: "LIB-02 (trilha de auditoria) concluída; próximo: PRECO-05, PRECO-04, PRECO-03"
-last_updated: "2026-09-17T20:30:00.000Z"
-last_activity: 2026-09-17
-last_activity_desc: Fase 3 iniciada — correção do 404 da pesquisa de preços + LIB-02
+stopped_at: "PRECO-05, PRECO-04 e tratamento de HTTP 429 concluídos; próximo: PRECO-03 (SICAF)"
+last_updated: "2026-09-18T12:00:00.000Z"
+last_activity: 2026-09-18
+last_activity_desc: PRECO-04 (adesões de ARP) + repetição em HTTP 429 com aviso de coleta incompleta
 progress:
   total_phases: 4
   completed_phases: 3
@@ -30,12 +30,12 @@ See: .planning/PROJECT.md (updated 2026-07-06)
 
 Phase: 3 — Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 Plan: Not started
-Status: Em execução pelas frentes sem bloqueio — LIB-02 concluída; PRECO-02 segue esperando o token do Portal da Transparência e PRECO-01 depende de decidir sobre a api/search
-Last activity: 2026-09-17 — LIB-02 concluída (166 testes)
+Status: Em execução pelas frentes sem bloqueio — LIB-02, PRECO-05 e PRECO-04 concluídos; PRECO-02 segue esperando o token do Portal da Transparência e PRECO-01 depende de decidir sobre a api/search
+Last activity: 2026-09-18 — PRECO-04 + tratamento de 429 (225 testes)
 
 Progress: [████████░░] 75%
 
-Feito: LIB-02. Pode seguir sem bloqueio: PRECO-05 (modulo-contratacoes), PRECO-04 (adesões de ARP por item), PRECO-03 (SICAF).
+Feito: LIB-02, PRECO-05 (modulo-contratacoes), descobridor de CATMAT e PRECO-04 (adesões de ARP, Lei 14.133 art. 86). Pode seguir sem bloqueio: PRECO-03 (SICAF).
 
 ## Performance Metrics
 
@@ -97,6 +97,8 @@ Recent decisions affecting current work:
 
 - [2026-09-17]: Método confirmado pelo usuário — preço-alvo = preço de mercado x overprice; CATMAT é chave de busca e pode ser similar; a especificação real é a do TR; ao encerrar o item da pesquisa, todos os preços ficam nele (habilitados e desabilitados); um item de pesquisa pode servir a variantes de preço próximo (limite adotado: 30%).
 - [2026-09-17]: compor_mediana passou a escolher a mediana mais próxima do alvo, sem preferir acima nem abaixo.
+- [2026-09-18]: PRECO-04 — adesões por item (modulo-arp/5) com os limites do art. 86 (50% por órgão, 200% no total). Na UASG 744030/2024: 144 itens com carona, R$656.439,79 aderidos, 1 estouro real de 60% (ata 00605/2024 item 00063).
+- [2026-09-18]: Dados Abertos devolve HTTP 429 em rajadas e o relatório saía parcial parecendo completo (388 itens viravam 111). Regra adotada: repetir respeitando a espera anunciada e, se não recuperar, marcar `coleta_incompleta()` e avisar — número errado em relatório de execução é pior que erro.
 
 ### Pending Todos
 
@@ -125,6 +127,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-17
-Stopped at: Fase 2 concluída; próxima = Fase 3 (começar por PRECO-03/04/05 + LIB-02, que não dependem de insumo externo)
+Last session: 2026-09-18
+Stopped at: PRECO-04 + 429 concluídos e verificados na UASG 744030/2024; próxima frente = PRECO-03 (SICAF)
 Resume file: None

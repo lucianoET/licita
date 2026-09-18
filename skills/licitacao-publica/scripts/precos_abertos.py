@@ -45,6 +45,54 @@ def _get(path, params):
         return {"_err": str(e)}
 
 
+# ─── LIMITE DE REQUISIÇÕES (HTTP 429) ────────────────────────────────────────
+# A API devolve 429 "Rate limit is exceeded. Try again in N seconds". Página
+# perdida = pesquisa de preços com menos fontes do que existem, sem avisar.
+TENTATIVAS = 4
+ESPERA_PADRAO = 10  # s, quando a API não informa o tempo
+_RE_429 = re.compile(r"try\s+again\s+in\s+(\d+)\s*second", re.I)
+_FALHAS = []
+
+
+def _segundos_do_429(msg):
+    """Segundos de espera anunciados pela API, ou None se não for limite de taxa."""
+    m = _RE_429.search(str(msg or ""))
+    return int(m.group(1)) if m else None
+
+
+def _e_limite(d):
+    return d.get("_err") == 429 or "rate limit" in str(d.get("_msg") or "").lower()
+
+
+def limpar_falhas():
+    _FALHAS.clear()
+
+
+def falhas():
+    return list(_FALHAS)
+
+
+def coleta_incompleta():
+    return bool(_FALHAS)
+
+
+def _registrar_falha(descricao):
+    _FALHAS.append(descricao)
+    print(f"  ! {descricao}", file=sys.stderr)
+
+
+def _obter(path, params):
+    """_get com repetição em 429 (respeita a espera anunciada)."""
+    d = _get(path, params)
+    for _ in range(TENTATIVAS - 1):
+        if not (isinstance(d, dict) and d.get("_err")) or not _e_limite(d):
+            return d
+        espera = _segundos_do_429(d.get("_msg"))
+        time.sleep(espera if espera is not None else ESPERA_PADRAO)
+        d = _get(path, params)
+    return d
+
+
 def _endpoint(servico):
     return ("/modulo-pesquisa-preco/3_consultarServico" if servico
             else "/modulo-pesquisa-preco/1_consultarMaterial")
@@ -81,10 +129,10 @@ def coletar_precos(catalogo, servico=False, estado=None, meses=12, uasg=None, ma
     endpoint = _endpoint(servico)
     fontes = []
     for pagina in range(1, max_paginas + 1):
-        d = _get(endpoint, _params_pesquisa(catalogo, servico, pagina=pagina,
-                                            estado=estado, uasg=uasg, meses=meses))
+        d = _obter(endpoint, _params_pesquisa(catalogo, servico, pagina=pagina,
+                                              estado=estado, uasg=uasg, meses=meses))
         if d.get("_err"):
-            print(f"  ! erro catalogo={catalogo}: {d['_err']} {d.get('_msg','')}", file=sys.stderr)
+            _registrar_falha(f"catalogo={catalogo} pág {pagina}: {d['_err']} {d.get('_msg','')}".strip())
             break
         res = d.get("resultado") or []
         fontes += res
@@ -233,7 +281,7 @@ def listar_pdms(max_paginas=40):
         pass
 
     for pagina in range(1, max_paginas + 1):
-        d = _get(END_PDM, {"pagina": pagina, "tamanhoPagina": 500, "statusPdm": "true"})
+        d = _obter(END_PDM, {"pagina": pagina, "tamanhoPagina": 500, "statusPdm": "true"})
         res = d.get("resultado") or []
         _CACHE_PDMS.extend({"codigoPdm": i.get("codigoPdm"), "nomePdm": i.get("nomePdm"),
                             "codigoClasse": i.get("codigoClasse")} for i in res)
@@ -269,8 +317,8 @@ def itens_do_pdm(pdm, termo=None, max_paginas=3):
     palavras = _palavras(termo or "")
     itens = []
     for pagina in range(1, max_paginas + 1):
-        d = _get(END_ITENS_CATALOGO, {"pagina": pagina, "tamanhoPagina": TAM,
-                                      "codigoPdm": pdm, "statusItem": "true"})
+        d = _obter(END_ITENS_CATALOGO, {"pagina": pagina, "tamanhoPagina": TAM,
+                                        "codigoPdm": pdm, "statusItem": "true"})
         res = d.get("resultado") or []
         for i in res:
             desc = i.get("descricaoItem") or i.get("nomePdm") or ""
@@ -286,7 +334,7 @@ def itens_do_pdm(pdm, termo=None, max_paginas=3):
 
 def contar_precos(catalogo, servico=False, meses=12):
     """Quantas contratações com preço o CATMAT teve no período (0 = sem histórico)."""
-    d = _get(_endpoint(servico), _params_pesquisa(catalogo, servico, pagina=1, meses=meses, tam=10))
+    d = _obter(_endpoint(servico), _params_pesquisa(catalogo, servico, pagina=1, meses=meses, tam=10))
     return int(d.get("totalRegistros") or 0)
 
 
@@ -298,7 +346,7 @@ def compras_do_pdm(pdm, servico=False, meses=12, max_paginas=5):
     """
     tally = {}
     for pagina in range(1, max_paginas + 1):
-        d = _get(_endpoint(servico), dict(
+        d = _obter(_endpoint(servico), dict(
             _params_pesquisa("", servico, pagina=pagina, meses=meses),
             tipo="codigoPdm", codigo=str(pdm)))
         res = d.get("resultado") or []
@@ -345,7 +393,7 @@ def conferir_catmat(catalogo, descricao_item):
     A descrição oficial do CATMAT casa com o item pedido?
     (ok, descricao_oficial). ok=None quando o CATMAT não existe no catálogo.
     """
-    d = _get(END_ITENS_CATALOGO, {"pagina": 1, "tamanhoPagina": 10, "codigoItem": catalogo})
+    d = _obter(END_ITENS_CATALOGO, {"pagina": 1, "tamanhoPagina": 10, "codigoItem": catalogo})
     res = d.get("resultado") or []
     if not res:
         return None, ""
@@ -447,12 +495,12 @@ def coletar_contratacoes(catalogo, servico=False, estado=None, meses=12, uasg=No
     fontes = []
     for janela in _janelas_contratacoes(meses):
         for pagina in range(1, max_paginas + 1):
-            d = _get(ENDPOINT_CONTRATACOES,
-                     _params_contratacoes(catalogo, servico, pagina=pagina, meses=meses,
-                                          uasg=uasg, uf=estado, janela=janela))
+            d = _obter(ENDPOINT_CONTRATACOES,
+                       _params_contratacoes(catalogo, servico, pagina=pagina, meses=meses,
+                                            uasg=uasg, uf=estado, janela=janela))
             if d.get("_err"):
-                print(f"  ! erro contratações catalogo={catalogo}: {d['_err']} "
-                      f"{d.get('_msg','')}", file=sys.stderr)
+                _registrar_falha(f"contratações catalogo={catalogo}: {d['_err']} "
+                                 f"{d.get('_msg','')}".strip())
                 return fontes
             res = d.get("resultado") or []
             fontes += [f for f in (_normalizar_contratacao(i) for i in res) if f]

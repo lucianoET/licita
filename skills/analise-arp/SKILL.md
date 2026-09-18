@@ -56,6 +56,22 @@ python3 scripts/arp_abertos.py --uasg 744030 --ano 2024 --json execucao.json
 Junta `modulo-arp/2_consultarARPItem` (valor, fornecedor, qtd homologada) com
 `modulo-arp/4_consultarEmpenhosSaldoItem` (empenho/saldo real) por (ata, item). Saldo = registrada − empenhada.
 
+### Adesões (caronas) por item
+
+```bash
+python3 scripts/arp_abertos.py --uasg 744030 --ano 2024 --adesoes --json execucao.json
+# → qtd_aderida, valor_aderido, pct_aderido e alertas por item
+```
+
+Acrescenta `modulo-arp/5_consultarAdesoesItem` (uma consulta por item) e confere os limites da
+**Lei 14.133/2021, art. 86**: §4º até **50%** do quantitativo registrado por órgão aderente e
+§5º até o **dobro (200%)** no total. Estouro vira alerta em `alertas_adesao`.
+
+> **Coleta incompleta.** O Dados Abertos limita rajadas (HTTP 429). O script repete respeitando a
+> espera anunciada; se mesmo assim faltar página, imprime **COLETA INCOMPLETA**, lista as falhas e
+> grava `coleta_incompleta: true` no JSON. Nesse caso os totais **não** são a execução real — repita
+> a coleta antes de usar os números em qualquer relatório ou justificativa.
+
 ---
 
 ## Fluxo Principal

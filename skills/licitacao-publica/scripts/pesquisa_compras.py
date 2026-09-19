@@ -247,19 +247,25 @@ def _catmat_inteiro(item):
     CATMAT como inteiro, ou None quando a coluna está vazia.
 
     A planilha devolve o código com casa decimal quando a célula é numérica
-    ("150413.0"): é a mesma grafia do mesmo código e converte-se. Fração de
-    verdade ou texto é dado corrompido, e para o item nomeando-o — o ValueError
-    nu do int() não diria qual linha do MCP consertar nem qual valor derrubou
-    o ciclo.
+    ("150413.0"): é a mesma grafia do mesmo código e converte-se — inclusive na
+    notação exponencial ("1.5e5"), que é o mesmo inteiro escrito de outro jeito.
+    Fração de verdade, texto, zero e negativo são dado corrompido, e param o
+    item nomeando-o: o contrato aceita 0 e -5 calado, e o ValueError nu do int()
+    não diria qual linha do MCP consertar nem qual valor derrubou o ciclo.
+
+    Célula vazia devolve None — item sem CATMAT é lícito, e a pesquisa sugere um
+    depois. Só não se confunde célula vazia com o zero escrito nela: `0` e "0"
+    são o mesmo código inválido, e nenhum dos dois é ausência.
     """
-    bruto = str(item.get("catmat") or "").strip()
+    bruto = item.get("catmat")
+    bruto = "" if bruto is None else str(bruto).strip()
     if not bruto:
         return None
     try:
         numero = float(bruto)
     except ValueError:
         numero = None
-    if numero is None or not numero.is_integer():
+    if numero is None or not numero.is_integer() or numero <= 0:
         raise ValueError("item %s com CATMAT inválido (%s): não dá para cotar"
                          % (item.get("num"), bruto))
     return int(numero)
@@ -277,9 +283,15 @@ def corpo_do_item(item):
     coluna), mas esta função é pública e é o último ponto antes do POST.
 
     A quantidade e a unidade são as otimizadas quando existem — o item foi
-    convertido para embalagem e a cotação tem que refletir isso.
+    convertido para embalagem e a cotação tem que refletir isso. Faltando as
+    duas unidades vale "UN", e isso não é inventar dado como seria inventar
+    quantidade: `validar_mcp` trata unidade ausente como AVISO, não como ERRO,
+    então um MCP legitimamente aprovado chega aqui sem ela, e recusá-lo no
+    último passo antes do POST reprovaria o que o usuário aprovou de propósito.
+    "UN" é a leitura convencional de uma contagem nua e não muda o quanto se
+    compra; quantidade ausente muda, e por isso aquela para o item.
     """
-    descricao = item.get("desc_tr")
+    descricao = (item.get("desc_tr") or "").strip()
     if not descricao:
         raise ValueError("item %s sem descrição (TR): não dá para cotar"
                          % item.get("num"))
@@ -299,8 +311,24 @@ def corpos_dos_itens(itens):
     A lista inteira do MCP, na ordem do número do item — o POST recebe um
     array. Item que não monta derruba a lista toda antes de qualquer escrita:
     meia cotação é pior que nenhuma.
+
+    Cada corpo passa pelo contrato aqui, e não no POST: aqui ainda se sabe de
+    qual item veio a reclamação, enquanto lá só há um array e o mapeamento de
+    volta para a linha do MCP se perde. Hoje `_corta` já limita todo campo de
+    texto que o schema limita, então esta conferência não deveria reprovar
+    nada — ela existe para o dia em que alguém acrescentar um campo sem corte,
+    mudar um limite ou trocar o contrato versionado: não é peso morto, é o que
+    transforma "conferido nos testes" em conferido antes de sair.
     """
-    return [corpo_do_item(i) for i in sorted(itens, key=lambda i: i["num"])]
+    corpos = []
+    for item in sorted(itens, key=lambda i: i["num"]):
+        corpo = corpo_do_item(item)
+        problemas = cs.conferir_corpo("NovoItemCotacaoCommand", corpo)
+        if problemas:
+            raise ValueError("item %s reprovado pelo contrato: %s"
+                             % (item.get("num"), "; ".join(problemas)))
+        corpos.append(corpo)
+    return corpos
 
 
 # ---------------------------------------------------------------- composição

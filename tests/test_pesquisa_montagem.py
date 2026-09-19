@@ -14,7 +14,7 @@ import pesquisa_compras as pc
 def _item(**extra):
     base = {"num": 1, "desc_pedido": "parafuso do anúncio",
             "desc_tr": "Parafuso sextavado M6 x 40 mm, aço inox A2",
-            "un": "UN", "qtd": 250, "un_otm": "CX", "qtd_otm": 3,
+            "un": "PC", "qtd": 250, "un_otm": "CX", "qtd_otm": 3,
             "preco_web": 1.25, "loja": "Ferragens XYZ",
             "link": "https://loja.com/parafuso", "data_web": "18/09/2026",
             "catmat": "150413", "alvo": 1.63}
@@ -61,9 +61,24 @@ def test_quantidade_e_unidade_sao_as_otimizadas():
 
 
 def test_sem_otimizacao_valem_unidade_e_quantidade_do_pedido():
+    """
+    A unidade do pedido tem que ser lida de verdade: com "UN" na fixture, este
+    teste passava também se a coluna fosse ignorada e valesse só o padrão.
+    """
     corpo = pc.corpo_do_item(_item(un_otm=None, qtd_otm=None))
     assert corpo["quantidade"] == 250
+    assert corpo["siglaUnidadeFornecimento"] == "PC"
+
+
+def test_sem_unidade_nenhuma_vale_o_padrao_un():
+    """
+    Unidade ausente é AVISO em validar_mcp, não ERRO: um MCP aprovado chega
+    assim de propósito, e recusá-lo aqui reprovaria o que o usuário carimbou.
+    Ao contrário da quantidade, "UN" não muda o quanto se compra.
+    """
+    corpo = pc.corpo_do_item(_item(un_otm=None, un=None))
     assert corpo["siglaUnidadeFornecimento"] == "UN"
+    assert corpo["nomeUnidadeFornecimento"] == "UN"
 
 
 def test_catmat_do_mcp_vai_como_inteiro():
@@ -165,3 +180,53 @@ def test_quantidade_nao_numerica_e_erro_nomeando_o_item_e_a_coluna():
 def test_quantidade_so_com_espacos_cai_para_a_do_pedido():
     """Célula com espaço em branco é célula vazia, não quantidade inválida."""
     assert pc.corpo_do_item(_item(qtd_otm="   "))["quantidade"] == 250
+
+
+def test_descricao_so_com_espacos_e_recusada():
+    """
+    "   " passa pelo `if not descricao` e o contrato aceita string em branco:
+    a cotação sairia com descrição vazia e ninguém seria avisado.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(desc_tr="   ", num=2))
+    assert "item 2" in str(e.value)
+
+
+def test_descricao_vai_sem_os_espacos_das_pontas():
+    """Espaço herdado da célula viraria parte do texto no registro oficial."""
+    corpo = pc.corpo_do_item(_item(desc_tr="  Parafuso M6  "))
+    assert corpo["descricao"] == "Parafuso M6"
+
+
+def test_catmat_zero_e_erro_nas_duas_grafias():
+    """Zero não é código; o contrato aceitaria os dois calado."""
+    for zero in ("0", 0):
+        with pytest.raises(ValueError) as e:
+            pc.corpo_do_item(_item(catmat=zero, num=3))
+        assert "item 3" in str(e.value)
+
+
+def test_catmat_negativo_e_erro_nomeando_o_item():
+    """Código negativo é dado corrompido, e o schema só exige que seja inteiro."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(catmat="-5", num=4))
+    assert "item 4" in str(e.value)
+    assert "-5" in str(e.value)
+
+
+def test_lista_reprova_item_que_o_contrato_recusa(monkeypatch):
+    """
+    A promessa é "conferidos antes de sair", não "conferidos nos testes".
+
+    O corte de `_corta` impede que a montagem produza campo longo demais, então
+    para ver a conferência agir é preciso levantar o limite do corte — que é
+    exatamente o cenário defendido: alguém mexe no corte, ou acrescenta campo
+    sem corte, e o contrato é o que segura. A reclamação tem que chegar colada
+    ao item, porque no POST só existe o array.
+    """
+    monkeypatch.setattr(pc, "MAX_DESCRICAO", 5000)
+    with pytest.raises(ValueError) as e:
+        pc.corpos_dos_itens([_item(num=1), _item(num=2, desc_tr="x" * 1200)])
+    assert "item 2" in str(e.value)
+    assert "descricao" in str(e.value)
+    assert "1000" in str(e.value)

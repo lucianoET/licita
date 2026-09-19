@@ -623,7 +623,7 @@ git commit -m "etapa 3: livro-razão da cotação, que é o que torna o ciclo re
 - Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
 - Test: `tests/test_pesquisa_montagem.py`
 
-Descrição e quantidade são recusadas com o mesmo rigor: a DESCRIÇÃO (TR) é a única que vai para a cotação — a do pedido é rastro da requisição e não serve de reserva —, e não existe quantidade padrão. Faltando qualquer uma das duas, ou vindo a quantidade zerada, negativa ou não numérica, o item para nomeando a linha do MCP, em vez de levar para um registro oficial de pesquisa de preços um texto ou um número que o usuário nunca aprovou.
+Descrição e quantidade são recusadas com o mesmo rigor: a DESCRIÇÃO (TR) é a única que vai para a cotação — a do pedido é rastro da requisição e não serve de reserva —, e não existe quantidade padrão. Faltando qualquer uma das duas, ou vindo a quantidade zerada, negativa ou não numérica, o item para nomeando a linha do MCP, em vez de levar para um registro oficial de pesquisa de preços um texto ou um número que o usuário nunca aprovou. A unidade é a exceção deliberada: `validar_mcp` a trata como AVISO, não como ERRO, então um MCP legitimamente aprovado chega sem ela e vale "UN" — que, ao contrário da quantidade, não muda o quanto se compra. O contrato confere cada corpo em `corpos_dos_itens`, antes de qualquer envio e ainda colado ao item que o gerou.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -646,7 +646,7 @@ import pesquisa_compras as pc
 def _item(**extra):
     base = {"num": 1, "desc_pedido": "parafuso do anúncio",
             "desc_tr": "Parafuso sextavado M6 x 40 mm, aço inox A2",
-            "un": "UN", "qtd": 250, "un_otm": "CX", "qtd_otm": 3,
+            "un": "PC", "qtd": 250, "un_otm": "CX", "qtd_otm": 3,
             "preco_web": 1.25, "loja": "Ferragens XYZ",
             "link": "https://loja.com/parafuso", "data_web": "18/09/2026",
             "catmat": "150413", "alvo": 1.63}
@@ -693,9 +693,24 @@ def test_quantidade_e_unidade_sao_as_otimizadas():
 
 
 def test_sem_otimizacao_valem_unidade_e_quantidade_do_pedido():
+    """
+    A unidade do pedido tem que ser lida de verdade: com "UN" na fixture, este
+    teste passava também se a coluna fosse ignorada e valesse só o padrão.
+    """
     corpo = pc.corpo_do_item(_item(un_otm=None, qtd_otm=None))
     assert corpo["quantidade"] == 250
+    assert corpo["siglaUnidadeFornecimento"] == "PC"
+
+
+def test_sem_unidade_nenhuma_vale_o_padrao_un():
+    """
+    Unidade ausente é AVISO em validar_mcp, não ERRO: um MCP aprovado chega
+    assim de propósito, e recusá-lo aqui reprovaria o que o usuário carimbou.
+    Ao contrário da quantidade, "UN" não muda o quanto se compra.
+    """
+    corpo = pc.corpo_do_item(_item(un_otm=None, un=None))
     assert corpo["siglaUnidadeFornecimento"] == "UN"
+    assert corpo["nomeUnidadeFornecimento"] == "UN"
 
 
 def test_catmat_do_mcp_vai_como_inteiro():
@@ -797,12 +812,62 @@ def test_quantidade_nao_numerica_e_erro_nomeando_o_item_e_a_coluna():
 def test_quantidade_so_com_espacos_cai_para_a_do_pedido():
     """Célula com espaço em branco é célula vazia, não quantidade inválida."""
     assert pc.corpo_do_item(_item(qtd_otm="   "))["quantidade"] == 250
+
+
+def test_descricao_so_com_espacos_e_recusada():
+    """
+    "   " passa pelo `if not descricao` e o contrato aceita string em branco:
+    a cotação sairia com descrição vazia e ninguém seria avisado.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(desc_tr="   ", num=2))
+    assert "item 2" in str(e.value)
+
+
+def test_descricao_vai_sem_os_espacos_das_pontas():
+    """Espaço herdado da célula viraria parte do texto no registro oficial."""
+    corpo = pc.corpo_do_item(_item(desc_tr="  Parafuso M6  "))
+    assert corpo["descricao"] == "Parafuso M6"
+
+
+def test_catmat_zero_e_erro_nas_duas_grafias():
+    """Zero não é código; o contrato aceitaria os dois calado."""
+    for zero in ("0", 0):
+        with pytest.raises(ValueError) as e:
+            pc.corpo_do_item(_item(catmat=zero, num=3))
+        assert "item 3" in str(e.value)
+
+
+def test_catmat_negativo_e_erro_nomeando_o_item():
+    """Código negativo é dado corrompido, e o schema só exige que seja inteiro."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(catmat="-5", num=4))
+    assert "item 4" in str(e.value)
+    assert "-5" in str(e.value)
+
+
+def test_lista_reprova_item_que_o_contrato_recusa(monkeypatch):
+    """
+    A promessa é "conferidos antes de sair", não "conferidos nos testes".
+
+    O corte de `_corta` impede que a montagem produza campo longo demais, então
+    para ver a conferência agir é preciso levantar o limite do corte — que é
+    exatamente o cenário defendido: alguém mexe no corte, ou acrescenta campo
+    sem corte, e o contrato é o que segura. A reclamação tem que chegar colada
+    ao item, porque no POST só existe o array.
+    """
+    monkeypatch.setattr(pc, "MAX_DESCRICAO", 5000)
+    with pytest.raises(ValueError) as e:
+        pc.corpos_dos_itens([_item(num=1), _item(num=2, desc_tr="x" * 1200)])
+    assert "item 2" in str(e.value)
+    assert "descricao" in str(e.value)
+    assert "1000" in str(e.value)
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
-Expected: 21 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_do_item'`
+Expected: 27 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_do_item'`
 
 - [ ] **Step 3: Write the implementation**
 
@@ -867,19 +932,25 @@ def _catmat_inteiro(item):
     CATMAT como inteiro, ou None quando a coluna está vazia.
 
     A planilha devolve o código com casa decimal quando a célula é numérica
-    ("150413.0"): é a mesma grafia do mesmo código e converte-se. Fração de
-    verdade ou texto é dado corrompido, e para o item nomeando-o — o ValueError
-    nu do int() não diria qual linha do MCP consertar nem qual valor derrubou
-    o ciclo.
+    ("150413.0"): é a mesma grafia do mesmo código e converte-se — inclusive na
+    notação exponencial ("1.5e5"), que é o mesmo inteiro escrito de outro jeito.
+    Fração de verdade, texto, zero e negativo são dado corrompido, e param o
+    item nomeando-o: o contrato aceita 0 e -5 calado, e o ValueError nu do int()
+    não diria qual linha do MCP consertar nem qual valor derrubou o ciclo.
+
+    Célula vazia devolve None — item sem CATMAT é lícito, e a pesquisa sugere um
+    depois. Só não se confunde célula vazia com o zero escrito nela: `0` e "0"
+    são o mesmo código inválido, e nenhum dos dois é ausência.
     """
-    bruto = str(item.get("catmat") or "").strip()
+    bruto = item.get("catmat")
+    bruto = "" if bruto is None else str(bruto).strip()
     if not bruto:
         return None
     try:
         numero = float(bruto)
     except ValueError:
         numero = None
-    if numero is None or not numero.is_integer():
+    if numero is None or not numero.is_integer() or numero <= 0:
         raise ValueError("item %s com CATMAT inválido (%s): não dá para cotar"
                          % (item.get("num"), bruto))
     return int(numero)
@@ -897,9 +968,15 @@ def corpo_do_item(item):
     coluna), mas esta função é pública e é o último ponto antes do POST.
 
     A quantidade e a unidade são as otimizadas quando existem — o item foi
-    convertido para embalagem e a cotação tem que refletir isso.
+    convertido para embalagem e a cotação tem que refletir isso. Faltando as
+    duas unidades vale "UN", e isso não é inventar dado como seria inventar
+    quantidade: `validar_mcp` trata unidade ausente como AVISO, não como ERRO,
+    então um MCP legitimamente aprovado chega aqui sem ela, e recusá-lo no
+    último passo antes do POST reprovaria o que o usuário aprovou de propósito.
+    "UN" é a leitura convencional de uma contagem nua e não muda o quanto se
+    compra; quantidade ausente muda, e por isso aquela para o item.
     """
-    descricao = item.get("desc_tr")
+    descricao = (item.get("desc_tr") or "").strip()
     if not descricao:
         raise ValueError("item %s sem descrição (TR): não dá para cotar"
                          % item.get("num"))
@@ -919,14 +996,30 @@ def corpos_dos_itens(itens):
     A lista inteira do MCP, na ordem do número do item — o POST recebe um
     array. Item que não monta derruba a lista toda antes de qualquer escrita:
     meia cotação é pior que nenhuma.
+
+    Cada corpo passa pelo contrato aqui, e não no POST: aqui ainda se sabe de
+    qual item veio a reclamação, enquanto lá só há um array e o mapeamento de
+    volta para a linha do MCP se perde. Hoje `_corta` já limita todo campo de
+    texto que o schema limita, então esta conferência não deveria reprovar
+    nada — ela existe para o dia em que alguém acrescentar um campo sem corte,
+    mudar um limite ou trocar o contrato versionado: não é peso morto, é o que
+    transforma "conferido nos testes" em conferido antes de sair.
     """
-    return [corpo_do_item(i) for i in sorted(itens, key=lambda i: i["num"])]
+    corpos = []
+    for item in sorted(itens, key=lambda i: i["num"]):
+        corpo = corpo_do_item(item)
+        problemas = cs.conferir_corpo("NovoItemCotacaoCommand", corpo)
+        if problemas:
+            raise ValueError("item %s reprovado pelo contrato: %s"
+                             % (item.get("num"), "; ".join(problemas)))
+        corpos.append(corpo)
+    return corpos
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
-Expected: 21 passed
+Expected: 27 passed
 
 - [ ] **Step 5: Verify by mutation**
 
@@ -935,14 +1028,20 @@ Uma de cada vez, desfazendo em seguida:
 | mutação | teste que tem que falhar |
 |---|---|
 | `descricao = item.get("desc_tr")` → `item.get("desc_tr") or item.get("desc_pedido")` | `test_sem_descricao_do_tr_o_pedido_nao_serve_de_reserva` |
+| tirar o `.strip()` da descrição | `test_descricao_so_com_espacos_e_recusada` e `test_descricao_vai_sem_os_espacos_das_pontas` |
 | `math.ceil` → `math.floor` | `test_quantidade_fracionada_vira_inteiro_para_cima` |
 | o `raise` de quantidade ausente → `escolhida = 1` | `test_item_sem_quantidade_nenhuma_e_erro_nomeando_o_item` |
 | `if valor > 0 and escolhida is None` → `if escolhida is None` | `test_quantidade_otimizada_zerada_cai_para_a_do_pedido` |
 | `if valor < 0` → `if valor < -1000` | `test_quantidade_negativa_e_recusada_nomeando_o_item` |
 | o `try/except` do `float(bruto)` → `valor = float(bruto)` nu | `test_quantidade_nao_numerica_e_erro_nomeando_o_item_e_a_coluna` |
 | `str(bruto).strip() == ""` → `bruto == ""` | `test_quantidade_so_com_espacos_cai_para_a_do_pedido` |
+| tirar `item.get("un")` da cascata da unidade | `test_sem_otimizacao_valem_unidade_e_quantidade_do_pedido` |
+| `or "UN"` → `or "XX"` | `test_sem_unidade_nenhuma_vale_o_padrao_un` |
 | `float(bruto)` → `float(int(bruto))` em `_catmat_inteiro` | `test_catmat_com_casa_decimal_da_planilha_vira_inteiro` |
+| tirar `or numero <= 0` | `test_catmat_zero_e_erro_nas_duas_grafias` e `test_catmat_negativo_e_erro_nomeando_o_item` |
+| as duas linhas do `bruto` → `bruto = str(item.get("catmat") or "").strip()` | `test_catmat_zero_e_erro_nas_duas_grafias` |
 | `if numero is None or not numero.is_integer()` → `if numero is None` | `test_catmat_fracionado_e_erro_nomeando_o_item` |
+| tirar a conferência do contrato de `corpos_dos_itens` | `test_lista_reprova_item_que_o_contrato_recusa` |
 
 - [ ] **Step 6: Commit**
 

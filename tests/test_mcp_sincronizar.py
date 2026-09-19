@@ -126,3 +126,118 @@ def test_sincronizar_duas_vezes_e_idempotente(mcp):
     mp.sincronizar_pesquisa(mcp, resultado)
     assert item(mcp, 1) == primeira
     assert primeira["mediana"] == 1.42 and primeira["catmat"] == "150413"
+
+
+# --------------------------------------------------------------- OBS da linha
+
+def _escrever(caminho, num, **celulas):
+    """Põe valores crus nas colunas da linha do item, como o usuário os veria."""
+    wb = openpyxl.load_workbook(caminho)
+    ws = wb["ITENS"]
+    linha = item(caminho, num)["linha"]
+    for chave, valor in celulas.items():
+        ws.cell(linha, mp.IDX[chave]).value = valor
+    wb.save(caminho)
+
+
+def test_item_cotado_perde_a_obs_de_que_nao_tinha_preco_de_mercado(mcp):
+    """
+    O item que tirou o preço-alvo da mediana do PNCP carrega a OBS "alvo pela
+    mediana de N contratação(ões) ..., sem preço de mercado". Cotado, ele passa
+    a ter preço oficial de pesquisa: a frase afirma aos autos o contrário do que
+    a própria linha mostra. Sai — é o mesmo rastro que
+    `_limpar_rastro_da_pesquisa` tira quando o usuário digita o preço de loja.
+
+    O resto da OBS fica: a conversão de embalagem continua explicando a linha.
+    """
+    _escrever(mcp, 1, obs="conversão: 250 un = 25 cx | " + mp._obs_mediana(3),
+              status=mp.STATUS_ALVO_PESQUISA)
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42}})
+    depois = item(mcp, 1)
+    assert depois["status"] == mp.STATUS_COTADO
+    assert "sem preço de mercado" not in depois["obs"]
+    assert "conversão: 250 un = 25 cx" in depois["obs"]
+
+
+def test_item_ainda_sem_mediana_mantem_a_obs_da_pesquisa(mcp):
+    """
+    Sem mediana oficial a frase continua verdadeira: o item segue sem preço de
+    mercado, e é ela que explica de onde veio o preço-alvo da linha. Apagá-la
+    aqui esconderia a origem do único preço que o item tem.
+    """
+    _escrever(mcp, 1, obs=mp._obs_mediana(3), status=mp.STATUS_ALVO_PESQUISA)
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": None, "mediana": None}})
+    depois = item(mcp, 1)
+    assert depois["status"] == mp.STATUS_PENDENTE
+    assert "sem preço de mercado" in depois["obs"]
+
+
+def test_obs_da_cotacao_nao_apaga_o_que_ja_estava_na_linha(mcp):
+    """
+    A OBS não é da pesquisa de preços: carrega a conversão de embalagem e a
+    referência do catálogo, que a cotação não tem por que reescrever. Sobrescrever
+    a célula apagaria a justificativa de 250 un → 25 cx, que vai ao TR.
+    """
+    _escrever(mcp, 1, obs="conversão: 250 un = 25 cx")
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": None, "mediana": None,
+                                      "obs": "nenhum CATMAT deu preço na faixa"}})
+    depois = item(mcp, 1)
+    assert "conversão: 250 un = 25 cx" in depois["obs"]
+    assert "faixa" in depois["obs"]
+
+
+def test_a_nota_da_rodada_anterior_da_lugar_a_desta(mcp):
+    """
+    O ciclo é reentrante e repete os itens que já cotou. A nota da cotação é
+    substituída, não somada: acumulada, a mesma linha iria aos autos dizendo
+    duas coisas diferentes sobre a mesma rodada.
+    """
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": None, "mediana": None,
+                                      "obs": "nenhum CATMAT deu preço na faixa"}})
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42,
+                                      "obs": "composição com 2 fontes"}})
+    depois = item(mcp, 1)
+    assert "faixa" not in depois["obs"]
+    assert "composição com 2 fontes" in depois["obs"]
+
+
+def test_a_volta_da_cotacao_nao_desaprova_o_mcp(mcp):
+    """
+    O ciclo é reentrante: o --continuar relê o MCP, confere a aprovação e compara
+    a assinatura com a gravada no razão. Se a escrita de volta mexesse em coluna
+    assinada, a própria sincronização derrubaria a aprovação — e a retomada
+    pararia com "o MCP foi alterado", com a cotação já aberta no Compras.gov e
+    sem caminho de volta pelo script.
+
+    Os dublês do ciclo não pegam isso: quem responde pela assinatura lá é um
+    dublê. Aqui a planilha é de verdade.
+    """
+    wb = openpyxl.load_workbook(mcp)
+    ws = wb["ITENS"]
+    for linha, i in mp._linhas_de_itens(ws):
+        ws.cell(linha, mp.IDX["preco_web"]).value = 1.25
+        ws.cell(linha, mp.IDX["loja"]).value = "XYZ"
+        ws.cell(linha, mp.IDX["link"]).value = "https://loja.com/%s" % i["num"]
+    wb.save(mcp)
+    mp.aprovar(mcp)
+    antes = mp.assinatura_itens(mp.ler_mcp(mcp)["itens"])
+
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42,
+                                      "obs": "composição com 2 fontes"}})
+
+    depois = mp.ler_mcp(mcp)
+    assert mp.conferir_aprovacao(depois) == (True, "")
+    assert mp.assinatura_itens(depois["itens"]) == antes
+
+
+def test_a_justificativa_da_conversao_sobrevive_a_cotacao(mcp):
+    """
+    A OBS de um item convertido carrega a conta de 10 un → 1 CX, que vai ao TR
+    justificar a quantidade comprada. Sobrescrever a célula com a nota da
+    cotação apagaria essa justificativa de dentro dos autos.
+    """
+    antes = item(mcp, 1)["obs"]
+    assert antes and "un" in antes, "fixture inútil: o item nasceu sem OBS"
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42,
+                                      "obs": "composição com 2 fontes"}})
+    assert antes in item(mcp, 1)["obs"]

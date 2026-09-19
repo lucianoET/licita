@@ -390,6 +390,44 @@ def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
     return caminho
 
 
+PREFIXO_OBS_COTACAO = "cotação:"
+
+
+def _obs_sem_cotacao(obs):
+    """OBS sem a nota escrita por uma rodada da cotação; o resto é preservado."""
+    if not obs:
+        return obs
+    partes = [p for p in obs.split(" | ")
+              if not p.strip().startswith(PREFIXO_OBS_COTACAO)]
+    return " | ".join(partes) or None
+
+
+def _obs_da_cotacao(obs_atual, nota, cotado):
+    """
+    A OBS da linha depois de a cotação oficial responder por ela.
+
+    Recompõe em vez de sobrescrever: a OBS também carrega a conversão de
+    embalagem — é ela que justifica 250 un → 25 cx no TR — e a referência do
+    catálogo local, que a pesquisa de preços não tem por que apagar.
+
+    Recompõe a partir da linha limpa, tirando a nota da rodada anterior antes de
+    pôr a desta: o ciclo é reentrante e repete os itens que já cotou, e nota que
+    se somasse iria aos autos repetida ou, pior, contando duas histórias sobre a
+    mesma cotação.
+
+    Item COTADO perde a frase "alvo pela mediana de ..., sem preço de mercado":
+    ela descreve um item sem preço de mercado, e o item acabou de ganhar preço
+    de pesquisa oficial. É o mesmo rastro que `_limpar_rastro_da_pesquisa` tira
+    quando o usuário digita o preço de loja. Sem mediana a frase continua
+    verdadeira e fica: é ela que explica de onde veio o preço-alvo da linha.
+    """
+    base = _obs_sem_cotacao(obs_atual)
+    if cotado:
+        base = _obs_sem_mediana(base)
+    marcada = "%s %s" % (PREFIXO_OBS_COTACAO, nota) if nota else None
+    return " | ".join(p for p in (base, marcada) if p) or None
+
+
 def sincronizar_pesquisa(caminho, resultados):
     """
     A volta do ciclo: grava no MCP o CATMAT e a mediana da cotação oficial.
@@ -410,17 +448,20 @@ def sincronizar_pesquisa(caminho, resultados):
 
     A descrição NUNCA é tocada: o CATMAT da pesquisa não reescreve o texto do
     usuário. Δ% continua fórmula viva — gravar o valor calculado congelaria a
-    planilha.
+    planilha, e é ela que mostra a distância entre a mediana e o preço-alvo (a
+    OBS não repete esse número: só diz o que a planilha não calcula).
+
+    A OBS é recomposta por `_obs_da_cotacao`, e não sobrescrita.
     """
     wb = load_workbook(caminho)
     ws = wb["ITENS"]
-    por_num = {item["num"]: linha for linha, item in _linhas_de_itens(ws)}
+    por_num = {item["num"]: (linha, item) for linha, item in _linhas_de_itens(ws)}
     desconhecidos = [n for n in resultados if n not in por_num]
     if desconhecidos:
         raise ValueError("MCP não tem o item %s: a cotação e a planilha "
                          "divergiram" % ", ".join(str(n) for n in desconhecidos))
     for num, r in resultados.items():
-        linha = por_num[num]
+        linha, atual = por_num[num]
         catmat = r.get("catmat")
         if catmat:
             _cel(ws, linha, IDX["catmat"], str(catmat))
@@ -431,8 +472,12 @@ def sincronizar_pesquisa(caminho, resultados):
         else:
             _cel(ws, linha, IDX["mediana"], round(float(mediana), 2), fmt=FMT_R)
             _cel(ws, linha, IDX["status"], STATUS_COTADO)
-        if r.get("obs"):
-            _cel(ws, linha, IDX["obs"], r["obs"])
+        obs = _obs_da_cotacao(atual["obs"], r.get("obs"), mediana is not None)
+        if obs != atual["obs"]:
+            if obs is None:
+                _apagar(ws, linha, IDX["obs"])
+            else:
+                _cel(ws, linha, IDX["obs"], obs)
     _salvar(wb, caminho)
     return caminho
 

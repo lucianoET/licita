@@ -1115,3 +1115,263 @@ def aplicar_composicao(sessao, razao, num, fontes, alvo):
                  etapa="composto")
     razao.salvar()
     return escolha
+
+
+# ---------------------------------------------------------------- ciclo
+
+METODO_MEDIANA = "MEDIANA"
+
+# s de token que um item precisa ter pela frente para ser começado.
+#
+# Um item custa hoje, no pior caso: até 4 candidatos de CATMAT × (1 PUT do
+# código + 1 POST da busca de compras + 1 GET das fontes, mais uma página) = 12;
+# 1 PUT por fonte que sai da composição ao trocar de candidato — sem teto, uma
+# busca traz dezenas; 1 POST da fonte manual; 1 PUT por fonte que muda de estado
+# na composição; e 2 PUTs para fixar o método e recalcular. O item típico fica
+# em torno de 10 chamadas e o ruim passa de 30 — o "até 6 chamadas" do plano é
+# de quando o candidato de CATMAT ainda não era testado no próprio item.
+#
+# 90 s é folga deliberadamente larga sobre os 600 s do token. Errar para mais
+# custa uma retomada a mais, que o razão resolve; errar para menos deixa meio
+# item no registro do governo, que só uma pessoa desfaz na tela.
+FOLGA_POR_ITEM = 90
+
+OBS_SEM_CATMAT = ("nenhum CATMAT candidato deu preço na faixa do preço-alvo; "
+                  "resolver na tela")
+
+
+class McpNaoAprovado(Exception):
+    """O MCP não está aprovado — nada é escrito no sistema do governo."""
+
+
+class SessaoAcabando(Exception):
+    """
+    O token não dura mais um item. O razão está no disco e o que já foi cotado
+    já foi para o MCP: `resumo` traz o mesmo dicionário que uma execução
+    completa devolveria, para o chamador relatar o parcial.
+    """
+
+    def __init__(self, mensagem, resumo=None):
+        super().__init__(mensagem)
+        self.resumo = resumo
+
+
+def _lancar_fonte_manual(sessao, razao, item):
+    """
+    Lança o preço de internet do MCP como fonte do item e devolve essa fonte
+    para a composição (None quando não há fonte a lançar).
+
+    O corpo passa pelo contrato aqui: `corpo_da_fonte_manual` monta, não
+    confere, e `corpos_dos_itens` era a única montagem com essa guarda. Sem ela
+    um campo fora do contrato só apareceria como 400 do backend, sem dizer de
+    qual linha do MCP veio.
+
+    A fonte volta com `compoe=None` de propósito: o POST devolve só o id
+    (`ItemCotacaoFonteManualPersistidoRepresentation`) e o contrato não diz com
+    que estado de "Compor" a fonte nasce. None não casa com desejado nenhum, de
+    modo que `aplicar_composicao` AFIRMA o estado com uma chamada em vez de
+    supô-lo — é o preço do MCP, e é ele que a mediana oficial do item vai
+    refletir ou não.
+
+    Item sem preço de loja ou sem link não tem fonte manual a lançar, e isso não
+    é erro: a etapa avança para a retomada não tentar de novo, e o item se
+    compõe só com as compras que a busca trouxe.
+    """
+    num = item["num"]
+    if razao.concluiu(num, "manual"):
+        return None
+    try:
+        corpo = corpo_da_fonte_manual(item)
+    except ValueError:
+        razao.marcar(num, etapa="manual")
+        razao.salvar()
+        return None
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    if problemas:
+        raise ErroDoCompras("fonte manual do item %s reprovada pelo contrato: %s"
+                            % (num, "; ".join(problemas)))
+    id_item = razao.item(num)["id_item"]
+    r = sessao.post("/v1/itens-cotacao-fonte-manual/item-cotacao/%s" % id_item, corpo)
+    if not _ok(r):
+        raise _falhou("lançar a fonte manual do item %s" % num, r)
+    id_fonte = _id_da_resposta(r["corpo"], "idItemCotacaoFonteCriado")
+    if not id_fonte:
+        raise ErroDoCompras(
+            "a fonte manual do item %s entrou sem id na resposta (%r): sem ele "
+            "não dá para dizer se ela compõe a mediana" % (num, r["corpo"]))
+    razao.marcar(num, id_fonte_manual=id_fonte, etapa="manual")
+    razao.salvar()
+    return {"id": id_fonte, "preco": corpo["precoUnitario"], "compoe": None}
+
+
+def _fontes_para_compor(sessao, razao, num):
+    """
+    As fontes que entram na conta da mediana, relidas do sistema.
+
+    Serve a retomada de um item que já passou da busca: `buscar_fontes_do_item`
+    não pode rodar de novo, e é o sistema quem sabe quais fontes são do
+    candidato aceito — depois da busca, as que compõem são exatamente elas
+    (todas as outras foram desligadas ali). A fonte manual entra mesmo desligada,
+    por id: ela é o preço do MCP, e quem decide se fica dentro ou fora é a
+    composição desta etapa, não o estado em que a retomada a encontrou.
+    """
+    estado = razao.item(num)
+    manual = estado.get("id_fonte_manual")
+    return [f for f in fontes_do_item(sessao, estado["id_item"])
+            if f["compoe"] or (manual is not None and f["id"] == manual)]
+
+
+def _definir_metodo(sessao, razao, num):
+    """
+    Fixa a MEDIANA como método do item e manda recalcular a consolidação.
+
+    Nenhuma das duas rotas declara `requestBody` no contrato: o PUT vai sem
+    corpo. O recálculo é o que põe o número na tela de quem vai revisar o
+    rascunho, e por isso a falha dele também para o ciclo — a etapa não avança,
+    e a retomada refaz os dois PUTs, que são idempotentes.
+    """
+    id_item = razao.item(num)["id_item"]
+    r = sessao.put("/v1/itens-cotacao/%s/metodo/%s" % (id_item, METODO_MEDIANA), None)
+    if not _ok(r):
+        raise _falhou("definir o método do item %s" % num, r)
+    r = sessao.put("/v1/itens-cotacao/recalculo/%s" % id_item, None)
+    if not _ok(r):
+        raise _falhou("recalcular o item %s" % num, r)
+    razao.marcar(num, etapa="pronto")
+    razao.salvar()
+
+
+def _encerrar_sem_catmat(razao, num):
+    """
+    Nenhum candidato serviu: o item está resolvido para o ciclo e pendente para
+    uma pessoa. Marcar pronto é o que impede o --continuar de gastar de novo,
+    em toda execução, as até 12 chamadas de uma busca cuja resposta já se sabe.
+    """
+    razao.marcar(num, etapa="pronto")
+    razao.salvar()
+
+
+def _processar_item(sessao, razao, item, filtro, sugerir):
+    """
+    Um item, do CATMAT ao método, retomável em qualquer ponto.
+
+    Cada etapa é guardada pelo razão porque nenhuma delas é idempotente sozinha:
+    `buscar_fontes_do_item`, repetida, testa os candidatos outra vez e trata as
+    fontes já aceitas como sobra de tentativa anterior, desligando-as;
+    `aplicar_composicao`, repetida sobre a composição já reduzida, cortaria mais
+    fontes ainda, porque a lista que ela recebe passaria a ser só o que ficou
+    dentro.
+    """
+    num = item["num"]
+    if not razao.concluiu(num, "composto"):
+        if razao.concluiu(num, "fontes"):
+            if razao.item(num)["catmat"] is None:
+                return _encerrar_sem_catmat(razao, num)
+            fontes = _fontes_para_compor(sessao, razao, num)
+        else:
+            fontes = buscar_fontes_do_item(sessao, razao, item, filtro, sugerir)
+            if not fontes:
+                return _encerrar_sem_catmat(razao, num)
+        manual = _lancar_fonte_manual(sessao, razao, item)
+        if manual is not None:
+            fontes = fontes + [manual]
+        aplicar_composicao(sessao, razao, num, fontes, item.get("alvo"))
+    _definir_metodo(sessao, razao, num)
+
+
+def _resultado_do_item(estado):
+    """
+    O que vai para a planilha e para o relatório, lido SÓ do razão.
+
+    Ler do razão, e não do que esta execução calculou, é o que faz a retomada
+    sincronizar o MCP inteiro: o item pronto numa execução anterior não é
+    reprocessado e mesmo assim precisa chegar à planilha. Sincronizar só o que
+    esta execução tocou deixaria sem mediana, no MCP, tudo o que foi cotado
+    antes da queda.
+
+    A OBS diz o que a planilha não calcula. A distância entre a mediana e o
+    preço-alvo já é a coluna Δ%, então ela só vira texto quando estoura a
+    tolerância — aí a frase é a conclusão, não a repetição do número. E `aviso`
+    sozinho não serve de alarme: `escolher_composicao` só o preenche ao descer a
+    2 fontes, enquanto o item cujos preços não alcançam o alvo volta com a
+    composição inteira, sem aviso nenhum e com `delta_pct` grande.
+    """
+    catmat = estado.get("catmat")
+    mediana = estado.get("mediana")
+    delta = estado.get("delta_pct")
+    notas = []
+    if catmat is None:
+        notas.append(OBS_SEM_CATMAT)
+        no_sistema = estado.get("catmat_no_sistema")
+        if no_sistema:
+            notas.append("o item ficou com o CATMAT %s no Compras.gov" % no_sistema)
+    elif mediana is None:
+        notas.append("CATMAT %s aceito, mas a composição não foi aplicada; "
+                     "resolver na tela" % catmat)
+    else:
+        if estado.get("aviso"):
+            notas.append(estado["aviso"])
+        if delta is not None and abs(delta) > TOLERANCIA_ALVO * 100:
+            notas.append("mediana fora da tolerância do preço-alvo (%+.1f%%)" % delta)
+    return {"catmat": catmat, "mediana": mediana, "delta_pct": delta,
+            "obs": "; ".join(notas) or None}
+
+
+def rodar_ciclo(sessao, caminho_mcp, filtro=None, sugerir=None):
+    """
+    O ciclo inteiro, retomável: MCP aprovado → cotação no Compras.gov → MCP.
+
+    Devolve o resumo. Levanta SessaoAcabando quando o token não dá para mais um
+    item — e só DEPOIS de sincronizar o que já foi cotado: a interrupção é o
+    caso normal (600 s, sem renovação), e adiar a escrita para o fim feliz faria
+    o usuário recapturar o token sem sinal nenhum de progresso na planilha.
+
+    Nada é escrito no Compras.gov com o MCP fora de aprovação, e a pergunta vem
+    antes da primeira requisição: cotação aberta a partir de MCP não aprovado é
+    registro oficial que ninguém autorizou, e este script não a desfaz.
+
+    Erro de verdade (ErroDoCompras, McpAlterado) sobe sem sincronizar: ali o
+    estado do sistema do governo ficou em dúvida, e a planilha não deve afirmar
+    nada sobre ele antes de a dúvida ser resolvida. Nada se perde — o razão
+    guarda o que ficou pronto, e a execução seguinte o leva ao MCP.
+
+    Concluir a cotação continua sendo ato do usuário, na tela. O ciclo para no
+    rascunho pronto.
+    """
+    dados = mp.ler_mcp(caminho_mcp)
+    ok, motivo = mp.conferir_aprovacao(dados)
+    if not ok:
+        raise McpNaoAprovado("o MCP %s não está em condição de virar cotação: %s"
+                             % (caminho_mcp, motivo))
+
+    razao = Razao.abrir(caminho_mcp, mp.assinatura_itens(dados["itens"]))
+    criar_cotacao(sessao, razao, dados["processo"])
+    lancar_itens(sessao, razao, dados["itens"])
+
+    resultados = {}
+    parou_em = None
+    for item in sorted(dados["itens"], key=lambda i: i["num"]):
+        num = item["num"]
+        if not razao.concluiu(num, "pronto"):
+            if parou_em is None and not sessao.valida(folga=FOLGA_POR_ITEM):
+                parou_em = num
+            if parou_em is not None:
+                continue      # o que não coube fica para o --continuar
+            _processar_item(sessao, razao, item, filtro or {}, sugerir)
+        # o laço varre a lista inteira mesmo depois de parar: o item pronto por
+        # uma execução anterior não é reprocessado e ainda assim tem que chegar
+        # à planilha, venha ele antes ou depois do ponto em que o token acabou
+        resultados[num] = _resultado_do_item(razao.item(num))
+    razao.salvar()
+
+    resumo = {"id_cotacao": razao.dados["id_cotacao"], "itens": resultados,
+              "razao": str(razao.caminho), "parou_em": parou_em}
+    if resultados:
+        mp.sincronizar_pesquisa(caminho_mcp, resultados)
+    if parou_em is not None:
+        raise SessaoAcabando(
+            "o token não dura mais um item: o ciclo parou antes do item %s. O "
+            "que já foi cotado está no MCP e no razão %s. Rode "
+            "compras_sessao.py --capturar e depois --continuar"
+            % (parou_em, razao.caminho), resumo)
+    return resumo

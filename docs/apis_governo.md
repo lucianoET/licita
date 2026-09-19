@@ -225,7 +225,9 @@ E como a cotação pode não estar vazia quando o ciclo começa (o usuário as m
 deste ciclo e não pode ser reclamado.
 
 `NovaCotacaoManualCommand` — é por aqui que o **preço de internet do MCP**
-entra como fonte (IN 65/2021 art. 5º, IV — sítios eletrônicos especializados):
+entra como fonte (IN 65/2021 art. 5º, **III** — sítios eletrônicos
+especializados; o IV é a pesquisa direta com fornecedores, e a tabela
+letra→inciso mais abaixo, lida do próprio frontend, põe `S` no III):
 
 ```
 *nome<=150 · marca<=80 · *quantidade · *precoUnitario · *dataCotacao
@@ -233,6 +235,22 @@ entra como fonte (IN 65/2021 art. 5º, IV — sítios eletrônicos especializado
 informacoesAdicionais<=500 · niFornecedor<=36 · dataValidadeCotacao · contato<=80
 *fonte enum B|C|A|F|M|O|S|T
 ```
+
+**A resposta do POST da fonte manual traz o id noutra chave.** É
+`ItemCotacaoFonteManualPersistidoRepresentation`, cuja única propriedade é
+`idItemCotacaoFonteCriado` — e não `idItemCotacaoFonte`, o nome que as
+*leituras* (`ItemCotacaoFonteRepresentation`) usam para o mesmo número. Lendo a
+chave das leituras, o id volta nulo e a fonte recém-criada fica sem endereço
+para o `PUT` do "Compor". E a resposta **não diz se ela já compõe a
+consolidação**: `pesquisa_compras._lancar_fonte_manual` devolve a fonte com
+`compoe=None` justamente para que a composição afirme esse estado com uma
+chamada, em vez de supô-lo — o preço do MCP entrando ou não na mediana é a
+diferença entre o razão e a cotação contarem a mesma história.
+
+`PUT /v1/itens-cotacao/{idItem}/metodo/{MEDIANA}` e
+`PUT /v1/itens-cotacao/recalculo/{idItem}` **não declaram `requestBody`**: vão
+sem corpo. É o contrário da troca de CATMAT, que exige corpo (`required: true`)
+e recebe o array vazio de `BuscaItemCatalogoUnidadeCommand`.
 
 `FiltroPesquisaComprasDTO` — a pesquisa de compras homologadas do item:
 
@@ -345,3 +363,10 @@ não compatível · 6 Item diferente do edital · 7 Outros. A tela limita a just
 ### Resta confirmar em execução
 
 - Se `PUT /v1/itens-cotacao/{id}/{catmat}/{tipo}` zera as fontes já buscadas.
+- Com que estado de "Compor" nasce a fonte manual. O ciclo não depende disso —
+  afirma o estado com um `PUT` —, mas saber a resposta poupa uma chamada por
+  item dentro da janela de 10 min do token.
+- Se um `POST` de fonte manual que responde 5xx pode ter gravado a fonte assim
+  mesmo. Nesse caso a retomada relê as fontes do item e o preço duplicado entra
+  na composição: aparece no rascunho que o usuário revisa, mas puxa a mediana.
+  Hoje não há recuperação para isso, só a revisão na tela.

@@ -41,7 +41,9 @@ class SessaoFalsa:
         return self._segundos
 
     def valida(self, folga=30):
-        return self._segundos > folga
+        # lê a propriedade, como a Sessao real: é o que permite a um dublê
+        # derivado fazer o token vencer no meio da execução
+        return self.segundos > folga
 
     def pedir(self, caminho, metodo="GET", params=None, corpo=None, base=None):
         self.chamadas.append((metodo, caminho, corpo))
@@ -917,3 +919,410 @@ def test_falha_ao_desligar_fonte_para_o_ciclo(tmp_path):
         pc.aplicar_composicao(sessao, razao, 1, _fontes_da_composicao(), alvo=1.6)
     assert "500" in str(e.value)
     assert not razao.concluiu(1, "composto")
+
+
+# ------------------------------------------------------------------ ciclo inteiro
+
+POST_MANUAL = "POST /v1/itens-cotacao-fonte-manual/item-cotacao/"
+
+
+def _manual(id_fonte):
+    """
+    O POST da fonte manual devolve `ItemCotacaoFonteManualPersistidoRepresentation`:
+    o id vem em `idItemCotacaoFonteCriado`, e não em `idItemCotacaoFonte` como
+    nas leituras.
+    """
+    return {"status": 201, "corpo": {"idItemCotacaoFonteCriado": id_fonte},
+            "erro": None}
+
+
+def _sugere(descricao):
+    """
+    O conftest deixa `sugerir_catmat` mudo. Sem candidato nenhum o item 2, que
+    chega do MCP sem CATMAT, nem sairia da busca — e o ciclo seria exercitado
+    com um item só.
+    """
+    return ["222222"]
+
+
+class McpFalso:
+    """
+    Dublê do módulo mcp_processo: o ciclo não depende de planilha nenhuma.
+
+    Só tem o que `rodar_ciclo` chama. Método a mais aqui é método que o dublê
+    afirma existir sem ninguém exercitar.
+    """
+
+    def __init__(self, itens=None, aprovado=True):
+        self.dados = {"processo": {"objeto": "carpintaria", "nup": "63000.1/2026",
+                                   "status": "APROVADO"},
+                      "itens": _itens() if itens is None else itens}
+        self.aprovado = aprovado
+        self.sincronizado = None
+        self.sincronizacoes = 0
+
+    def ler_mcp(self, caminho):
+        return self.dados
+
+    def conferir_aprovacao(self, dados):
+        return (True, "") if self.aprovado else (False, "o MCP ainda não foi aprovado")
+
+    def assinatura_itens(self, itens):
+        return "assin-fixa"
+
+    def sincronizar_pesquisa(self, caminho, resultados):
+        self.sincronizado = resultados
+        self.sincronizacoes += 1
+        return caminho
+
+
+@pytest.fixture
+def mcp_falso(monkeypatch):
+    falso = McpFalso()
+    monkeypatch.setattr(pc, "mp", falso)
+    return falso
+
+
+FONTES_DO_ITEM_1 = _linhas_fonte(1.5, 1.6, 1.7)
+FONTES_DO_ITEM_2 = _linhas_fonte(0.9, 1.0, 1.1, inicio=910)
+
+
+def _respostas_do_ciclo(so_o_item_2=False):
+    """
+    Os dois itens do MCP, com fontes próprias: a lista de respostas do GET das
+    fontes é servida uma por chamada, e cada item lê a sua uma vez.
+
+    `so_o_item_2` monta a sessão de uma retomada em que o item 1 já está pronto
+    e nenhuma chamada é feita por ele — sem isso o item 2 receberia, nesta
+    execução, as respostas que na anterior foram do item 1.
+    """
+    fontes = [_pagina_fontes(FONTES_DO_ITEM_2)] if so_o_item_2 else [
+        _pagina_fontes(FONTES_DO_ITEM_1), _pagina_fontes(FONTES_DO_ITEM_2)]
+    return {
+        "/v1/cotacoes": {"status": 201, "corpo": {"idCotacao": 777}, "erro": None},
+        POST_ITENS: ACEITO,
+        GET_ITENS: [VAZIA, _pagina([PARAFUSO, PORCA])],
+        GET_FONTES: fontes,
+        POST_MANUAL: [_manual(951)] if so_o_item_2 else [_manual(950), _manual(951)],
+    }
+
+
+def _sessao_do_ciclo(segundos=600, so_o_item_2=False):
+    return SessaoFalsa(_respostas_do_ciclo(so_o_item_2), segundos=segundos)
+
+
+class SessaoQueVence(SessaoFalsa):
+    """
+    Sessão cujo token vence no meio da execução: os segundos despencam assim
+    que a rota-gatilho é chamada. É o caso normal deste ciclo — 600 s de token,
+    sem rota de renovação.
+    """
+
+    def __init__(self, respostas, gatilho):
+        super().__init__(respostas, segundos=600)
+        self.gatilho = gatilho
+
+    @property
+    def segundos(self):
+        return 5 if any(self.gatilho in c[1] for c in self.chamadas) else self._segundos
+
+
+def _um_item(**troca):
+    """Um MCP de um item só, para os casos em que o segundo item só faz ruído."""
+    item = {"num": 1, "desc_tr": "Parafuso sextavado M6", "desc_pedido": "parafuso",
+            "un": "UN", "qtd": 10, "un_otm": None, "qtd_otm": None,
+            "preco_web": 0.80, "loja": "XYZ", "link": "https://l.com/1",
+            "data_web": "18/09/2026", "catmat": "150413", "alvo": 2.5}
+    item.update(troca)
+    return [item]
+
+
+def _sessao_de_um_item(linhas_de_fonte):
+    return SessaoFalsa({
+        "/v1/cotacoes": {"status": 201, "corpo": {"idCotacao": 777}, "erro": None},
+        POST_ITENS: ACEITO,
+        GET_ITENS: [VAZIA, _pagina([_na_cotacao(11, "Parafuso sextavado M6",
+                                                150413, 10)])],
+        GET_FONTES: _pagina_fontes(linhas_de_fonte),
+        POST_MANUAL: _manual(950),
+    })
+
+
+def test_ciclo_recusa_mcp_nao_aprovado(tmp_path, monkeypatch):
+    """
+    A aprovação é a primeira pergunta do ciclo, antes de qualquer requisição:
+    uma cotação aberta na conta do usuário a partir de um MCP não aprovado é
+    escrita num registro oficial que ninguém autorizou, e não há como desfazê-la
+    por aqui.
+    """
+    falso = McpFalso(aprovado=False)
+    monkeypatch.setattr(pc, "mp", falso)
+    sessao = _sessao_do_ciclo()
+    with pytest.raises(pc.McpNaoAprovado):
+        pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    assert sessao.chamadas == []
+    assert falso.sincronizado is None
+    assert not pc.caminho_do_razao(tmp_path / "MCP.xlsx").exists()
+
+
+def test_ciclo_completo_sincroniza_o_mcp(tmp_path, mcp_falso):
+    """
+    O ciclo inteiro: cria a cotação, lança os itens, acha CATMAT e fontes,
+    compõe e devolve mediana e CATMAT para a planilha. Sem a sincronização no
+    fim, tudo o que a pesquisa oficial produziu fica só no Compras.gov.
+    """
+    resumo = pc.rodar_ciclo(_sessao_do_ciclo(), str(tmp_path / "MCP.xlsx"),
+                            sugerir=_sugere)
+    assert resumo["id_cotacao"] == 777
+    assert set(mcp_falso.sincronizado) == {1, 2}
+    assert mcp_falso.sincronizado[1]["catmat"] == "150413"
+    assert mcp_falso.sincronizado[1]["mediana"] == 1.55
+    assert mcp_falso.sincronizado[2]["catmat"] == "222222"
+    assert mcp_falso.sincronizado[2]["mediana"] == 0.95
+    assert resumo["parou_em"] is None
+
+
+def test_metodo_mediana_e_definido_para_cada_item(tmp_path, mcp_falso):
+    """
+    Sem fixar o método, o item fica com o que o sistema escolher e a mediana do
+    razão deixa de ser a que a cotação mostra. O recálculo é o que faz o número
+    aparecer na tela de quem vai revisar o rascunho.
+    """
+    sessao = _sessao_do_ciclo()
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"), sugerir=_sugere)
+    assert [c[1] for c in sessao.chamadas if "/metodo/" in c[1]] == \
+        ["/v1/itens-cotacao/11/metodo/MEDIANA", "/v1/itens-cotacao/12/metodo/MEDIANA"]
+    assert [c[1] for c in sessao.chamadas if "/recalculo/" in c[1]] == \
+        ["/v1/itens-cotacao/recalculo/11", "/v1/itens-cotacao/recalculo/12"]
+    # nenhuma das duas rotas declara requestBody no contrato
+    assert all(c[2] is None for c in sessao.chamadas
+               if "/metodo/" in c[1] or "/recalculo/" in c[1])
+
+
+def test_fonte_manual_do_mcp_entra_na_conta_da_mediana(tmp_path, monkeypatch):
+    """
+    O preço de internet do MCP é fonte da pesquisa (IN SEGES/ME 65/2021 art. 5º
+    III) e o sistema o conta na consolidação do item. Deixá-lo fora da conta do
+    ciclo faria o razão gravar uma mediana que a cotação não tem — e é a do
+    razão que vai para o MCP aprovado como preço de referência do processo.
+
+    Com as duas fontes de compra (1,00 e 1,05) a mediana seria 1,025; com o
+    preço do MCP (0,80) ela é 1,00.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05))
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    manuais = [c for c in sessao.chamadas if "fonte-manual" in c[1]]
+    assert len(manuais) == 1
+    assert manuais[0][2]["precoUnitario"] == 0.80
+    assert manuais[0][2]["fonte"] == "S"
+    assert falso.sincronizado[1]["mediana"] == 1.0
+
+
+def test_fonte_manual_tem_o_estado_de_composicao_afirmado(tmp_path, monkeypatch):
+    """
+    O POST da fonte manual devolve só o id: o contrato não diz com que estado de
+    "Compor" ela nasce. Supor que já compõe e ficar calado deixaria a mediana do
+    razão diferente da do sistema justamente no preço que o MCP trouxe. O ciclo
+    afirma o estado com uma chamada, em vez de supô-lo.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05))
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    assert _ligadas(sessao) == ["950"]
+
+
+def test_fonte_manual_fora_do_contrato_para_antes_do_post(tmp_path, monkeypatch):
+    """
+    `corpos_dos_itens` confere cada item contra o contrato antes de enviá-lo; a
+    fonte manual não tinha guarda nenhuma. Sem ela, campo fora do contrato só
+    apareceria como 400 do backend, sem dizer de qual linha do MCP veio.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    real = pc.cs.conferir_corpo
+
+    def conferir(nome, corpo, *a, **k):
+        if nome == "NovaCotacaoManualCommand":
+            return ["referencia: campo obrigatório ausente"]
+        return real(nome, corpo, *a, **k)
+
+    monkeypatch.setattr(pc.cs, "conferir_corpo", conferir)
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05))
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    assert "item 1" in str(e.value) and "referencia" in str(e.value)
+    assert [c for c in sessao.chamadas if "fonte-manual" in c[1]] == []
+
+
+def test_item_sem_catmat_util_vai_pendente_com_o_codigo_que_ficou_no_sistema(
+        tmp_path, monkeypatch):
+    """
+    Nenhum candidato deu preço na faixa: o item volta sem mediana, para uma
+    pessoa resolver. E ele NÃO fica sem código no Compras.gov — fica com o
+    último que o backend aceitou, que não é o do MCP. Quem for revisar o
+    rascunho precisa ler isso na planilha, senão vai à tela procurar um item
+    que não está mais classificado como pensa.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    sessao = _sessao_de_um_item(_linhas_fonte(900.0))
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"), sugerir=_sugere)
+    resultado = falso.sincronizado[1]
+    assert resultado["catmat"] is None
+    assert resultado["mediana"] is None
+    assert "faixa" in resultado["obs"]
+    assert "222222" in resultado["obs"]
+    assert [c for c in sessao.chamadas if "fonte-manual" in c[1]] == []
+
+
+def test_delta_grande_chega_ao_resultado_mesmo_sem_aviso(tmp_path, monkeypatch):
+    """
+    `escolher_composicao` só põe `aviso` quando desce a 2 fontes. O item cujos
+    preços não alcançam o preço-alvo volta com a composição inteira e SEM aviso:
+    quem o denuncia é o `delta_pct`. Se ele não chegar ao resultado, o item
+    passa calado e sua mediana entra no MCP aprovado como preço de referência.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.0, 1.05))
+    resumo = pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    assert resumo["itens"][1]["delta_pct"] == -60.0
+    assert falso.sincronizado[1]["delta_pct"] == -60.0
+    assert "tolerância" in falso.sincronizado[1]["obs"]
+
+
+def test_item_dentro_da_tolerancia_nao_leva_observacao(tmp_path, mcp_falso):
+    """
+    OBS existe para o que a planilha não calcula. A coluna Δ% já mostra a
+    distância do alvo: repeti-la em texto em toda linha cotada faria o leitor
+    parar de ler as que dizem algo.
+    """
+    pc.rodar_ciclo(_sessao_do_ciclo(), str(tmp_path / "MCP.xlsx"), sugerir=_sugere)
+    assert mcp_falso.sincronizado[1]["obs"] is None
+    assert mcp_falso.sincronizado[2]["obs"] is None
+
+
+def test_token_vencendo_para_antes_de_comecar_um_item(tmp_path, mcp_falso):
+    """
+    Começar um item com o token no fim deixa meio item no registro do governo:
+    CATMAT trocado e fontes buscadas sem composição, ou composição sem método.
+    O ciclo para ANTES de começar, e o razão fica no disco para o --continuar.
+    """
+    sessao = _sessao_do_ciclo(segundos=5)
+    with pytest.raises(pc.SessaoAcabando):
+        pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"), sugerir=_sugere)
+    assert pc.caminho_do_razao(tmp_path / "MCP.xlsx").exists()
+    assert [c for c in sessao.chamadas if "fonte-compra" in c[1]] == []
+
+
+def test_o_que_foi_cotado_vai_para_o_mcp_antes_de_o_ciclo_parar(tmp_path, mcp_falso):
+    """
+    O token vence no meio como regra. O que já foi cotado tem que estar na
+    planilha quando a execução termina: adiar a sincronização para o fim feliz
+    faria o usuário recapturar o token sem nenhum sinal de progresso, e uma
+    queda depois disso deixaria o MCP mudo sobre uma cotação que existe.
+    """
+    sessao = SessaoQueVence(_respostas_do_ciclo(), gatilho="/metodo/")
+    with pytest.raises(pc.SessaoAcabando) as e:
+        pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"), sugerir=_sugere)
+    assert set(mcp_falso.sincronizado) == {1}
+    assert mcp_falso.sincronizado[1]["mediana"] == 1.55
+    assert "item 2" in str(e.value)
+    assert e.value.resumo["itens"][1]["mediana"] == 1.55
+    assert e.value.resumo["parou_em"] == 2
+
+
+def test_continuar_nao_refaz_o_que_ja_foi_feito(tmp_path, mcp_falso):
+    """
+    Retomar sobre um ciclo completo não pode custar uma requisição sequer: cada
+    uma delas reescreveria no registro do governo algo que já está lá — outra
+    fonte manual do mesmo preço, outra troca de CATMAT.
+    """
+    caminho = str(tmp_path / "MCP.xlsx")
+    pc.rodar_ciclo(_sessao_do_ciclo(), caminho, sugerir=_sugere)
+    segunda = _sessao_do_ciclo()
+    pc.rodar_ciclo(segunda, caminho, sugerir=_sugere)
+    assert segunda.chamadas == []
+
+
+def test_continuar_sincroniza_tambem_os_itens_da_execucao_anterior(tmp_path, mcp_falso):
+    """
+    A retomada não reprocessa o item pronto — mas ele tem que chegar à planilha
+    assim mesmo, lido do razão. Sincronizar só o que ESTA execução tocou deixaria
+    no MCP, sem mediana, todos os itens cotados antes da queda.
+    """
+    caminho = str(tmp_path / "MCP.xlsx")
+    sessao = SessaoQueVence(_respostas_do_ciclo(), gatilho="/metodo/")
+    with pytest.raises(pc.SessaoAcabando):
+        pc.rodar_ciclo(sessao, caminho, sugerir=_sugere)
+    pc.rodar_ciclo(_sessao_do_ciclo(so_o_item_2=True), caminho, sugerir=_sugere)
+    assert set(mcp_falso.sincronizado) == {1, 2}
+    assert mcp_falso.sincronizado[1]["mediana"] == 1.55
+    assert mcp_falso.sincronizado[2]["mediana"] == 0.95
+
+
+def test_retomada_nao_refaz_a_busca_de_fontes_do_item(tmp_path, mcp_falso):
+    """
+    `buscar_fontes_do_item` não é idempotente: repetida, testa os candidatos de
+    novo no item e, como a lista de fontes já tem as aceitas, trata-as como
+    sobra de tentativa anterior e as DESLIGA da composição. O item terminaria
+    sem CATMAT e sem mediana por ter sido processado duas vezes. Quem guarda a
+    etapa é o ciclo.
+    """
+    caminho = str(tmp_path / "MCP.xlsx")
+    primeira = _sessao_do_ciclo()
+    primeira.respostas[POST_MANUAL] = {"status": 500, "corpo": None,
+                                       "erro": "Server Error"}
+    with pytest.raises(pc.ErroDoCompras):
+        pc.rodar_ciclo(primeira, caminho, sugerir=_sugere)
+    assert pc.Razao.abrir(caminho, "assin-fixa").item(1)["etapa"] == "fontes"
+
+    segunda = _sessao_do_ciclo()
+    pc.rodar_ciclo(segunda, caminho, sugerir=_sugere)
+    assert [c for c in segunda.chamadas if "/11/150413/" in c[1]] == []
+    assert [c for c in segunda.chamadas
+            if "fonte-compra/item-cotacao/11" in c[1]] == []
+    assert mcp_falso.sincronizado[1]["mediana"] == 1.55
+
+
+def test_item_pronto_depois_do_ponto_de_parada_tambem_vai_para_o_mcp(
+        tmp_path, mcp_falso):
+    """
+    O razão é a verdade sobre o que está cotado, e não a ordem em que esta
+    execução varreu a lista: um item já pronto tem que chegar à planilha mesmo
+    estando DEPOIS do item em que o token acabou. Parar a varredura no ponto de
+    parada deixaria no MCP, sem mediana, uma cotação que existe no Compras.gov.
+    """
+    caminho = str(tmp_path / "MCP.xlsx")
+    razao = pc.Razao.abrir(caminho, "assin-fixa")
+    razao.dados["id_cotacao"] = 777
+    razao.dados["basicas_gravadas"] = True
+    razao.marcar(1, id_item=11, etapa="itens")
+    razao.marcar(2, id_item=12, etapa="pronto", catmat="222222", mediana=0.95,
+                 delta_pct=-8.7)
+    razao.salvar()
+
+    sessao = _sessao_do_ciclo(segundos=5)
+    with pytest.raises(pc.SessaoAcabando):
+        pc.rodar_ciclo(sessao, caminho, sugerir=_sugere)
+    assert sessao.chamadas == [], "item pronto não custa requisição nenhuma"
+    assert set(mcp_falso.sincronizado) == {2}
+    assert mcp_falso.sincronizado[2]["mediana"] == 0.95
+
+
+def test_filtro_da_busca_chega_ao_post_de_cada_item(tmp_path, mcp_falso):
+    """
+    O filtro é o que restringe a busca de compras (UF, período). Perdido no
+    caminho, a pesquisa sai com o padrão do backend e ninguém percebe: os preços
+    voltam, só não são os que o usuário pediu — e viram o preço de referência do
+    processo.
+    """
+    sessao = _sessao_do_ciclo()
+    filtro = {"uf": "RJ"}
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"), filtro=filtro,
+                   sugerir=_sugere)
+    assert [c[2] for c in sessao.chamadas if "fonte-compra" in c[1]] == \
+        [filtro, filtro]

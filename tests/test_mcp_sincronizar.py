@@ -75,6 +75,30 @@ def test_item_sem_mediana_fica_pendente(mcp):
     assert "faixa" in (depois["obs"] or "")
 
 
+def test_catmat_ausente_nao_apaga_o_que_ja_estava_na_planilha(mcp):
+    """
+    A assimetria é deliberada e vale nos dois sentidos: mediana ausente é
+    apagada (`test_item_sem_mediana_fica_pendente`), CATMAT ausente NÃO.
+
+    O CATMAT é a classificação do item no catálogo e segue valendo para o TR
+    mesmo quando a rodada não achou preço na faixa — a rodada não descobriu que
+    o código está errado, só que não houve preço. Gravar o que veio sem olhar
+    põe o texto "None" na célula de um MCP já aprovado, e é dela que o TR tira
+    o código do item.
+
+    O `""` entra junto porque a rodada sem CATMAT pode devolver os dois: célula
+    em branco apagaria a classificação do mesmo jeito.
+    """
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42}})
+    assert item(mcp, 1)["catmat"] == "150413", \
+        "fixture inútil: o CATMAT tem que existir antes de a rodada sem código chegar"
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": None, "mediana": None,
+                                      "obs": "nenhum CATMAT deu preço na faixa"}})
+    assert item(mcp, 1)["catmat"] == "150413"
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "", "mediana": None}})
+    assert item(mcp, 1)["catmat"] == "150413"
+
+
 def test_item_fora_do_resultado_fica_como_estava(mcp):
     """
     Sincronizar parcialmente é o caso normal: o token do Compras.gov vive 600 s

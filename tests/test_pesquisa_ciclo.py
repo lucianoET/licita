@@ -9,6 +9,8 @@ O POST que lança os itens não devolve id nenhum (só
 `{"mensagemPesquisaCompras": ...}`), então quase todo teste daqui precisa
 também da leitura de volta — é dela que os ids vêm.
 """
+import io
+
 import pytest
 
 import pesquisa_compras as pc
@@ -648,6 +650,32 @@ def test_fontes_trazem_o_estado_do_checkbox_compor(tmp_path):
     assert [f["compoe"] for f in fontes] == [True, False]
 
 
+def test_fonte_sem_o_campo_compor_conta_como_ligada(tmp_path):
+    """
+    `compoeConsolidacao` ausente ou nulo vale True: é assim que a fonte
+    recém-buscada entra na tela do Compras.gov, já marcada em "Compor".
+
+    Ler o padrão ao contrário não erra a mediana — quem manda nela é
+    `escolher_composicao` — mas erra as chamadas: `aplicar_composicao` só fala
+    com o backend para o que precisa mudar, e uma fonte que ele julgue desligada
+    vira um PUT por fonte para religar o que já estava ligado, dentro da janela
+    de 600 s do token. No outro sentido, a fonte que precisava sair da conta
+    ficaria dentro dela.
+
+    O dublê dos outros testes sempre manda o campo; o backend nem sempre.
+    """
+    linhas = [{"idItemCotacaoFonte": 900, "precoUnitario": 1.5},
+              {"idItemCotacaoFonte": 901, "precoUnitario": 1.6,
+               "compoeConsolidacao": None}]
+    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(linhas)})
+    fontes = pc.fontes_do_item(sessao, 11)
+    assert [f["compoe"] for f in fontes] == [True, True]
+    # e a consequência: compor sobre elas não gasta chamada nenhuma
+    pc.aplicar_composicao(sessao, _razao_no_item(tmp_path, etapa="manual"), 1,
+                          fontes, alvo=1.55)
+    assert [c for c in sessao.chamadas if c[0] == "PUT"] == []
+
+
 def test_busca_de_fontes_segue_a_paginacao(tmp_path):
     """
     A lista de fontes é página do Spring. Parar na página 0 comporia a mediana
@@ -732,6 +760,26 @@ def test_nenhum_candidato_serve_deixa_o_item_sem_catmat(tmp_path):
     assert razao.item(1)["catmat"] is None
     assert razao.item(1)["catmat_no_sistema"] == "150413"
     assert _desligadas(sessao) == ["900"]
+
+
+def test_fonte_que_ja_esta_fora_da_composicao_nao_custa_chamada(tmp_path):
+    """
+    Desligar o que já está desligado é PUT gasto à toa, e o que há de escasso
+    aqui é a janela de 600 s do token: uma busca traz dezenas de fontes, e a
+    retomada que as encontrasse todas desligadas por uma execução anterior
+    pagaria a lista inteira de novo antes de chegar ao primeiro item novo.
+
+    Mesmo cenário do teste acima — nenhum candidato serve, tudo sai da
+    composição —, só que as fontes já chegam com "Compor" desmarcado.
+    """
+    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(
+        _linhas_fonte(500.0, 600.0, compoe=False))})
+    razao = _razao_no_item(tmp_path)
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                      sugerir=lambda d: [])
+    assert fontes == []
+    assert razao.item(1)["catmat"] is None
+    assert _desligadas(sessao) == []
 
 
 def test_retomada_nao_herda_as_fontes_da_tentativa_anterior(tmp_path):
@@ -1295,6 +1343,102 @@ def test_retomada_nao_refaz_a_busca_de_fontes_do_item(tmp_path, mcp_falso):
     assert mcp_falso.sincronizado[1]["mediana"] == 1.55
 
 
+def _razao_interrompido(caminho, **campos):
+    """
+    O razão no disco como uma execução interrompida o deixou.
+
+    A queda entre dois passos de rede é o modo normal de operação deste script
+    (600 s de token, sem renovação), e é desse arquivo — não da memória — que a
+    execução seguinte tira o que já foi feito.
+    """
+    razao = pc.Razao.abrir(caminho, "assin-fixa")
+    razao.dados["id_cotacao"] = 777
+    razao.dados["basicas_gravadas"] = True
+    razao.marcar(1, id_item=11, catmat="150413",
+                 candidatos_testados=["150413"], id_fonte_manual=950, **campos)
+    razao.salvar()
+    return razao
+
+
+def _sessao_com_a_manual_desligada():
+    """
+    O item como a retomada o encontra: as duas compras compondo e a fonte
+    manual do MCP (0,80) lá, com "Compor" desmarcado.
+    """
+    return _sessao_de_um_item(
+        _linhas_fonte(1.0, 1.05)
+        + [{"idItemCotacaoFonte": 950, "precoUnitario": 0.80,
+            "compoeConsolidacao": False}])
+
+
+def test_retomada_nao_recompoe_o_item_que_ja_tem_composicao(tmp_path, monkeypatch):
+    """
+    A queda entre `aplicar_composicao` e o método deixa o item composto e sem
+    método — e a retomada tem que fazer só o que falta.
+
+    `aplicar_composicao` não é idempotente: repetida, ela recebe como lista de
+    entrada apenas o que ficou DENTRO da composição anterior e corta de novo
+    pelos extremos dessa lista já estreitada. A mediana que voltaria ao MCP
+    aprovado seria a de uma pesquisa mutilada por ter sido retomada, não a que
+    o sistema do governo mostra na tela de quem revisa.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    caminho = str(tmp_path / "MCP.xlsx")
+    _razao_interrompido(caminho, etapa="composto", composicao=[900, 901, 950],
+                        mediana=1.0, delta_pct=-60.0)
+
+    sessao = _sessao_com_a_manual_desligada()
+    pc.rodar_ciclo(sessao, caminho)
+
+    assert sessao.chamadas == [
+        ("PUT", "/v1/itens-cotacao/11/metodo/MEDIANA", None),
+        ("PUT", "/v1/itens-cotacao/recalculo/11", None)]
+    assert falso.sincronizado[1]["mediana"] == 1.0
+
+
+def test_retomada_nao_lanca_a_fonte_manual_de_novo(tmp_path, monkeypatch):
+    """
+    A fonte manual é o preço de internet do MCP, e o POST não é idempotente:
+    lançado duas vezes, o mesmo preço entra duas vezes na consolidação do item e
+    puxa a mediana oficial para ele. O razão já guarda o id da que foi lançada.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    caminho = str(tmp_path / "MCP.xlsx")
+    _razao_interrompido(caminho, etapa="manual")
+
+    sessao = _sessao_com_a_manual_desligada()
+    pc.rodar_ciclo(sessao, caminho)
+
+    assert [c for c in sessao.chamadas if "fonte-manual" in c[1]] == []
+
+
+def test_retomada_recolhe_a_fonte_manual_ainda_que_desligada(tmp_path, monkeypatch):
+    """
+    Depois da busca, quem compõe o item são as fontes do candidato aceito — as
+    outras já foram desligadas ali. A fonte manual é a exceção e entra por id,
+    mesmo desmarcada: ela é o preço do MCP, e quem decide se ele fica dentro ou
+    fora da conta é a composição desta etapa, não o estado em que a retomada a
+    encontrou. Deixá-la de fora por estar desligada faria o item ser cotado sem
+    o preço que o próprio mapa trouxe (IN SEGES/ME 65/2021, art. 5º, III).
+
+    Com as duas compras (1,00 e 1,05) a mediana seria 1,025; com o preço do MCP
+    (0,80) ela é 1,00 — e a fonte é religada no sistema, para que a tela mostre
+    a mesma conta que o razão grava.
+    """
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    caminho = str(tmp_path / "MCP.xlsx")
+    _razao_interrompido(caminho, etapa="manual")
+
+    sessao = _sessao_com_a_manual_desligada()
+    pc.rodar_ciclo(sessao, caminho)
+
+    assert _ligadas(sessao) == ["950"]
+    assert falso.sincronizado[1]["mediana"] == 1.0
+
+
 def test_item_pronto_depois_do_ponto_de_parada_tambem_vai_para_o_mcp(
         tmp_path, mcp_falso):
     """
@@ -1352,6 +1496,37 @@ def _sessao_falsa_no_lugar(monkeypatch, sessao):
     monkeypatch.setattr(pc.cs.Sessao, "do_arquivo",
                         classmethod(lambda cls, *a, **k: sessao))
     return sessao
+
+
+def test_mediana_redonda_sai_com_as_duas_casas_do_preco():
+    """
+    Preço se lê com duas casas. `%g` cru põe "12" ao lado de "1.62" na mesma
+    coluna do relatório, e quem confere linha a linha passa a alinhar número
+    com a vista.
+
+    As casas a mais ficam quando o valor as tem: a mediana de duas cotações cai
+    em meio centavo (1,625), e arredondá-la na tela mostraria um preço que não é
+    o que foi para o MCP.
+    """
+    assert pc._texto_mediana(12.0) == "12.00"
+    assert pc._texto_mediana(1.6) == "1.60"
+    assert pc._texto_mediana(1.625) == "1.625"
+    assert pc._texto_mediana(None) == "PENDENTE"
+
+
+def test_relatorio_ordena_pelo_numero_e_poe_o_nao_numerico_no_fim():
+    """
+    O Nº do item é o que o usuário digitou no MCP: em geral inteiro, mas o
+    desmembramento de uma linha produz "2A". `sorted` cru estoura comparando
+    str com int, e o relatório é a última coisa que pode derrubar a execução —
+    a cotação já está montada no sistema do governo, e o traceback apagaria da
+    tela justamente o que o usuário precisa ler para revisá-la.
+
+    O não numérico vai para o fim, e entre eles vale a ordem do texto: item
+    fora da numeração é exceção, e exceção se lê depois da lista.
+    """
+    assert sorted([10, "2B", 2, "1", "2A"], key=pc._ordem) == \
+        ["1", 2, 10, "2A", "2B"]
 
 
 def test_relatorio_mostra_item_mediana_e_delta():
@@ -1604,6 +1779,20 @@ def test_cli_status_nao_mexe_no_razao_nem_pede_token(tmp_path, monkeypatch, caps
     antes = razao.caminho.read_bytes()
     assert pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"]) == 0
     assert razao.caminho.read_bytes() == antes
+
+
+def test_status_escreve_na_tela_de_quem_rodou_o_comando(tmp_path, monkeypatch):
+    """
+    O destino da impressão é resolvido na chamada, não na assinatura da função.
+    Amarrado ao `sys.stdout` do instante em que o módulo foi importado, o
+    --status escreveria num descritor que já não é o terminal de quem rodou o
+    comando — e este é justamente o comando de quem já viu algo dar errado e
+    precisa ler a resposta.
+    """
+    tela = io.StringIO()
+    monkeypatch.setattr(pc.sys, "stdout", tela)
+    assert pc._status(tmp_path / "MCP.xlsx") == 1
+    assert "--criar" in tela.getvalue()
 
 
 def test_cli_status_diz_quantos_itens_faltam(tmp_path, capsys):

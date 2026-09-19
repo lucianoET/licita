@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 3
 current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 status: executing
-stopped_at: "Etapa 3 do fluxo do processo concluída (MCP aprovado → cotação no Compras.gov → MCP), implementada em pesquisa_compras.py com compras_sessao.py e mcp_processo.py estendidos. Falta o teste de fumaça com uma cotação real, que responde as 4 perguntas em aberto de docs/apis_governo.md. Próximo: etapa 4 (DFD/ETP/TR a partir do MCP aprovado), a de menor urgência para o usuário"
+stopped_at: "Etapa 3 do fluxo do processo concluída (MCP aprovado → cotação no Compras.gov → MCP), implementada em pesquisa_compras.py com compras_sessao.py e mcp_processo.py estendidos. A revisão de ponta a ponta achou e fechou 3 bloqueadores (404 em _tirar_da_composicao travava o item em laço; busca ia com filtro vazio, sem a janela de 12 meses da IN 65 art. 5º §1º; a mediana da planilha era calculada e não lida do Compras.gov). Falta o teste de fumaça com uma cotação real de 2-3 itens, que responde as 5 perguntas em aberto de docs/apis_governo.md. Próximo: etapa 4 (DFD/ETP/TR a partir do MCP aprovado), a de menor urgência para o usuário"
 last_updated: "2026-09-19T04:30:00.000Z"
 last_activity: 2026-09-19
-last_activity_desc: Etapa 3 implementada (pesquisa_compras.py) — spec, plano e 11 tasks por subagentes, 598 testes
+last_activity_desc: "Etapa 3 implementada e revisada de ponta a ponta (pesquisa_compras.py) — spec, plano, 11 tasks por subagentes e 3 bloqueadores corrigidos na revisão final; 652 testes"
 progress:
   total_phases: 4
   completed_phases: 3
@@ -132,7 +132,8 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- **Teste de fumaça da etapa 3 com o sistema real, com o usuário presente** — uma cotação pequena responde as 4 perguntas em aberto registradas em `docs/apis_governo.md` § "Resta confirmar em execução". É o primeiro item da próxima sessão.
+- **Teste de fumaça da etapa 3 com o sistema real, com o usuário presente** — uma cotação de 2-3 itens responde as 5 perguntas em aberto registradas em `docs/apis_governo.md` § "Resta confirmar em execução". É o primeiro item da próxima sessão.
+- **ATENÇÃO — carimbos de aprovação anteriores a `b9e8980` não valem mais.** `qtd_otm` e `un_otm` entraram em `CAMPOS_ASSINADOS` (editá-las mudava o que ia para o registro oficial sem invalidar a aprovação). Todo MCP já aprovado responde "o MCP foi alterado depois de aprovado": é só aprovar de novo. Se houver um `.cotacao.json` em curso junto, o par tem que recomeçar — não havia nenhum no repo quando a mudança entrou.
 - Etapa 4 do fluxo (DFD/ETP/TR a partir do MCP aprovado e da aba PROCESSO): spec própria — a de menor urgência, segundo o usuário
 - ~~Lacunas de teste encontradas na regeração do plano (comportamento documentado, sem guarda)~~ — RESOLVIDO em `e315b25`: as cinco mutações sobreviventes da varredura da etapa 3 têm teste que cai quando a guarda sai (CATMAT `None` não apaga o código já gravado; `compoeConsolidacao` ausente vale `True`; as três guardas de retomada; o pulo de `_tirar_da_composicao`)
 

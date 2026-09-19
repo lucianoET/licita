@@ -1,0 +1,2140 @@
+# Ciclo MCP → Cotação no Compras.gov → MCP — Plano de Implementação
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A partir de um MCP aprovado, criar e preencher a pesquisa de preços no Compras.gov e devolver CATMAT e mediana oficiais para o MCP.
+
+**Architecture:** Um módulo novo, `pesquisa_compras.py`, que lê o MCP com `mcp_processo.ler_mcp`, fala com o backend do SERPRO pelo cliente já existente `compras_sessao.Sessao`, e grava o progresso num livro-razão JSON ao lado da planilha. O razão é o que torna o pipeline reentrante — obrigatório, porque o token do Compras.gov vive 600 s e não há rota de renovação. A escrita de volta na planilha fica em `mcp_processo.sincronizar_pesquisa`, junto do resto do código que conhece o esquema de colunas.
+
+**Tech Stack:** Python 3 stdlib + openpyxl (já em uso). pytest. Sem dependências novas.
+
+**Spec:** `docs/superpowers/specs/2026-09-18-pesquisa-compras-etapa3.md`
+**Contrato da API:** `docs/serpro_pesqpreco_openapi.json` · resumo em `docs/apis_governo.md` §5
+
+---
+
+## Contexto que o implementador precisa saber
+
+Este é um repositório de automação de licitação pública brasileira (Lei 14.133/2021). Tudo em português: nomes de função, variáveis, docstrings, mensagens, commits.
+
+**Módulos existentes que este plano usa:**
+
+- `skills/licitacao-publica/scripts/compras_sessao.py` — cliente HTTP autenticado do backend do Pesquisa de Preços. Já tem: `Sessao.get/post/put/delete`, `Sessao.compor_fonte(id, bool)`, `Sessao.itens_da_cotacao`, `Sessao.fontes_do_item`, `campos_do_corpo(nome_schema)`, `FONTES`, `FONTE_INTERNET`, `SemSessao`, `SessaoExpirada`. **Todo método devolve `{"status": int, "corpo": ..., "erro": ...}` e nunca levanta exceção por HTTP.**
+- `skills/licitacao-publica/scripts/mcp_processo.py` — a planilha MCP. Já tem: `ler_mcp(caminho) -> {"processo": {...}, "itens": [...]}`, `conferir_aprovacao(dados) -> (ok, motivo)`, `assinatura_itens(itens) -> str`, `IDX` (coluna por chave), `_cel`, `_apagar`, `_salvar`, `STATUS_PENDENTE`.
+- `skills/licitacao-publica/scripts/precos_abertos.py` — `sugerir_catmat(descricao)` devolve candidatos de CATMAT.
+
+**Campos de um item do MCP** (saída de `ler_mcp`): `linha, grupo, num, desc_pedido, desc_tr, un, qtd, preco_web, loja, link, data_web, overprice, motivo, alvo, un_otm, qtd_otm, catmat, mediana, status, obs`.
+
+**Teste:** pytest a partir da raiz do repo. `tests/conftest.py` já bloqueia a rede (`precos_abertos._get`) e neutraliza `sugerir_catmat`. **Nenhum teste deste plano acessa a rede:** todo teste que exercita chamada HTTP faz monkeypatch de `Sessao.pedir` ou dos atalhos.
+
+**Estilo de teste deste repo:** cada teste verifica um comportamento que importa, com docstring dizendo *por que* importa. Depois de escrever os testes de uma task, verifique por mutação: quebre a linha de produção que o teste deveria proteger e confirme que o teste falha.
+
+---
+
+## Estrutura de arquivos
+
+| arquivo | responsabilidade |
+|---|---|
+| `skills/licitacao-publica/scripts/pesquisa_compras.py` | **criar** — o ciclo inteiro: razão, montagem dos itens, candidatos de CATMAT, fonte manual, composição, CLI |
+| `skills/licitacao-publica/scripts/compras_sessao.py` | **modificar** — acrescentar `conferir_corpo()` |
+| `skills/licitacao-publica/scripts/mcp_processo.py` | **modificar** — acrescentar `STATUS_COTADO` e `sincronizar_pesquisa()` |
+| `tests/test_pesquisa_razao.py` | **criar** — livro-razão e reentrância |
+| `tests/test_pesquisa_montagem.py` | **criar** — MCP → corpo da API, e validação contra o contrato |
+| `tests/test_pesquisa_composicao.py` | **criar** — composição pelos extremos |
+| `tests/test_pesquisa_ciclo.py` | **criar** — orquestração, token vencido, MCP alterado |
+| `tests/test_mcp_sincronizar.py` | **criar** — escrita de volta na planilha |
+
+---
+
+### Task 1: Validar corpo de requisição contra o contrato
+
+Antes de mandar qualquer coisa para o sistema do governo, o script confere o corpo contra o OpenAPI versionado. Erro de campo vira mensagem local, não HTTP 400 no meio do ciclo.
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/compras_sessao.py` (depois de `campos_do_corpo`)
+- Test: `tests/test_compras_sessao.py` (acrescentar ao fim)
+
+- [ ] **Step 1: Write the failing tests**
+
+Acrescente ao fim de `tests/test_compras_sessao.py`:
+
+```python
+
+
+# ------------------------------------------------------------------ conferência de corpo
+
+def test_conferir_corpo_aceita_corpo_valido():
+    corpo = {"nome": "Porca sextavada M6", "quantidade": 100, "precoUnitario": 1.25,
+             "dataCotacao": "18/09/2026", "referencia": "https://loja.com/x",
+             "fonte": "S"}
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_conferir_corpo_acusa_obrigatorio_faltando():
+    corpo = {"nome": "Porca", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "fonte": "S"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("referencia" in p and "obrigat" in p for p in problemas)
+
+
+def test_conferir_corpo_acusa_campo_desconhecido():
+    """Campo inventado é erro nosso: o backend ignora em silêncio e o dado se perde."""
+    corpo = {"nome": "x", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "S",
+             "linkDaLoja": "https://loja.com"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("linkDaLoja" in p for p in problemas)
+
+
+def test_conferir_corpo_acusa_texto_longo_demais():
+    corpo = {"nome": "x" * 151, "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "S"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("nome" in p and "150" in p for p in problemas)
+
+
+def test_conferir_corpo_acusa_enum_invalido():
+    """Mandar 'C' numa fonte manual declararia compra homologada como pesquisa de sítio."""
+    corpo = {"nome": "x", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "Z"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("fonte" in p and "Z" in p for p in problemas)
+
+
+def test_conferir_corpo_ignora_campo_nulo_nao_obrigatorio():
+    corpo = {"nome": "x", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "S",
+             "marca": None}
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_conferir_corpo_sem_contrato_nao_reprova(tmp_path):
+    """Sem o arquivo do contrato não dá para conferir — e não se inventa reprovação."""
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", {},
+                             contrato=cs.contrato_local(tmp_path / "nada.json")) == []
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_compras_sessao.py -q -k conferir_corpo`
+Expected: 7 failures, `AttributeError: module 'compras_sessao' has no attribute 'conferir_corpo'`
+
+- [ ] **Step 3: Write the implementation**
+
+Em `compras_sessao.py`, logo depois da função `campos_do_corpo`:
+
+```python
+def conferir_corpo(nome_schema, corpo, contrato=None):
+    """
+    Problemas do corpo em relação ao contrato, como lista de mensagens. Lista
+    vazia = passou. Sem contrato local, devolve vazio: não se inventa reprovação
+    a partir de arquivo ausente.
+    """
+    campos = campos_do_corpo(nome_schema, contrato if contrato is not None
+                             else contrato_local())
+    if not campos:
+        return []
+    problemas = []
+    for campo, definicao in campos.items():
+        if definicao["obrigatorio"] and corpo.get(campo) in (None, ""):
+            problemas.append("%s: campo obrigatório ausente" % campo)
+    for campo, valor in corpo.items():
+        if campo not in campos:
+            problemas.append("%s: campo não existe em %s" % (campo, nome_schema))
+            continue
+        if valor is None:
+            continue
+        definicao = campos[campo]
+        limite = definicao["maxLength"]
+        if limite and isinstance(valor, str) and len(valor) > limite:
+            problemas.append("%s: %d caracteres, o limite é %d"
+                             % (campo, len(valor), limite))
+        if definicao["enum"] and valor not in definicao["enum"]:
+            problemas.append("%s: valor %r fora de %s"
+                             % (campo, valor, definicao["enum"]))
+    return problemas
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_compras_sessao.py -q`
+Expected: todos passam (47 testes)
+
+- [ ] **Step 5: Verify by mutation**
+
+Troque `if definicao["enum"] and valor not in definicao["enum"]:` por `if False:` e rode os testes: `test_conferir_corpo_acusa_enum_invalido` tem que falhar. Desfaça a mutação.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/compras_sessao.py tests/test_compras_sessao.py
+git commit -m "Compras.gov: corpo conferido contra o contrato antes de sair"
+```
+
+---
+
+### Task 2: Livro-razão da cotação
+
+O token vive 600 s e não há renovação. Sem razão, uma lista de 40 itens não termina — e retomar sem ele duplicaria itens no sistema do governo.
+
+**Files:**
+- Create: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_razao.py`
+
+- [ ] **Step 1: Write the failing tests**
+
+Crie `tests/test_pesquisa_razao.py`:
+
+```python
+"""
+test_pesquisa_razao.py — o livro-razão da cotação.
+
+O token do Compras.gov vive 600 s e não há rota de renovação: o ciclo é
+interrompido no meio como regra, não como exceção. O razão é o que permite
+retomar sem refazer nem duplicar o que já entrou no sistema do governo.
+"""
+import json
+
+import pytest
+
+import pesquisa_compras as pc
+
+
+def test_caminho_do_razao_fica_ao_lado_do_mcp(tmp_path):
+    mcp = tmp_path / "MCP_carpintaria_2026.xlsx"
+    assert pc.caminho_do_razao(mcp).name == "MCP_carpintaria_2026.cotacao.json"
+    assert pc.caminho_do_razao(mcp).parent == tmp_path
+
+
+def test_abrir_cria_razao_novo_com_a_assinatura(tmp_path):
+    mcp = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(mcp, "assin123")
+    assert razao.dados["assinatura_mcp"] == "assin123"
+    assert razao.dados["id_cotacao"] is None
+    assert razao.dados["itens"] == {}
+
+
+def test_razao_sobrevive_ao_disco(tmp_path):
+    mcp = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(mcp, "assin123")
+    razao.marcar(7, id_item=4242, etapa="itens")
+    razao.dados["id_cotacao"] = 1445924
+    razao.salvar()
+
+    de_volta = pc.Razao.abrir(mcp, "assin123")
+    assert de_volta.dados["id_cotacao"] == 1445924
+    assert de_volta.item(7)["id_item"] == 4242
+    assert de_volta.item(7)["etapa"] == "itens"
+
+
+def test_razao_recusa_mcp_alterado(tmp_path):
+    """
+    Continuar sobre um MCP editado depois do início produz cotação que não
+    corresponde ao mapa aprovado — e ninguém percebe olhando a tela.
+    """
+    mcp = tmp_path / "MCP.xlsx"
+    pc.Razao.abrir(mcp, "assin123").salvar()
+    with pytest.raises(pc.McpAlterado) as e:
+        pc.Razao.abrir(mcp, "OUTRA")
+    assert "assin123" in str(e.value)
+
+
+def test_item_novo_nasce_com_a_forma_esperada(tmp_path):
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    item = razao.item(3)
+    assert item["id_item"] is None
+    assert item["catmat"] is None
+    assert item["candidatos_testados"] == []
+    assert item["id_fonte_manual"] is None
+    assert item["composicao"] == []
+    assert item["mediana"] is None
+    assert item["etapa"] == pc.ETAPAS[0]
+
+
+def test_marcar_preserva_o_que_ja_estava(tmp_path):
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(3, id_item=10)
+    razao.marcar(3, etapa="fontes")
+    assert razao.item(3)["id_item"] == 10
+    assert razao.item(3)["etapa"] == "fontes"
+
+
+def test_chave_do_item_e_string_no_disco_e_int_na_api(tmp_path):
+    """JSON só tem chave string; usar int direto perderia o item na releitura."""
+    mcp = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(mcp, "a")
+    razao.marcar(12, id_item=99)
+    razao.salvar()
+    cru = json.loads((tmp_path / "MCP.cotacao.json").read_text(encoding="utf-8"))
+    assert "12" in cru["itens"]
+    assert pc.Razao.abrir(mcp, "a").item(12)["id_item"] == 99
+
+
+def test_concluiu_compara_pela_ordem_das_etapas(tmp_path):
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(1, etapa="manual")
+    assert razao.concluiu(1, "itens") is True     # já passou
+    assert razao.concluiu(1, "manual") is True    # está nela
+    assert razao.concluiu(1, "composto") is False # ainda não chegou
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_razao.py -q`
+Expected: erro de coleta, `ModuleNotFoundError: No module named 'pesquisa_compras'`
+
+- [ ] **Step 3: Write the implementation**
+
+Crie `skills/licitacao-publica/scripts/pesquisa_compras.py`:
+
+```python
+#!/usr/bin/env python3
+"""
+pesquisa_compras.py — ciclo MCP → cotação no Compras.gov → MCP (etapa 3).
+
+Lê o MCP aprovado, cria e preenche a pesquisa de preços no Compras.gov e
+devolve CATMAT e mediana oficiais para a planilha.
+
+O token do Compras.gov vive 600 s e o backend não tem rota de renovação, então
+o ciclo é interrompido no meio como regra. Todo progresso vai para um
+livro-razão ao lado do MCP (`<mcp>.cotacao.json`) e `--continuar` retoma de
+onde parou, sem refazer nem duplicar o que já entrou no sistema do governo.
+
+Concluir a cotação não é deste script: é ato do usuário, na tela, depois de
+revisar. O script para no rascunho pronto.
+
+Uso:
+  python3 pesquisa_compras.py --arquivo MCP.xlsx --criar
+  python3 pesquisa_compras.py --arquivo MCP.xlsx --continuar
+  python3 pesquisa_compras.py --arquivo MCP.xlsx --status
+
+Sem dependências externas além das já usadas pelo repo.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import compras_sessao as cs          # noqa: E402
+import mcp_processo as mp            # noqa: E402
+import precos_abertos as pa          # noqa: E402
+
+VERSAO_RAZAO = 1
+
+# ordem do ciclo por item; comparar posição diz o que já foi feito
+ETAPAS = ("criado", "itens", "catmat", "fontes", "manual", "composto", "pronto")
+
+
+class McpAlterado(Exception):
+    """O MCP mudou depois que a cotação começou."""
+
+
+def caminho_do_razao(caminho_mcp):
+    """`<mcp sem extensão>.cotacao.json`, ao lado da planilha."""
+    p = Path(caminho_mcp)
+    return p.with_name(p.stem + ".cotacao.json")
+
+
+def _item_vazio():
+    return {"id_item": None, "catmat": None, "candidatos_testados": [],
+            "id_fonte_manual": None, "composicao": [], "mediana": None,
+            "etapa": ETAPAS[0]}
+
+
+class Razao:
+    """Progresso da cotação, por item. Único ponto de verdade da reentrância."""
+
+    def __init__(self, caminho, dados):
+        self.caminho = Path(caminho)
+        self.dados = dados
+
+    @classmethod
+    def abrir(cls, caminho_mcp, assinatura):
+        """
+        Carrega o razão existente ou cria um novo. Assinatura diferente da
+        gravada levanta McpAlterado: continuar sobre um MCP editado produz
+        cotação que não corresponde ao mapa aprovado.
+        """
+        caminho = caminho_do_razao(caminho_mcp)
+        if caminho.exists():
+            dados = json.loads(caminho.read_text(encoding="utf-8"))
+            gravada = dados.get("assinatura_mcp")
+            if gravada != assinatura:
+                raise McpAlterado(
+                    "o MCP mudou depois que a cotação começou (assinatura %s no "
+                    "razão, %s na planilha): aprove o MCP de novo e recomece a "
+                    "cotação, ou restaure a versão aprovada" % (gravada, assinatura))
+            return cls(caminho, dados)
+        return cls(caminho, {"versao": VERSAO_RAZAO,
+                             "mcp": Path(caminho_mcp).name,
+                             "assinatura_mcp": assinatura,
+                             "id_cotacao": None,
+                             "itens": {}})
+
+    def salvar(self):
+        self.caminho.write_text(
+            json.dumps(self.dados, ensure_ascii=False, indent=2), encoding="utf-8")
+        return self.caminho
+
+    def item(self, num):
+        """Estado do item, criando a entrada vazia se for a primeira vez."""
+        return self.dados["itens"].setdefault(str(num), _item_vazio())
+
+    def marcar(self, num, **campos):
+        """Atualiza campos do item sem apagar o que já estava."""
+        self.item(num).update(campos)
+        return self.item(num)
+
+    def concluiu(self, num, etapa):
+        """True se o item já alcançou (ou passou de) essa etapa."""
+        return ETAPAS.index(self.item(num)["etapa"]) >= ETAPAS.index(etapa)
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_razao.py -q`
+Expected: 8 passed
+
+- [ ] **Step 5: Verify by mutation**
+
+Troque `if gravada != assinatura:` por `if False:` — `test_razao_recusa_mcp_alterado` tem que falhar. Troque `self.dados["itens"].setdefault(str(num), ...)` por `setdefault(num, ...)` — `test_chave_do_item_e_string_no_disco_e_int_na_api` tem que falhar. Desfaça as duas.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_razao.py
+git commit -m "etapa 3: livro-razão da cotação, que é o que torna o ciclo reentrante"
+```
+
+---
+
+### Task 3: Montar os itens do MCP no formato da API
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_montagem.py`
+
+- [ ] **Step 1: Write the failing tests**
+
+Crie `tests/test_pesquisa_montagem.py`:
+
+```python
+"""
+test_pesquisa_montagem.py — MCP vira corpo de requisição do Compras.gov.
+
+O que se protege aqui: a descrição que vai para a cotação é a do usuário
+(DESCRIÇÃO (TR)), a quantidade é a otimizada, e nada sai sem passar pelo
+contrato.
+"""
+import pytest
+
+import compras_sessao as cs
+import pesquisa_compras as pc
+
+
+def _item(**extra):
+    base = {"num": 1, "desc_pedido": "parafuso do anúncio",
+            "desc_tr": "Parafuso sextavado M6 x 40 mm, aço inox A2",
+            "un": "UN", "qtd": 250, "un_otm": "CX", "qtd_otm": 3,
+            "preco_web": 1.25, "loja": "Ferragens XYZ",
+            "link": "https://loja.com/parafuso", "data_web": "18/09/2026",
+            "catmat": "150413", "alvo": 1.63}
+    base.update(extra)
+    return base
+
+
+def test_item_vira_corpo_valido_do_contrato():
+    corpo = pc.corpo_do_item(_item())
+    assert cs.conferir_corpo("NovoItemCotacaoCommand", corpo) == []
+
+
+def test_descricao_enviada_e_a_do_usuario_nao_a_do_pedido():
+    """O CATMAT da pesquisa nunca reescreve a descrição; o pedido é só rastro."""
+    corpo = pc.corpo_do_item(_item())
+    assert corpo["descricao"].startswith("Parafuso sextavado M6")
+    assert "anúncio" not in corpo["descricao"]
+
+
+def test_quantidade_e_unidade_sao_as_otimizadas():
+    """O item foi convertido para CX/embalagem; a cotação tem que refletir isso."""
+    corpo = pc.corpo_do_item(_item())
+    assert corpo["quantidade"] == 3
+    assert corpo["siglaUnidadeFornecimento"] == "CX"
+
+
+def test_sem_otimizacao_valem_unidade_e_quantidade_do_pedido():
+    corpo = pc.corpo_do_item(_item(un_otm=None, qtd_otm=None))
+    assert corpo["quantidade"] == 250
+    assert corpo["siglaUnidadeFornecimento"] == "UN"
+
+
+def test_catmat_do_mcp_vai_como_inteiro():
+    assert pc.corpo_do_item(_item())["codigo"] == 150413
+
+
+def test_item_sem_catmat_vai_sem_codigo():
+    corpo = pc.corpo_do_item(_item(catmat=None))
+    assert corpo["codigo"] is None
+    assert cs.conferir_corpo("NovoItemCotacaoCommand", corpo) == []
+
+
+def test_descricao_longa_e_cortada_no_limite_do_contrato():
+    corpo = pc.corpo_do_item(_item(desc_tr="x" * 1200))
+    assert len(corpo["descricao"]) == 1000
+    assert cs.conferir_corpo("NovoItemCotacaoCommand", corpo) == []
+
+
+def test_unidade_longa_e_cortada_nos_7_caracteres():
+    corpo = pc.corpo_do_item(_item(un_otm="FRASCO GRANDE"))
+    assert len(corpo["siglaUnidadeFornecimento"]) == 7
+    assert cs.conferir_corpo("NovoItemCotacaoCommand", corpo) == []
+
+
+def test_tipo_e_sempre_material():
+    """O fluxo do MCP é de material; serviço tem outro catálogo (CATSER)."""
+    assert pc.corpo_do_item(_item())["tipo"] == "M"
+
+
+def test_item_sem_descricao_e_erro_nomeando_o_item():
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(desc_tr=None, desc_pedido=None, num=7))
+    assert "item 7" in str(e.value)
+
+
+def test_quantidade_fracionada_vira_inteiro_para_cima():
+    """A API só aceita inteiro; arredondar para baixo compraria menos que o pedido."""
+    assert pc.corpo_do_item(_item(qtd_otm=2.3))["quantidade"] == 3
+
+
+def test_lista_sai_na_ordem_dos_itens_do_mcp():
+    itens = [_item(num=3, desc_tr="c"), _item(num=1, desc_tr="a"),
+             _item(num=2, desc_tr="b")]
+    corpos = pc.corpos_dos_itens(itens)
+    assert [c["descricao"] for c in corpos] == ["a", "b", "c"]
+
+
+def test_lista_reprova_antes_de_mandar_se_algum_item_nao_passa():
+    itens = [_item(num=1), _item(num=2, desc_tr=None, desc_pedido=None)]
+    with pytest.raises(ValueError) as e:
+        pc.corpos_dos_itens(itens)
+    assert "item 2" in str(e.value)
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
+Expected: 13 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_do_item'`
+
+- [ ] **Step 3: Write the implementation**
+
+Acrescente a `pesquisa_compras.py`, depois da classe `Razao`:
+
+```python
+# ---------------------------------------------------------------- montagem
+
+MAX_DESCRICAO = 1000
+MAX_SIGLA_UN = 7
+MAX_NOME_UN = 20
+TIPO_MATERIAL = "M"
+
+
+def _corta(texto, limite):
+    return (texto or "")[:limite] or None
+
+
+def _inteiro_para_cima(valor):
+    """A API só aceita quantidade inteira; para baixo compraria menos que o pedido."""
+    import math
+    return int(math.ceil(float(valor)))
+
+
+def corpo_do_item(item):
+    """
+    NovoItemCotacaoCommand a partir de uma linha do MCP.
+
+    A descrição é sempre a do usuário (DESCRIÇÃO (TR)); a do pedido só entra
+    se a do TR estiver vazia, e nesse caso o MCP não deveria ter sido aprovado.
+    A quantidade e a unidade são as otimizadas quando existem — o item foi
+    convertido para embalagem e a cotação tem que refletir isso.
+    """
+    descricao = item.get("desc_tr") or item.get("desc_pedido")
+    if not descricao:
+        raise ValueError("item %s sem descrição: não dá para cotar"
+                         % item.get("num"))
+    unidade = item.get("un_otm") or item.get("un") or "UN"
+    quantidade = item.get("qtd_otm") or item.get("qtd") or 1
+    catmat = item.get("catmat")
+    return {
+        "codigo": int(str(catmat).strip()) if str(catmat or "").strip() else None,
+        "descricao": _corta(descricao, MAX_DESCRICAO),
+        "tipo": TIPO_MATERIAL,
+        "quantidade": _inteiro_para_cima(quantidade),
+        "siglaUnidadeFornecimento": _corta(unidade, MAX_SIGLA_UN),
+        "nomeUnidadeFornecimento": _corta(unidade, MAX_NOME_UN),
+    }
+
+
+def corpos_dos_itens(itens):
+    """
+    A lista inteira do MCP, na ordem do número do item — o POST recebe um
+    array. Item que não monta derruba a lista toda antes de qualquer escrita:
+    meia cotação é pior que nenhuma.
+    """
+    return [corpo_do_item(i) for i in sorted(itens, key=lambda i: i["num"])]
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
+Expected: 13 passed
+
+- [ ] **Step 5: Verify by mutation**
+
+Troque `item.get("desc_tr") or item.get("desc_pedido")` por `item.get("desc_pedido") or item.get("desc_tr")` — `test_descricao_enviada_e_a_do_usuario_nao_a_do_pedido` tem que falhar. Troque `math.ceil` por `math.floor` — `test_quantidade_fracionada_vira_inteiro_para_cima` tem que falhar. Desfaça.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_montagem.py
+git commit -m "etapa 3: itens do MCP no formato da API, conferidos antes de sair"
+```
+
+---
+
+### Task 4: Composição pelos extremos
+
+Regra do usuário: mantém o máximo de fontes; se precisar aproximar a mediana do preço-alvo, tira **pelos extremos**, podendo ficar com 2-3 preços. No sistema isso é o checkbox "Compor" — reversível e sem justificativa.
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_composicao.py`
+
+- [ ] **Step 1: Write the failing tests**
+
+Crie `tests/test_pesquisa_composicao.py`:
+
+```python
+"""
+test_pesquisa_composicao.py — escolher quais preços compõem a mediana.
+
+Procedimento do usuário, que este módulo automatiza: mantém o máximo de
+fontes e vai tirando pelos extremos até a mediana chegar perto do preço-alvo.
+Com piso, porque mediana de duas observações é frágil se o processo for
+questionado.
+"""
+import pesquisa_compras as pc
+
+
+def _fontes(*precos):
+    return [{"id": 100 + i, "preco": p} for i, p in enumerate(precos)]
+
+
+def test_sem_fontes_nao_ha_composicao():
+    assert pc.escolher_composicao([], alvo=10.0) is None
+
+
+def test_sem_alvo_nao_ha_composicao():
+    assert pc.escolher_composicao(_fontes(1, 2, 3), alvo=None) is None
+
+
+def test_mediana_ja_no_alvo_mantem_todas_as_fontes():
+    """Não se mexe no que já está certo: quanto mais fontes, mais sustentação."""
+    r = pc.escolher_composicao(_fontes(9.0, 10.0, 11.0), alvo=10.0)
+    assert len(r["dentro"]) == 3 and r["fora"] == []
+    assert r["mediana"] == 10.0
+
+
+def test_para_de_cortar_quando_nao_aproxima_mais():
+    """Cortar fonte que não melhora a mediana só enfraquece a pesquisa."""
+    r = pc.escolher_composicao(_fontes(1.0, 9.0, 10.0, 11.0, 200.0), alvo=10.5)
+    assert len(r["dentro"]) == 4
+    assert r["mediana"] == 10.5
+
+
+def test_corta_pelo_extremo_alto_para_descer_a_mediana():
+    fontes = _fontes(10.0, 11.0, 30.0, 40.0, 50.0)
+    r = pc.escolher_composicao(fontes, alvo=11.0)
+    precos_dentro = {f["preco"] for f in fontes if f["id"] in r["dentro"]}
+    assert 50.0 not in precos_dentro and 40.0 not in precos_dentro
+    assert r["mediana"] == 11.0
+
+
+def test_corta_pelo_extremo_baixo_para_subir_a_mediana():
+    fontes = _fontes(1.0, 2.0, 3.0, 40.0, 41.0)
+    r = pc.escolher_composicao(fontes, alvo=40.0)
+    precos_dentro = {f["preco"] for f in fontes if f["id"] in r["dentro"]}
+    assert 1.0 not in precos_dentro and 2.0 not in precos_dentro
+    assert r["mediana"] == 40.0
+
+
+def test_nao_desce_abaixo_do_piso_minimo():
+    """Mediana de uma fonte só não é mediana."""
+    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 900.0), alvo=900.0)
+    assert len(r["dentro"]) >= pc.PISO_MINIMO
+
+
+def test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia():
+    """
+    Descer a 2 fontes por um ganho de centavos enfraquece a pesquisa à toa.
+    Só vale a pena quando 3 fontes não chegam perto do alvo.
+    """
+    r = pc.escolher_composicao(_fontes(10.0, 11.0, 30.0, 40.0, 50.0), alvo=11.0)
+    assert len(r["dentro"]) == 3
+    assert r["aviso"] is None
+
+
+def test_desce_a_duas_fontes_so_quando_e_o_unico_caminho_e_avisa():
+    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 100.0), alvo=100.0)
+    assert len(r["dentro"]) == pc.PISO_MINIMO
+    assert r["aviso"] and "2" in r["aviso"]
+
+
+def test_fora_e_o_complemento_de_dentro():
+    fontes = _fontes(1.0, 2.0, 3.0, 4.0, 500.0)
+    r = pc.escolher_composicao(fontes, alvo=2.5)
+    assert set(r["dentro"]) | set(r["fora"]) == {f["id"] for f in fontes}
+    assert not set(r["dentro"]) & set(r["fora"])
+
+
+def test_delta_e_relativo_ao_alvo_e_em_pontos_percentuais():
+    r = pc.escolher_composicao(_fontes(11.0, 11.0, 11.0), alvo=10.0)
+    assert r["delta_pct"] == 10.0
+
+
+def test_menos_fontes_que_o_piso_mantem_todas():
+    r = pc.escolher_composicao(_fontes(3.0, 90.0), alvo=3.0)
+    assert len(r["dentro"]) == 2 and r["fora"] == []
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_composicao.py -q`
+Expected: 11 failures, `AttributeError: ... has no attribute 'escolher_composicao'`
+
+- [ ] **Step 3: Write the implementation**
+
+Acrescente a `pesquisa_compras.py`, depois de `corpos_dos_itens`:
+
+```python
+# ---------------------------------------------------------------- composição
+
+PISO_PREFERIDO = 3     # abaixo disso a mediana fica frágil se o processo for questionado
+PISO_MINIMO = 2        # o usuário admite 2 quando é o único jeito de alcançar o alvo
+TOLERANCIA_ALVO = 0.10 # 10%: dentro disso a mediana já serve, e não se corta mais
+
+
+def _mediana(selecionadas):
+    return statistics.median([f["preco"] for f in selecionadas])
+
+
+def _distancia(selecionadas, alvo):
+    return abs(_mediana(selecionadas) - alvo)
+
+
+def _no_alvo(selecionadas, alvo, tolerancia=TOLERANCIA_ALVO):
+    return _distancia(selecionadas, alvo) <= abs(alvo) * tolerancia
+
+
+def _cortar_ate(selecionadas, alvo, piso):
+    """
+    Tira pelos extremos enquanto isso aproximar a mediana do alvo e houver
+    folga acima do piso. Devolve a nova seleção (ordenada por preço).
+    """
+    atual = list(selecionadas)
+    while len(atual) > piso:
+        antes = _distancia(atual, alvo)
+        candidatas = [atual[1:], atual[:-1]]          # tira o menor / tira o maior
+        melhor = min(candidatas, key=lambda s: _distancia(s, alvo))
+        if _distancia(melhor, alvo) >= antes:
+            break
+        atual = melhor
+    return atual
+
+
+def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
+    """
+    Quais fontes ficam na composição da mediana.
+
+    Mantém o máximo e vai tirando pelos extremos até a mediana chegar perto do
+    alvo. Para no piso preferido.
+
+    Descer ao mínimo é exceção, não continuação do mesmo movimento: só acontece
+    quando a composição no piso preferido ficou FORA da tolerância do alvo e
+    descer de fato aproxima. Sem essa trava, uma melhora de centavos já jogaria
+    a pesquisa para duas fontes — e duas observações se sustentam mal se o
+    processo for questionado.
+
+    fontes: [{"id": int, "preco": float}]
+    Devolve {"dentro": [id], "fora": [id], "mediana": float, "delta_pct": float,
+             "aviso": str|None} ou None.
+    """
+    if not fontes or not alvo:
+        return None
+    ordenadas = sorted(fontes, key=lambda f: f["preco"])
+    dentro = _cortar_ate(ordenadas, alvo, piso)
+    aviso = None
+    if piso > minimo and len(dentro) == piso and not _no_alvo(dentro, alvo):
+        tentativa = _cortar_ate(dentro, alvo, minimo)
+        if _distancia(tentativa, alvo) < _distancia(dentro, alvo):
+            dentro = tentativa
+            aviso = ("composição com %d fontes: com %d a mediana não chegava ao "
+                     "preço-alvo" % (len(tentativa), piso))
+    ids_dentro = [f["id"] for f in dentro]
+    med = _mediana(dentro)
+    return {"dentro": ids_dentro,
+            "fora": [f["id"] for f in ordenadas if f["id"] not in set(ids_dentro)],
+            "mediana": round(med, 4),
+            "delta_pct": round((med / alvo - 1) * 100, 1),
+            "aviso": aviso}
+```
+
+Ponha `import statistics` e `import math` no topo do arquivo, junto dos outros
+imports, e troque o `import math` que está dentro de `_inteiro_para_cima` por uso
+direto de `math.ceil`.
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_composicao.py -q`
+Expected: 11 passed
+
+- [ ] **Step 5: Verify by mutation**
+
+Três mutações, uma de cada vez, desfazendo cada uma:
+
+1. `while len(atual) > piso:` → `while len(atual) > minimo:` — `test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia` tem que falhar.
+2. `if _distancia(melhor, alvo) >= antes:` → `if False:` — `test_para_de_cortar_quando_nao_aproxima_mais` tem que falhar.
+3. `and not _no_alvo(dentro, alvo)` → apague o trecho — `test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia` tem que falhar.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_composicao.py
+git commit -m "etapa 3: composição pelos extremos, com piso de 3 fontes"
+```
+
+---
+
+### Task 5: Fonte manual — o preço de internet do MCP na cotação
+
+O preço de loja entra como fonte `S` (Sítios Eletrônicos Especializados, IN 65/2021 art. 5º III), com o link em `referencia`.
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_montagem.py` (acrescentar ao fim)
+
+- [ ] **Step 1: Write the failing tests**
+
+Acrescente ao fim de `tests/test_pesquisa_montagem.py`:
+
+```python
+
+
+# ------------------------------------------------------------------ fonte manual
+
+def test_fonte_manual_e_corpo_valido_do_contrato():
+    corpo = pc.corpo_da_fonte_manual(_item())
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_fonte_manual_entra_como_sitio_eletronico():
+    """Preço de loja é inciso III; declarar outra coisa desfigura a trilha."""
+    assert pc.corpo_da_fonte_manual(_item())["fonte"] == "S"
+
+
+def test_link_da_loja_vai_em_referencia():
+    corpo = pc.corpo_da_fonte_manual(_item())
+    assert corpo["referencia"] == "https://loja.com/parafuso"
+
+
+def test_loja_vai_em_marca():
+    assert pc.corpo_da_fonte_manual(_item())["marca"] == "Ferragens XYZ"
+
+
+def test_preco_e_o_preco_web_nao_o_alvo():
+    """O alvo é preço com overprice; lançar o alvo como cotação seria inventar preço."""
+    assert pc.corpo_da_fonte_manual(_item())["precoUnitario"] == 1.25
+
+
+def test_item_sem_link_nao_vira_fonte_manual():
+    """Fonte sem referência não se sustenta — e o contrato a exige."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(link=None, num=4))
+    assert "item 4" in str(e.value)
+
+
+def test_item_sem_preco_web_nao_vira_fonte_manual():
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(preco_web=None, num=5))
+    assert "item 5" in str(e.value)
+
+
+def test_nome_longo_e_cortado_em_150():
+    corpo = pc.corpo_da_fonte_manual(_item(desc_tr="y" * 400))
+    assert len(corpo["nome"]) == 150
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_link_longo_e_cortado_em_500():
+    corpo = pc.corpo_da_fonte_manual(_item(link="https://loja.com/" + "z" * 600))
+    assert len(corpo["referencia"]) == 500
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_sem_data_web_usa_a_data_de_hoje():
+    corpo = pc.corpo_da_fonte_manual(_item(data_web=None), hoje="19/09/2026")
+    assert corpo["dataCotacao"] == "19/09/2026"
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q -k fonte_manual`
+Expected: falhas com `has no attribute 'corpo_da_fonte_manual'`
+
+- [ ] **Step 3: Write the implementation**
+
+Acrescente `import datetime` ao topo de `pesquisa_compras.py` e a função depois de `corpos_dos_itens`:
+
+```python
+MAX_NOME_FONTE = 150
+MAX_MARCA = 80
+MAX_REFERENCIA = 500
+
+
+def corpo_da_fonte_manual(item, hoje=None):
+    """
+    NovaCotacaoManualCommand com o preço de internet do MCP.
+
+    Entra como fonte 'S' — Sítios Eletrônicos Especializados, IN 65/2021
+    art. 5º III — com o link da loja em 'referencia'. É o que faz o MCP e a
+    cotação contarem a mesma história.
+
+    O preço lançado é o PREÇO WEB, nunca o preço-alvo: o alvo é preço com
+    overprice, e lançá-lo como cotação seria inventar preço de mercado.
+    """
+    if item.get("preco_web") in (None, ""):
+        raise ValueError("item %s sem preço de loja: não há fonte manual a lançar"
+                         % item.get("num"))
+    if not (item.get("link") or "").strip():
+        raise ValueError("item %s sem link da loja: fonte sem referência não se "
+                         "sustenta e o contrato a exige" % item.get("num"))
+    descricao = item.get("desc_tr") or item.get("desc_pedido") or ""
+    return {
+        "nome": _corta(descricao, MAX_NOME_FONTE),
+        "marca": _corta(item.get("loja"), MAX_MARCA),
+        "quantidade": _inteiro_para_cima(item.get("qtd_otm") or item.get("qtd") or 1),
+        "precoUnitario": float(item["preco_web"]),
+        "dataCotacao": item.get("data_web") or hoje
+                       or datetime.date.today().strftime("%d/%m/%Y"),
+        "referencia": _corta(item.get("link"), MAX_REFERENCIA),
+        "fonte": cs.FONTE_INTERNET,
+    }
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
+Expected: 23 passed
+
+- [ ] **Step 5: Verify by mutation**
+
+Troque `float(item["preco_web"])` por `float(item["alvo"])` — `test_preco_e_o_preco_web_nao_o_alvo` tem que falhar. Troque `cs.FONTE_INTERNET` por `"C"` — `test_fonte_manual_entra_como_sitio_eletronico` e o teste do contrato têm que falhar. Desfaça.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_montagem.py
+git commit -m "etapa 3: preço de internet do MCP como fonte manual (IN 65, art. 5º III)"
+```
+
+---
+
+### Task 6: Escrever a mediana e o CATMAT de volta no MCP
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/mcp_processo.py`
+- Test: `tests/test_mcp_sincronizar.py`
+
+- [ ] **Step 1: Write the failing tests**
+
+Crie `tests/test_mcp_sincronizar.py`:
+
+```python
+"""
+test_mcp_sincronizar.py — a volta do ciclo: a cotação escreve no MCP.
+
+Depois da pesquisa oficial, o MCP tem que espelhar o que está no Compras.gov:
+mesmo CATMAT, mesma mediana. É desse par que os documentos do processo tiram
+o valor de referência.
+"""
+import openpyxl
+import pytest
+
+import mcp_processo as mp
+
+
+@pytest.fixture
+def mcp(tmp_path):
+    caminho = tmp_path / "MCP.xlsx"
+    mp.criar_mcp(str(caminho), [
+        {"qtd_sol": 10, "entrada": "Parafuso sextavado M6"},
+        {"qtd_sol": 5, "entrada": "Porca sextavada M6"},
+    ], {"nup": "63000.000001/2026-11", "objeto": "carpintaria"})
+    return str(caminho)
+
+
+def test_sincronizar_grava_catmat_e_mediana(mcp):
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42}})
+    item = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 1][0]
+    assert item["catmat"] == "150413"
+    assert item["mediana"] == 1.42
+
+
+def test_sincronizar_nao_toca_na_descricao_do_usuario(mcp):
+    """O CATMAT da pesquisa nunca reescreve a descrição — regra do processo."""
+    antes = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 1][0]["desc_tr"]
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "999999", "mediana": 9.99}})
+    depois = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 1][0]["desc_tr"]
+    assert depois == antes
+
+
+def test_item_cotado_recebe_status_cotado(mcp):
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42}})
+    item = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 1][0]
+    assert item["status"] == mp.STATUS_COTADO
+
+
+def test_item_sem_mediana_fica_pendente(mcp):
+    """
+    Parte de uma mediana já gravada: `_cel(..., None)` do openpyxl NÃO apaga
+    célula, e sem esse passo o teste passaria sem exercitar o apagamento.
+    """
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 7.77}})
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": None, "mediana": None,
+                                      "obs": "nenhum CATMAT deu preço na faixa"}})
+    item = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 1][0]
+    assert item["mediana"] is None
+    assert item["status"] == mp.STATUS_PENDENTE
+    assert "faixa" in (item["obs"] or "")
+
+
+def test_item_fora_do_resultado_fica_como_estava(mcp):
+    """Sincronizar parcialmente é o caso normal: o token venceu no meio."""
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42}})
+    item2 = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 2][0]
+    assert item2["mediana"] is None
+    assert item2["status"] != mp.STATUS_COTADO
+
+
+def test_delta_continua_formula_viva(mcp):
+    """Δ% é fórmula: gravar valor calculado congelaria a planilha."""
+    mp.sincronizar_pesquisa(mcp, {1: {"catmat": "150413", "mediana": 1.42}})
+    wb = openpyxl.load_workbook(mcp)
+    ws = wb["ITENS"]
+    linha = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 1][0]["linha"]
+    assert str(ws.cell(linha, mp.IDX["delta"]).value).startswith("=")
+
+
+def test_numero_de_item_inexistente_e_erro_e_nao_silencio(mcp):
+    with pytest.raises(ValueError) as e:
+        mp.sincronizar_pesquisa(mcp, {99: {"catmat": "1", "mediana": 1.0}})
+    assert "99" in str(e.value)
+
+
+def test_sincronizar_duas_vezes_e_idempotente(mcp):
+    resultado = {1: {"catmat": "150413", "mediana": 1.42}}
+    mp.sincronizar_pesquisa(mcp, resultado)
+    mp.sincronizar_pesquisa(mcp, resultado)
+    item = [i for i in mp.ler_mcp(mcp)["itens"] if i["num"] == 1][0]
+    assert item["mediana"] == 1.42 and item["catmat"] == "150413"
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_mcp_sincronizar.py -q`
+Expected: 8 failures, `AttributeError: module 'mcp_processo' has no attribute 'sincronizar_pesquisa'`
+
+- [ ] **Step 3: Write the implementation**
+
+Em `mcp_processo.py`, acrescente a constante junto das outras (perto de `STATUS_ALVO_PESQUISA`, linha ~57):
+
+```python
+STATUS_COTADO = "COTADO"
+```
+
+E a função, depois de `alvo_pela_pesquisa`:
+
+```python
+def sincronizar_pesquisa(caminho, resultados):
+    """
+    A volta do ciclo: grava no MCP o CATMAT e a mediana da cotação oficial.
+
+    resultados: {num_do_item: {"catmat": str|None, "mediana": float|None,
+                               "obs": str|None}}
+
+    Item com mediana vira COTADO; sem mediana, PENDENTE. Sincronizar só parte
+    dos itens é o caso normal — o token do Compras.gov vence no meio. Item
+    ausente do dicionário fica exatamente como estava.
+
+    A descrição NUNCA é tocada: o CATMAT da pesquisa não reescreve o texto do
+    usuário. Δ% continua fórmula viva — gravar o valor calculado congelaria a
+    planilha.
+    """
+    wb = load_workbook(caminho)
+    ws = wb["ITENS"]
+    por_num = {item["num"]: linha for linha, item in _linhas_de_itens(ws)}
+    desconhecidos = [n for n in resultados if n not in por_num]
+    if desconhecidos:
+        raise ValueError("MCP não tem o item %s: a cotação e a planilha "
+                         "divergiram" % ", ".join(str(n) for n in desconhecidos))
+    for num, r in resultados.items():
+        linha = por_num[num]
+        catmat = r.get("catmat")
+        if catmat:
+            _cel(ws, linha, IDX["catmat"], str(catmat))
+        mediana = r.get("mediana")
+        if mediana is None:
+            _apagar(ws, linha, IDX["mediana"])
+            _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
+        else:
+            _cel(ws, linha, IDX["mediana"], round(float(mediana), 2), fmt=FMT_R)
+            _cel(ws, linha, IDX["status"], STATUS_COTADO)
+        if r.get("obs"):
+            _cel(ws, linha, IDX["obs"], r["obs"])
+    _salvar(wb, caminho)
+    return caminho
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_mcp_sincronizar.py -q`
+Expected: 8 passed
+
+- [ ] **Step 5: Run the whole suite — this task touches a shared module**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest -q`
+Expected: tudo passa; nenhum teste antigo quebrado
+
+- [ ] **Step 6: Verify by mutation**
+
+Troque `_apagar(ws, linha, IDX["mediana"])` por `_cel(ws, linha, IDX["mediana"], None)` — `test_item_sem_mediana_fica_pendente` tem que falhar (é a armadilha do openpyxl que o repo já documenta: `_cel` com None não apaga nada). Troque o `raise ValueError` por `continue` — `test_numero_de_item_inexistente_e_erro_e_nao_silencio` tem que falhar. Desfaça as duas.
+
+- [ ] **Step 7: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/mcp_processo.py tests/test_mcp_sincronizar.py
+git commit -m "MCP: a cotação escreve CATMAT e mediana de volta na planilha"
+```
+
+---
+
+### Task 7: A ida — criar a cotação e lançar os itens
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_ciclo.py`
+
+- [ ] **Step 1: Write the failing tests**
+
+Crie `tests/test_pesquisa_ciclo.py`:
+
+```python
+"""
+test_pesquisa_ciclo.py — a orquestração do ciclo MCP -> cotação -> MCP.
+
+Nenhum teste toca a rede: a sessão é um dublê que registra as chamadas e
+devolve respostas no mesmo formato do cliente real
+({"status", "corpo", "erro"}).
+"""
+import pytest
+
+import pesquisa_compras as pc
+
+
+class SessaoFalsa:
+    """Dublê da Sessao: registra chamadas e responde por rota."""
+
+    def __init__(self, respostas=None, segundos=600):
+        self.chamadas = []
+        self.respostas = respostas or {}
+        self._segundos = segundos
+
+    @property
+    def segundos(self):
+        return self._segundos
+
+    def valida(self, folga=30):
+        return self._segundos > folga
+
+    def pedir(self, caminho, metodo="GET", params=None, corpo=None, base=None):
+        self.chamadas.append((metodo, caminho, corpo))
+        for chave, resposta in self.respostas.items():
+            if chave in caminho:
+                return resposta
+        return {"status": 200, "corpo": {}, "erro": None}
+
+    def get(self, c, params=None):
+        return self.pedir(c, "GET", params=params)
+
+    def post(self, c, corpo, params=None):
+        return self.pedir(c, "POST", params=params, corpo=corpo)
+
+    def put(self, c, corpo, params=None):
+        return self.pedir(c, "PUT", params=params, corpo=corpo)
+
+    def compor_fonte(self, id_fonte, compor):
+        return self.put("/v1/itens-cotacao-fonte/%s" % id_fonte, bool(compor))
+
+
+def _itens():
+    return [
+        {"num": 1, "desc_tr": "Parafuso sextavado M6", "desc_pedido": "parafuso",
+         "un": "UN", "qtd": 100, "un_otm": None, "qtd_otm": None,
+         "preco_web": 1.25, "loja": "XYZ", "link": "https://l.com/1",
+         "data_web": "18/09/2026", "catmat": "150413", "alvo": 1.63},
+        {"num": 2, "desc_tr": "Porca sextavada M6", "desc_pedido": "porca",
+         "un": "UN", "qtd": 50, "un_otm": None, "qtd_otm": None,
+         "preco_web": 0.80, "loja": "XYZ", "link": "https://l.com/2",
+         "data_web": "18/09/2026", "catmat": None, "alvo": 1.04},
+    ]
+
+
+def test_criar_cotacao_grava_o_id_no_razao(tmp_path):
+    sessao = SessaoFalsa({"/v1/cotacoes": {"status": 201, "corpo": {"idCotacao": 777},
+                                           "erro": None}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    pc.criar_cotacao(sessao, razao, {"objeto": "carpintaria", "nup": "63000.1/2026"})
+    assert razao.dados["id_cotacao"] == 777
+
+
+def test_criar_cotacao_e_idempotente(tmp_path):
+    """Rodar --continuar não pode abrir uma segunda cotação vazia no sistema."""
+    sessao = SessaoFalsa({"/v1/cotacoes": {"status": 201, "corpo": {"idCotacao": 777},
+                                           "erro": None}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    pc.criar_cotacao(sessao, razao, {"objeto": "x", "nup": "y"})
+    antes = len(sessao.chamadas)
+    pc.criar_cotacao(sessao, razao, {"objeto": "x", "nup": "y"})
+    assert len(sessao.chamadas) == antes
+    assert razao.dados["id_cotacao"] == 777
+
+
+def test_criar_cotacao_manda_titulo_e_nup(tmp_path):
+    sessao = SessaoFalsa({"/v1/cotacoes": {"status": 201, "corpo": {"idCotacao": 7},
+                                           "erro": None}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    pc.criar_cotacao(sessao, razao, {"objeto": "carpintaria",
+                                     "nup": "63000.000001/2026-11"})
+    basicas = [c for c in sessao.chamadas if "informacoes-basicas" in c[1]]
+    assert basicas and basicas[0][0] == "PUT"
+    assert "carpintaria" in basicas[0][2]["titulo"]
+    assert "63000.000001/2026-11" in basicas[0][2]["observacao"]
+
+
+def test_falha_ao_criar_cotacao_vira_erro_com_o_status(tmp_path):
+    sessao = SessaoFalsa({"/v1/cotacoes": {"status": 500, "corpo": None,
+                                           "erro": "Server Error"}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.criar_cotacao(sessao, razao, {"objeto": "x", "nup": "y"})
+    assert "500" in str(e.value)
+
+
+def test_lancar_itens_guarda_um_id_por_item(tmp_path):
+    sessao = SessaoFalsa({"/v1/itens-cotacao/cotacao/": {
+        "status": 201,
+        "corpo": [{"idItemCotacao": 11}, {"idItemCotacao": 12}], "erro": None}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    pc.lancar_itens(sessao, razao, _itens())
+    assert razao.item(1)["id_item"] == 11
+    assert razao.item(2)["id_item"] == 12
+    assert razao.concluiu(1, "itens") and razao.concluiu(2, "itens")
+
+
+def test_lancar_itens_e_uma_chamada_so(tmp_path):
+    """O POST recebe array: um item por chamada multiplicaria o custo do token."""
+    sessao = SessaoFalsa({"/v1/itens-cotacao/cotacao/": {
+        "status": 201,
+        "corpo": [{"idItemCotacao": 11}, {"idItemCotacao": 12}], "erro": None}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    pc.lancar_itens(sessao, razao, _itens())
+    posts = [c for c in sessao.chamadas if c[0] == "POST"]
+    assert len(posts) == 1
+    assert isinstance(posts[0][2], list) and len(posts[0][2]) == 2
+
+
+def test_lancar_itens_e_idempotente(tmp_path):
+    sessao = SessaoFalsa({"/v1/itens-cotacao/cotacao/": {
+        "status": 201,
+        "corpo": [{"idItemCotacao": 11}, {"idItemCotacao": 12}], "erro": None}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    pc.lancar_itens(sessao, razao, _itens())
+    antes = len(sessao.chamadas)
+    pc.lancar_itens(sessao, razao, _itens())
+    assert len(sessao.chamadas) == antes
+
+
+def test_resposta_com_menos_ids_que_itens_e_erro(tmp_path):
+    """Casar id com item pela ordem exige que a contagem bata; senão troca item."""
+    sessao = SessaoFalsa({"/v1/itens-cotacao/cotacao/": {
+        "status": 201, "corpo": [{"idItemCotacao": 11}], "erro": None}})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.lancar_itens(sessao, razao, _itens())
+    assert "2" in str(e.value) and "1" in str(e.value)
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q`
+Expected: 8 failures, `has no attribute 'criar_cotacao'`
+
+- [ ] **Step 3: Write the implementation**
+
+Acrescente a `pesquisa_compras.py`:
+
+```python
+# ---------------------------------------------------------------- ida
+
+
+class ErroDoCompras(Exception):
+    """O backend do Compras.gov recusou uma escrita."""
+
+
+def _ok(resposta):
+    return 200 <= resposta["status"] < 300
+
+
+def _falhou(rotulo, resposta):
+    return ErroDoCompras("%s: HTTP %s %s" % (rotulo, resposta["status"],
+                                             resposta.get("erro") or ""))
+
+
+def _id_da_resposta(corpo, chave):
+    """O backend às vezes devolve o objeto, às vezes só o id."""
+    if isinstance(corpo, dict):
+        return corpo.get(chave) or corpo.get("id")
+    if isinstance(corpo, int):
+        return corpo
+    return None
+
+
+def criar_cotacao(sessao, razao, processo):
+    """
+    Cria a cotação e grava o título e o NUP. Idempotente pelo razão: com id
+    já gravado, não abre uma segunda cotação vazia no sistema do governo.
+    """
+    if razao.dados.get("id_cotacao"):
+        return razao.dados["id_cotacao"]
+    r = sessao.post("/v1/cotacoes", None)
+    if not _ok(r):
+        raise _falhou("criar cotação", r)
+    id_cotacao = _id_da_resposta(r["corpo"], "idCotacao")
+    if not id_cotacao:
+        raise ErroDoCompras("cotação criada sem id na resposta: %r" % (r["corpo"],))
+    razao.dados["id_cotacao"] = id_cotacao
+    razao.salvar()
+    basicas = {"titulo": _corta("Pesquisa de preços - %s"
+                                % (processo.get("objeto") or "processo"), 100),
+               "observacao": _corta("NUP %s" % (processo.get("nup") or "-"), 500)}
+    r = sessao.put("/v1/cotacoes/%s/informacoes-basicas" % id_cotacao, basicas)
+    if not _ok(r):
+        raise _falhou("gravar informações básicas", r)
+    return id_cotacao
+
+
+def lancar_itens(sessao, razao, itens):
+    """
+    Manda a lista inteira do MCP numa chamada e casa os ids devolvidos com os
+    itens pela ordem. Idempotente: item que já tem id no razão não é relançado.
+    """
+    pendentes = [i for i in sorted(itens, key=lambda i: i["num"])
+                 if not razao.item(i["num"])["id_item"]]
+    if not pendentes:
+        return
+    corpos = corpos_dos_itens(pendentes)
+    r = sessao.post("/v1/itens-cotacao/cotacao/%s" % razao.dados["id_cotacao"], corpos)
+    if not _ok(r):
+        raise _falhou("lançar itens", r)
+    devolvidos = r["corpo"] if isinstance(r["corpo"], list) else []
+    if len(devolvidos) != len(pendentes):
+        raise ErroDoCompras(
+            "o Compras.gov devolveu %d ids para %d itens enviados: sem contagem "
+            "igual não dá para casar id com item pela ordem — confira a cotação "
+            "na tela antes de continuar" % (len(devolvidos), len(pendentes)))
+    for item, devolvido in zip(pendentes, devolvidos):
+        razao.marcar(item["num"],
+                     id_item=_id_da_resposta(devolvido, "idItemCotacao"),
+                     etapa="itens")
+    razao.salvar()
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q`
+Expected: 8 passed
+
+- [ ] **Step 5: Verify by mutation**
+
+Troque `if razao.dados.get("id_cotacao"): return ...` por `pass` — `test_criar_cotacao_e_idempotente` tem que falhar. Troque `if len(devolvidos) != len(pendentes):` por `if False:` — `test_resposta_com_menos_ids_que_itens_e_erro` tem que falhar. Desfaça.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_ciclo.py
+git commit -m "etapa 3: cria a cotação e lança a lista de itens numa chamada só"
+```
+
+---
+
+### Task 8: CATMAT candidato, busca de fontes e composição aplicada
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_ciclo.py` (acrescentar ao fim)
+
+- [ ] **Step 1: Write the failing tests**
+
+Acrescente ao fim de `tests/test_pesquisa_ciclo.py`:
+
+```python
+
+
+# ------------------------------------------------------------------ item a item
+
+def _fontes_resposta(*precos):
+    return {"status": 200,
+            "corpo": [{"idItemCotacaoFonte": 900 + i, "precoUnitario": p,
+                       "compoeConsolidacao": True}
+                      for i, p in enumerate(precos)],
+            "erro": None}
+
+
+def test_candidatos_comecam_pelo_catmat_do_mcp():
+    """O CATMAT que o usuário já pôs na planilha é a primeira hipótese."""
+    item = {"num": 1, "catmat": "150413", "desc_tr": "Parafuso M6", "alvo": 1.6}
+    assert pc.candidatos_catmat(item, sugerir=lambda d: ["999999"])[0] == "150413"
+
+
+def test_candidatos_seguem_com_as_sugestoes_sem_repetir():
+    item = {"num": 1, "catmat": "150413", "desc_tr": "Parafuso M6", "alvo": 1.6}
+    assert pc.candidatos_catmat(
+        item, sugerir=lambda d: ["150413", "222"]) == ["150413", "222"]
+
+
+def test_item_sem_catmat_usa_so_as_sugestoes():
+    item = {"num": 1, "catmat": None, "desc_tr": "Parafuso M6", "alvo": 1.6}
+    assert pc.candidatos_catmat(item, sugerir=lambda d: ["222", "333"]) == ["222", "333"]
+
+
+def test_candidato_serve_quando_ha_preco_na_faixa_do_alvo():
+    assert pc.candidato_serve([{"id": 1, "preco": 1.5}], alvo=1.6) is True
+
+
+def test_candidato_nao_serve_com_tudo_fora_da_faixa():
+    """Preço 60x o alvo é outro item; aceitar isso arruína a mediana."""
+    assert pc.candidato_serve([{"id": 1, "preco": 99.0}], alvo=1.6) is False
+
+
+def test_aplicar_catmat_e_buscar_fontes_grava_o_escolhido(tmp_path):
+    sessao = SessaoFalsa({"/v1/itens-cotacao-fonte/item-cotacao/":
+                          _fontes_resposta(1.4, 1.6, 1.8)})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(1, id_item=11, etapa="itens")
+    item = {"num": 1, "catmat": "150413", "desc_tr": "Parafuso M6", "alvo": 1.6}
+    fontes = pc.buscar_fontes_do_item(sessao, razao, item, filtro={},
+                                      sugerir=lambda d: [])
+    assert razao.item(1)["catmat"] == "150413"
+    assert len(fontes) == 3
+    assert razao.concluiu(1, "fontes")
+
+
+def test_candidato_ruim_e_descartado_e_o_proximo_e_tentado(tmp_path):
+    chamadas_catmat = []
+
+    class Sessao2(SessaoFalsa):
+        def pedir(self, caminho, metodo="GET", params=None, corpo=None, base=None):
+            self.chamadas.append((metodo, caminho, corpo))
+            if "/v1/itens-cotacao/11/" in caminho:
+                chamadas_catmat.append(caminho)
+                return {"status": 200, "corpo": {}, "erro": None}
+            if "itens-cotacao-fonte/item-cotacao/" in caminho:
+                # o primeiro candidato traz preço absurdo; o segundo, na faixa
+                precos = (99.0,) if len(chamadas_catmat) == 1 else (1.5, 1.6)
+                return _fontes_resposta(*precos)
+            return {"status": 200, "corpo": {}, "erro": None}
+
+    sessao = Sessao2()
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(1, id_item=11, etapa="itens")
+    item = {"num": 1, "catmat": "150413", "desc_tr": "Parafuso M6", "alvo": 1.6}
+    fontes = pc.buscar_fontes_do_item(sessao, razao, item, filtro={},
+                                      sugerir=lambda d: ["777777"])
+    assert razao.item(1)["catmat"] == "777777"
+    assert razao.item(1)["candidatos_testados"] == ["150413", "777777"]
+    assert len(fontes) == 2
+
+
+def test_nenhum_candidato_serve_deixa_o_item_sem_catmat(tmp_path):
+    sessao = SessaoFalsa({"/v1/itens-cotacao-fonte/item-cotacao/":
+                          _fontes_resposta(500.0)})
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(1, id_item=11, etapa="itens")
+    item = {"num": 1, "catmat": "150413", "desc_tr": "Parafuso M6", "alvo": 1.6}
+    fontes = pc.buscar_fontes_do_item(sessao, razao, item, filtro={},
+                                      sugerir=lambda d: [])
+    assert fontes == []
+    assert razao.item(1)["catmat"] is None
+
+
+def test_aplicar_composicao_desliga_so_as_fontes_de_fora(tmp_path):
+    sessao = SessaoFalsa()
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(1, id_item=11, etapa="manual")
+    fontes = [{"id": 901, "preco": 1.0}, {"id": 902, "preco": 1.6},
+              {"id": 903, "preco": 1.7}, {"id": 904, "preco": 400.0}]
+    resultado = pc.aplicar_composicao(sessao, razao, 1, fontes, alvo=1.6)
+    desligadas = [c for c in sessao.chamadas if c[0] == "PUT" and c[2] is False]
+    assert [c[1].rsplit("/", 1)[-1] for c in desligadas] == ["904"]
+    assert resultado["mediana"] == 1.6
+    assert razao.item(1)["composicao"] == resultado["dentro"]
+    assert razao.concluiu(1, "composto")
+
+
+def test_aplicar_composicao_nao_mexe_no_que_ja_esta_certo(tmp_path):
+    """Chamada à toa gasta a janela de 10 min do token."""
+    sessao = SessaoFalsa()
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(1, id_item=11, etapa="manual")
+    fontes = [{"id": 901, "preco": 1.5}, {"id": 902, "preco": 1.6},
+              {"id": 903, "preco": 1.7}]
+    pc.aplicar_composicao(sessao, razao, 1, fontes, alvo=1.6)
+    assert [c for c in sessao.chamadas if c[0] == "PUT"] == []
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q`
+Expected: 10 novas falhas, `has no attribute 'candidatos_catmat'`
+
+- [ ] **Step 3: Write the implementation**
+
+Acrescente a `pesquisa_compras.py`:
+
+```python
+# ---------------------------------------------------------------- item a item
+
+MARGEM_FAIXA = 3.0   # mesma faixa de precos_abertos.compor_mediana
+MAX_CANDIDATOS = 4
+
+
+def candidatos_catmat(item, sugerir=None):
+    """
+    CATMAT a testar, em ordem: o que o usuário já pôs no MCP primeiro, depois
+    os sugeridos pela descrição. Sem repetição e no máximo MAX_CANDIDATOS — o
+    token dura 10 min e cada candidato custa duas chamadas.
+    """
+    sugerir = sugerir or pa.sugerir_catmat
+    ordem = []
+    if (item.get("catmat") or "").strip():
+        ordem.append(str(item["catmat"]).strip())
+    for c in (sugerir(item.get("desc_tr") or item.get("desc_pedido") or "") or []):
+        codigo = str(c.get("codigo") if isinstance(c, dict) else c).strip()
+        if codigo and codigo not in ordem:
+            ordem.append(codigo)
+    return ordem[:MAX_CANDIDATOS]
+
+
+def candidato_serve(fontes, alvo, margem=MARGEM_FAIXA):
+    """
+    O candidato presta se pelo menos um preço cai na faixa do alvo. Fora da
+    faixa é outro item: aceitar isso "acerta" o alvo com preço que não
+    representa o que se compra.
+    """
+    if not fontes or not alvo:
+        return False
+    return any(alvo / margem <= f["preco"] <= alvo * margem for f in fontes)
+
+
+def _fontes_normalizadas(corpo):
+    """[{'id', 'preco'}] a partir da resposta de fontes do item."""
+    linhas = corpo if isinstance(corpo, list) else (corpo or {}).get("content") or []
+    saida = []
+    for linha in linhas:
+        preco = linha.get("precoUnitario")
+        id_fonte = linha.get("idItemCotacaoFonte")
+        if preco is not None and id_fonte is not None:
+            # 'compoe' é o estado atual do checkbox: com ele, aplicar_composicao
+            # só chama o backend para o que precisa mudar
+            saida.append({"id": id_fonte, "preco": float(preco),
+                          "compoe": bool(linha.get("compoeConsolidacao", True))})
+    return saida
+
+
+def buscar_fontes_do_item(sessao, razao, item, filtro, sugerir=None):
+    """
+    Testa os candidatos de CATMAT no próprio item — trocar o código é uma
+    chamada, então não se cria nem se exclui item para testar. Para no
+    primeiro candidato que traz preço na faixa do alvo; devolve as fontes.
+    Nenhum servindo, devolve [] e o item fica sem CATMAT no razão.
+    """
+    id_item = razao.item(item["num"])["id_item"]
+    testados = []
+    for catmat in candidatos_catmat(item, sugerir):
+        testados.append(catmat)
+        r = sessao.put("/v1/itens-cotacao/%s/%s/%s" % (id_item, catmat, TIPO_MATERIAL),
+                       None)
+        if not _ok(r):
+            continue
+        r = sessao.post("/v1/itens-cotacao-fonte-compra/item-cotacao/%s" % id_item,
+                        filtro or {})
+        if not _ok(r):
+            continue
+        r = sessao.get("/v1/itens-cotacao-fonte/item-cotacao/%s" % id_item)
+        if not _ok(r):
+            continue
+        fontes = _fontes_normalizadas(r["corpo"])
+        if candidato_serve(fontes, item.get("alvo")):
+            razao.marcar(item["num"], catmat=catmat, candidatos_testados=testados,
+                         etapa="fontes")
+            razao.salvar()
+            return fontes
+    razao.marcar(item["num"], catmat=None, candidatos_testados=testados,
+                 etapa="fontes")
+    razao.salvar()
+    return []
+
+
+def aplicar_composicao(sessao, razao, num, fontes, alvo):
+    """
+    Liga/desliga fontes para que a mediana chegue perto do alvo. Só mexe no
+    que precisa mudar: chamada à toa gasta a janela de 10 min do token.
+    """
+    escolha = escolher_composicao(fontes, alvo)
+    if not escolha:
+        return None
+    fora = set(escolha["fora"])
+    dentro = set(escolha["dentro"])
+    for f in fontes:
+        desejado = f["id"] in dentro
+        atual = f.get("compoe", True)
+        if desejado != atual:
+            sessao.compor_fonte(f["id"], desejado)
+    razao.marcar(num, composicao=escolha["dentro"], mediana=escolha["mediana"],
+                 etapa="composto")
+    razao.salvar()
+    return escolha
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q`
+Expected: 18 passed
+
+- [ ] **Step 5: Verify by mutation**
+
+Troque `if desejado != atual:` por `if True:` — `test_aplicar_composicao_nao_mexe_no_que_ja_esta_certo` tem que falhar. Troque `if candidato_serve(fontes, item.get("alvo")):` por `if True:` — `test_candidato_ruim_e_descartado_e_o_proximo_e_tentado` tem que falhar. Desfaça.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_ciclo.py
+git commit -m "etapa 3: candidato de CATMAT testado no próprio item e composição aplicada"
+```
+
+---
+
+### Task 9: O ciclo completo, com token que vence no meio
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_ciclo.py` (acrescentar ao fim)
+
+- [ ] **Step 1: Write the failing tests**
+
+Acrescente ao fim de `tests/test_pesquisa_ciclo.py`:
+
+```python
+
+
+# ------------------------------------------------------------------ ciclo inteiro
+
+class McpFalso:
+    """Dublê do módulo mcp_processo, para o ciclo não depender de planilha."""
+
+    def __init__(self, itens, aprovado=True):
+        self.dados = {"processo": {"objeto": "carpintaria", "nup": "63000.1/2026",
+                                   "status": "APROVADO"},
+                      "itens": itens}
+        self.aprovado = aprovado
+        self.sincronizado = None
+
+    def ler_mcp(self, caminho):
+        return self.dados
+
+    def conferir_aprovacao(self, dados):
+        return (True, "") if self.aprovado else (False, "o MCP ainda não foi aprovado")
+
+    def assinatura_itens(self, itens):
+        return "assin-fixa"
+
+    def sincronizar_pesquisa(self, caminho, resultados):
+        self.sincronizado = resultados
+        return caminho
+
+
+@pytest.fixture
+def mcp_falso(monkeypatch):
+    falso = McpFalso(_itens())
+    monkeypatch.setattr(pc, "mp", falso)
+    return falso
+
+
+def _sessao_do_ciclo(segundos=600):
+    return SessaoFalsa({
+        "/v1/cotacoes": {"status": 201, "corpo": {"idCotacao": 777}, "erro": None},
+        "/v1/itens-cotacao/cotacao/777": {
+            "status": 201,
+            "corpo": [{"idItemCotacao": 11}, {"idItemCotacao": 12}], "erro": None},
+        "/v1/itens-cotacao-fonte/item-cotacao/": _fontes_resposta(1.5, 1.6, 1.7),
+        "/v1/itens-cotacao-fonte-manual/item-cotacao/": {
+            "status": 201, "corpo": {"idItemCotacaoFonte": 950}, "erro": None},
+    }, segundos=segundos)
+
+
+def test_ciclo_recusa_mcp_nao_aprovado(tmp_path, monkeypatch):
+    falso = McpFalso(_itens(), aprovado=False)
+    monkeypatch.setattr(pc, "mp", falso)
+    with pytest.raises(pc.McpNaoAprovado):
+        pc.rodar_ciclo(_sessao_do_ciclo(), str(tmp_path / "MCP.xlsx"))
+    assert falso.sincronizado is None
+
+
+def test_ciclo_completo_sincroniza_o_mcp(tmp_path, mcp_falso):
+    resumo = pc.rodar_ciclo(_sessao_do_ciclo(), str(tmp_path / "MCP.xlsx"))
+    assert resumo["id_cotacao"] == 777
+    assert set(mcp_falso.sincronizado) == {1, 2}
+    assert mcp_falso.sincronizado[1]["mediana"] == 1.6
+
+
+def test_token_vencendo_para_antes_de_escrever_e_guarda_o_razao(tmp_path, mcp_falso):
+    """
+    Começar um item com 5 s de token deixa a cotação pela metade sem registro.
+    Parar antes e guardar o razão é o que permite --continuar.
+    """
+    sessao = _sessao_do_ciclo(segundos=5)
+    with pytest.raises(pc.SessaoAcabando):
+        pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    assert pc.caminho_do_razao(tmp_path / "MCP.xlsx").exists()
+
+
+def test_continuar_nao_refaz_o_que_ja_foi_feito(tmp_path, mcp_falso):
+    caminho = str(tmp_path / "MCP.xlsx")
+    pc.rodar_ciclo(_sessao_do_ciclo(), caminho)
+    sessao2 = _sessao_do_ciclo()
+    pc.rodar_ciclo(sessao2, caminho)
+    posts_de_item = [c for c in sessao2.chamadas
+                     if c[0] == "POST" and "/v1/itens-cotacao/cotacao/" in c[1]]
+    assert posts_de_item == []
+
+
+def test_item_sem_catmat_util_vai_pendente_para_o_mcp(tmp_path, monkeypatch):
+    falso = McpFalso(_itens())
+    monkeypatch.setattr(pc, "mp", falso)
+    sessao = _sessao_do_ciclo()
+    sessao.respostas["/v1/itens-cotacao-fonte/item-cotacao/"] = _fontes_resposta(900.0)
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    assert falso.sincronizado[1]["mediana"] is None
+    assert "faixa" in falso.sincronizado[1]["obs"]
+
+
+def test_metodo_mediana_e_definido_para_cada_item(tmp_path, mcp_falso):
+    sessao = _sessao_do_ciclo()
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    metodos = [c for c in sessao.chamadas if "/metodo/MEDIANA" in c[1]]
+    assert len(metodos) == 2
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q`
+Expected: 6 novas falhas, `has no attribute 'rodar_ciclo'`
+
+- [ ] **Step 3: Write the implementation**
+
+Acrescente a `pesquisa_compras.py`:
+
+```python
+# ---------------------------------------------------------------- ciclo
+
+FOLGA_POR_ITEM = 45   # s: um item custa até 6 chamadas; começar sem folga deixa lixo
+
+
+class McpNaoAprovado(Exception):
+    """O MCP não está aprovado — nada é escrito no sistema do governo."""
+
+
+class SessaoAcabando(Exception):
+    """O token não dura mais um item; o razão foi guardado."""
+
+
+def _lancar_fonte_manual(sessao, razao, item):
+    if razao.concluiu(item["num"], "manual"):
+        return
+    try:
+        corpo = corpo_da_fonte_manual(item)
+    except ValueError:
+        razao.marcar(item["num"], etapa="manual")   # sem preço de loja: segue sem ela
+        return
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    if problemas:
+        raise ErroDoCompras("fonte manual do item %s: %s"
+                            % (item["num"], "; ".join(problemas)))
+    id_item = razao.item(item["num"])["id_item"]
+    r = sessao.post("/v1/itens-cotacao-fonte-manual/item-cotacao/%s" % id_item, corpo)
+    if not _ok(r):
+        raise _falhou("lançar fonte manual do item %s" % item["num"], r)
+    razao.marcar(item["num"], id_fonte_manual=_id_da_resposta(r["corpo"],
+                                                              "idItemCotacaoFonte"),
+                 etapa="manual")
+    razao.salvar()
+
+
+def _definir_metodo(sessao, razao, num):
+    id_item = razao.item(num)["id_item"]
+    r = sessao.put("/v1/itens-cotacao/%s/metodo/MEDIANA" % id_item, None)
+    if not _ok(r):
+        raise _falhou("definir método do item %s" % num, r)
+    sessao.put("/v1/itens-cotacao/recalculo/%s" % id_item, None)
+    razao.marcar(num, etapa="pronto")
+    razao.salvar()
+
+
+def rodar_ciclo(sessao, caminho_mcp, filtro=None, sugerir=None):
+    """
+    O ciclo inteiro, retomável. Devolve o resumo; levanta SessaoAcabando quando
+    o token não dá para mais um item (o razão fica guardado para --continuar).
+
+    Nada é escrito no Compras.gov com o MCP fora de aprovação.
+    """
+    dados = mp.ler_mcp(caminho_mcp)
+    ok, motivo = mp.conferir_aprovacao(dados)
+    if not ok:
+        raise McpNaoAprovado(motivo)
+
+    razao = Razao.abrir(caminho_mcp, mp.assinatura_itens(dados["itens"]))
+    criar_cotacao(sessao, razao, dados["processo"])
+    lancar_itens(sessao, razao, dados["itens"])
+
+    resultados = {}
+    for item in sorted(dados["itens"], key=lambda i: i["num"]):
+        num = item["num"]
+        if razao.concluiu(num, "pronto"):
+            estado = razao.item(num)
+            resultados[num] = {"catmat": estado["catmat"],
+                               "mediana": estado["mediana"], "obs": None}
+            continue
+        if not sessao.valida(folga=FOLGA_POR_ITEM):
+            razao.salvar()
+            raise SessaoAcabando(
+                "o token não dura mais um item (parou antes do item %s). "
+                "Rode: compras_sessao.py --capturar e depois --continuar" % num)
+
+        fontes = buscar_fontes_do_item(sessao, razao, item, filtro or {}, sugerir)
+        if not fontes:
+            resultados[num] = {"catmat": None, "mediana": None,
+                               "obs": "nenhum CATMAT candidato deu preço na faixa "
+                                      "do preço-alvo; resolver na tela"}
+            razao.marcar(num, etapa="pronto")
+            razao.salvar()
+            continue
+
+        _lancar_fonte_manual(sessao, razao, item)
+        escolha = aplicar_composicao(sessao, razao, num, fontes, item.get("alvo"))
+        _definir_metodo(sessao, razao, num)
+        resultados[num] = {"catmat": razao.item(num)["catmat"],
+                           "mediana": escolha["mediana"] if escolha else None,
+                           "obs": escolha.get("aviso") if escolha else None}
+
+    mp.sincronizar_pesquisa(caminho_mcp, resultados)
+    return {"id_cotacao": razao.dados["id_cotacao"], "itens": resultados,
+            "razao": str(razao.caminho)}
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q`
+Expected: 24 passed
+
+- [ ] **Step 5: Run the whole suite**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest -q`
+Expected: tudo passa
+
+- [ ] **Step 6: Verify by mutation**
+
+Troque `if not ok: raise McpNaoAprovado(motivo)` por `pass` — `test_ciclo_recusa_mcp_nao_aprovado` tem que falhar. Troque `if not sessao.valida(folga=FOLGA_POR_ITEM):` por `if False:` — `test_token_vencendo_para_antes_de_escrever_e_guarda_o_razao` tem que falhar. Desfaça.
+
+- [ ] **Step 7: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_ciclo.py
+git commit -m "etapa 3: o ciclo inteiro, parando antes de o token vencer no meio de um item"
+```
+
+---
+
+### Task 10: CLI e relatório
+
+**Files:**
+- Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
+- Test: `tests/test_pesquisa_ciclo.py` (acrescentar ao fim)
+
+- [ ] **Step 1: Write the failing tests**
+
+Acrescente ao fim de `tests/test_pesquisa_ciclo.py`:
+
+```python
+
+
+# ------------------------------------------------------------------ CLI e relatório
+
+def test_relatorio_mostra_item_mediana_e_delta():
+    linhas = pc.relatorio({
+        "id_cotacao": 777,
+        "itens": {1: {"catmat": "150413", "mediana": 1.6, "obs": None},
+                  2: {"catmat": None, "mediana": None, "obs": "sem preço na faixa"}},
+        "razao": "/tmp/MCP.cotacao.json"})
+    texto = "\n".join(linhas)
+    assert "777" in texto
+    assert "150413" in texto and "1.6" in texto
+    assert "PENDENTE" in texto and "sem preço na faixa" in texto
+
+
+def test_cli_sem_sessao_orienta_a_captura(tmp_path, monkeypatch, capsys):
+    def sem_sessao(*a, **k):
+        raise pc.cs.SemSessao("nenhum token guardado")
+
+    monkeypatch.setattr(pc.cs.Sessao, "do_arquivo", classmethod(sem_sessao))
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--criar"])
+    assert codigo == 1
+    assert "--capturar" in capsys.readouterr().err
+
+
+def test_cli_status_le_o_razao_sem_tocar_na_rede(tmp_path, capsys):
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    razao.marcar(1, id_item=11, etapa="pronto", mediana=1.6, catmat="150413")
+    razao.salvar()
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"])
+    saida = capsys.readouterr().out
+    assert codigo == 0
+    assert "777" in saida and "pronto" in saida
+
+
+def test_cli_status_sem_razao_diz_que_nao_comecou(tmp_path, capsys):
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"])
+    assert codigo == 1
+    assert "não começou" in capsys.readouterr().out
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q -k "relatorio or cli"`
+Expected: 4 failures
+
+- [ ] **Step 3: Write the implementation**
+
+Acrescente ao fim de `pesquisa_compras.py`:
+
+```python
+# ---------------------------------------------------------------- relatório e CLI
+
+
+def relatorio(resumo):
+    """Linhas do relatório por item — é o que o usuário lê antes de concluir."""
+    linhas = ["cotação %s | razão em %s" % (resumo["id_cotacao"], resumo["razao"]),
+              "%-5s %-10s %-12s %s" % ("item", "CATMAT", "mediana", "observação")]
+    for num in sorted(resumo["itens"]):
+        r = resumo["itens"][num]
+        if r["mediana"] is None:
+            linhas.append("%-5s %-10s %-12s %s"
+                          % (num, r["catmat"] or "-", "PENDENTE", r["obs"] or ""))
+        else:
+            linhas.append("%-5s %-10s %-12s %s"
+                          % (num, r["catmat"] or "-", r["mediana"], r["obs"] or ""))
+    return linhas
+
+
+def _status(caminho_mcp, saida=sys.stdout):
+    caminho = caminho_do_razao(caminho_mcp)
+    if not caminho.exists():
+        print("a cotação deste MCP ainda não começou (sem %s)" % caminho.name,
+              file=saida)
+        return 1
+    dados = json.loads(caminho.read_text(encoding="utf-8"))
+    print("cotação %s | %d itens no razão"
+          % (dados.get("id_cotacao"), len(dados.get("itens", {}))), file=saida)
+    for num in sorted(dados.get("itens", {}), key=int):
+        item = dados["itens"][num]
+        print("  item %-4s etapa %-10s CATMAT %-10s mediana %s"
+              % (num, item["etapa"], item["catmat"] or "-",
+                 item["mediana"] if item["mediana"] is not None else "-"), file=saida)
+    return 0
+
+
+def main(argv=None):
+    import argparse
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--arquivo", required=True, help="caminho do .xlsx do MCP aprovado")
+    p.add_argument("--criar", action="store_true",
+                   help="começa a cotação no Compras.gov a partir do MCP")
+    p.add_argument("--continuar", action="store_true",
+                   help="retoma de onde o razão parou (token novo)")
+    p.add_argument("--status", action="store_true",
+                   help="mostra o razão; não toca na rede")
+    a = p.parse_args(argv)
+
+    if a.status or not (a.criar or a.continuar):
+        return _status(a.arquivo)
+
+    try:
+        sessao = cs.Sessao.do_arquivo()
+    except (cs.SemSessao, cs.SessaoExpirada) as e:
+        print("%s\nRode: compras_sessao.py --capturar" % e, file=sys.stderr)
+        return 1
+
+    try:
+        resumo = rodar_ciclo(sessao, a.arquivo)
+    except (McpNaoAprovado, McpAlterado) as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    except SessaoAcabando as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    except ErroDoCompras as e:
+        print("o Compras.gov recusou: %s" % e, file=sys.stderr)
+        return 1
+
+    for linha in relatorio(resumo):
+        print(linha)
+    print("\nrascunho pronto. Revise na tela e conclua a cotação você mesmo.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_ciclo.py -q`
+Expected: 28 passed
+
+- [ ] **Step 5: Run the whole suite and check the CLI by hand**
+
+```bash
+cd /home/luc/DEV_Licita
+python3 -m pytest -q
+python3 skills/licitacao-publica/scripts/pesquisa_compras.py --help
+```
+Expected: suíte verde; o `--help` mostra as quatro opções sem stack trace.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/scripts/pesquisa_compras.py tests/test_pesquisa_ciclo.py
+git commit -m "etapa 3: CLI do ciclo e relatório por item para revisão"
+```
+
+---
+
+### Task 11: Documentação e estado do projeto
+
+**Files:**
+- Modify: `skills/licitacao-publica/references/mcp.md`
+- Modify: `CLAUDE.md`
+- Modify: `.planning/STATE.md`
+
+- [ ] **Step 1: Documentar o ciclo na referência da skill**
+
+Acrescente ao fim de `skills/licitacao-publica/references/mcp.md`:
+
+```markdown
+## Etapa 3 — a cotação no Compras.gov
+
+Com o MCP aprovado:
+
+    python3 compras_sessao.py --capturar          # token do navegador, vale 10 min
+    python3 pesquisa_compras.py --arquivo MCP.xlsx --criar
+
+O token vence no meio de listas grandes; isso é esperado. Capture de novo e:
+
+    python3 pesquisa_compras.py --arquivo MCP.xlsx --continuar
+
+`--status` mostra o livro-razão (`<mcp>.cotacao.json`) sem tocar na rede.
+
+O que o script faz e o que não faz:
+
+- lança os itens, testa candidatos de CATMAT no próprio item, busca as compras,
+  lança o preço de internet como fonte manual (inciso III) e compõe a mediana
+  pelos extremos até chegar perto do preço-alvo;
+- grava CATMAT e mediana de volta no MCP (STATUS `COTADO`, ou `PENDENTE` quando
+  nenhum candidato deu preço na faixa);
+- **não conclui a cotação**: isso é ato do usuário, na tela, depois de revisar o
+  relatório.
+```
+
+- [ ] **Step 2: Atualizar o CLAUDE.md**
+
+Na seção que lista os scripts da skill, acrescente:
+
+```markdown
+- `pesquisa_compras.py` — ciclo MCP → cotação no Compras.gov → MCP (etapa 3).
+  Reentrante pelo livro-razão `<mcp>.cotacao.json`, porque o token vive 600 s.
+- `compras_sessao.py` — sessão autenticada no Pesquisa de Preços; `--capturar`
+  traz o token do navegador sem passar pelo terminal.
+```
+
+- [ ] **Step 3: Atualizar o estado do projeto**
+
+Em `.planning/STATE.md`, atualize `stopped_at`, `last_activity` e `last_activity_desc` para refletir a etapa 3 concluída e a etapa 4 (DFD/ETP/TR a partir do MCP) como próxima.
+
+- [ ] **Step 4: Commit**
+
+```bash
+cd /home/luc/DEV_Licita
+git add skills/licitacao-publica/references/mcp.md CLAUDE.md .planning/STATE.md
+git commit -m "docs: o ciclo MCP -> cotação -> MCP na referência da skill"
+```
+
+---
+
+## Verificação final
+
+- [ ] `cd /home/luc/DEV_Licita && python3 -m pytest -q` — suíte inteira verde
+- [ ] Nenhum arquivo novo contém token, CPF ou dado de sessão
+- [ ] `git status` limpo
+- [ ] Teste de fumaça com o sistema real, com o usuário presente: capturar token,
+      `--criar` num MCP aprovado de poucos itens, conferir na tela que a cotação
+      tem os itens, o CATMAT, a fonte manual com o link e a composição esperada.
+      **Responder a pergunta em aberto:** o `PUT` de CATMAT zera as fontes já
+      buscadas do item? Se zerar, `buscar_fontes_do_item` já está correto (busca
+      depois de trocar); se não zerar, as fontes do candidato anterior ficam
+      somadas e é preciso limpá-las antes de aceitar o candidato.

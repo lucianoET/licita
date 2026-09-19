@@ -178,6 +178,8 @@ git commit -m "Compras.gov: corpo conferido contra o contrato antes de sair"
 
 O token vive 600 s e não há renovação. Sem razão, uma lista de 40 itens não termina — e retomar sem ele duplicaria itens no sistema do governo.
 
+O razão só cumpre esse papel se for confiável nos dois sentidos: gravar não pode destruí-lo (troca atômica) e ler não pode inventá-lo de novo (razão ilegível é erro, não motivo para recomeçar). As duas coisas levam ao mesmo estrago — cotação duplicada no registro do governo — e por isso estão aqui, e não numa task de polimento depois.
+
 **Files:**
 - Create: `skills/licitacao-publica/scripts/pesquisa_compras.py`
 - Test: `tests/test_pesquisa_razao.py`
@@ -250,6 +252,9 @@ def test_item_novo_nasce_com_a_forma_esperada(tmp_path):
     assert item["composicao"] == []
     assert item["mediana"] is None
     assert item["etapa"] == pc.ETAPAS[0]
+    # lista compartilhada entre itens faria o item 4 nascer com os candidatos de
+    # CATMAT testados pelo item 3, e o ciclo pularia a busca dele
+    assert razao.item(3)["candidatos_testados"] is not razao.item(4)["candidatos_testados"]
 
 
 def test_marcar_preserva_o_que_ja_estava(tmp_path):
@@ -277,6 +282,107 @@ def test_concluiu_compara_pela_ordem_das_etapas(tmp_path):
     assert razao.concluiu(1, "itens") is True     # já passou
     assert razao.concluiu(1, "manual") is True    # está nela
     assert razao.concluiu(1, "composto") is False # ainda não chegou
+
+
+def test_salvar_escreve_em_temporario_e_troca_de_uma_vez(tmp_path, monkeypatch):
+    """
+    Gravar por cima zera o arquivo antes do primeiro byte. O ciclo salva depois
+    de cada passo de rede, então essa janela aparece dezenas de vezes por
+    execução — e um Ctrl-C dentro dela custaria a cotação inteira.
+    """
+    mcp = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(mcp, "a")
+
+    escritos = []
+    original = pc.Path.write_text
+
+    def espiar(self, *a, **k):
+        escritos.append(self.name)
+        return original(self, *a, **k)
+
+    monkeypatch.setattr(pc.Path, "write_text", espiar)
+    razao.salvar()
+
+    assert escritos == ["MCP.cotacao.json.tmp"]   # nunca escreve no razão em si
+    assert not list(tmp_path.glob("*.tmp"))       # e não deixa lixo para trás
+    assert json.loads((tmp_path / "MCP.cotacao.json").read_text(encoding="utf-8"))
+
+
+def test_gravacao_interrompida_no_meio_nao_estraga_o_razao_anterior(tmp_path, monkeypatch):
+    """
+    Razão ilegível é pior do que razão velho: sem id_cotacao o --continuar abre
+    outra cotação e relança todos os itens no registro do governo.
+    """
+    mcp = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(mcp, "a")
+    razao.dados["id_cotacao"] = 1445924
+    razao.salvar()
+
+    def escrever_pela_metade(self, texto, *a, **k):
+        self.write_bytes(texto[:20].encode("utf-8"))
+        raise OSError("disco cheio no meio da escrita")
+
+    monkeypatch.setattr(pc.Path, "write_text", escrever_pela_metade)
+    razao.dados["id_cotacao"] = 999
+    with pytest.raises(OSError):
+        razao.salvar()
+
+    assert pc.Razao.abrir(mcp, "a").dados["id_cotacao"] == 1445924
+
+
+@pytest.mark.parametrize("conteudo,motivo", [
+    ("{ isso não é json", "arquivo truncado ou corrompido"),
+    ("[]", "JSON válido que não é um razão"),
+    ('{"versao": 1, "assinatura_mcp": "a"}', "sem o mapa de itens"),
+])
+def test_razao_ilegivel_nao_vira_comeco_do_zero(tmp_path, conteudo, motivo):
+    """
+    Recomeçar calado sobre um razão quebrado duplica no sistema do governo tudo
+    que já tinha sido lançado. Tem que parar e nomear o arquivo.
+    """
+    mcp = tmp_path / "MCP.xlsx"
+    (tmp_path / "MCP.cotacao.json").write_text(conteudo, encoding="utf-8")
+    with pytest.raises(pc.RazaoIlegivel) as e:
+        pc.Razao.abrir(mcp, "a")
+    assert "MCP.cotacao.json" in str(e.value)
+
+
+def test_abrir_recusa_razao_de_outra_versao(tmp_path):
+    """
+    Razão gravado por outra versão do script pode ter outro significado nos
+    mesmos campos; ler assim mesmo é retomar uma cotação que não se entende.
+    """
+    mcp = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(mcp, "a")
+    razao.dados["versao"] = 99
+    razao.salvar()
+    with pytest.raises(pc.RazaoIlegivel) as e:
+        pc.Razao.abrir(mcp, "a")
+    assert "MCP.cotacao.json" in str(e.value)
+    assert "99" in str(e.value)
+
+
+def test_etapa_desconhecida_diz_qual_item_e_qual_etapa(tmp_path):
+    """
+    `tuple.index` nu diz só "x not in tuple": sem item e sem arquivo, o operador
+    não tem por onde começar.
+    """
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(4, etapa="revisado")
+    with pytest.raises(pc.EtapaDesconhecida) as e:
+        razao.concluiu(4, "itens")
+    assert "4" in str(e.value)
+    assert "revisado" in str(e.value)
+
+
+def test_concluiu_nao_inventa_item_no_razao(tmp_path):
+    """
+    Consultar um número de item que não existe não pode deixar entrada no razão:
+    o --continuar seguinte a trataria como trabalho pendente de verdade.
+    """
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    assert razao.concluiu(99, "itens") is False
+    assert razao.dados["itens"] == {}
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
@@ -332,6 +438,21 @@ class McpAlterado(Exception):
     """O MCP mudou depois que a cotação começou."""
 
 
+class RazaoIlegivel(Exception):
+    """
+    O razão existe mas não serve para retomar: corrompido, de outra versão ou
+    editado à mão.
+
+    É erro, e não motivo para começar do zero: um razão descartado faz o
+    --continuar perder o id_cotacao, abrir outra cotação e relançar todos os
+    itens no registro do governo.
+    """
+
+
+class EtapaDesconhecida(Exception):
+    """Etapa fora de ETAPAS: razão de outra versão, ou nome errado na chamada."""
+
+
 def caminho_do_razao(caminho_mcp):
     """`<mcp sem extensão>.cotacao.json`, ao lado da planilha."""
     p = Path(caminho_mcp)
@@ -339,9 +460,24 @@ def caminho_do_razao(caminho_mcp):
 
 
 def _item_vazio():
+    """
+    Estado inicial de um item.
+
+    É função, e não constante copiada rasa, de propósito: as listas têm que ser
+    novas a cada item. Compartilhadas, o item 2 apareceria com os candidatos de
+    CATMAT testados pelo item 1, o ciclo pularia a busca e o CATMAT errado
+    entraria no MCP aprovado.
+    """
     return {"id_item": None, "catmat": None, "candidatos_testados": [],
             "id_fonte_manual": None, "composicao": [], "mediana": None,
             "etapa": ETAPAS[0]}
+
+
+def _recado_ilegivel(caminho, motivo):
+    return ("o livro-razão %s %s: não dá para retomar a cotação por ele. "
+            "Recupere à mão, pelo número da cotação no Compras.gov — apagar o "
+            "razão faria o --continuar abrir outra cotação e duplicar os itens "
+            "no registro do governo" % (caminho, motivo))
 
 
 class Razao:
@@ -357,26 +493,57 @@ class Razao:
         Carrega o razão existente ou cria um novo. Assinatura diferente da
         gravada levanta McpAlterado: continuar sobre um MCP editado produz
         cotação que não corresponde ao mapa aprovado.
+
+        Razão ilegível também levanta, em vez de virar razão novo: recomeçar
+        calado é o caminho da duplicação.
         """
         caminho = caminho_do_razao(caminho_mcp)
         if caminho.exists():
-            dados = json.loads(caminho.read_text(encoding="utf-8"))
-            gravada = dados.get("assinatura_mcp")
-            if gravada != assinatura:
-                raise McpAlterado(
-                    "o MCP mudou depois que a cotação começou (assinatura %s no "
-                    "razão, %s na planilha): aprove o MCP de novo e recomece a "
-                    "cotação, ou restaure a versão aprovada" % (gravada, assinatura))
-            return cls(caminho, dados)
+            return cls(caminho, cls._ler(caminho, assinatura))
         return cls(caminho, {"versao": VERSAO_RAZAO,
                              "mcp": Path(caminho_mcp).name,
                              "assinatura_mcp": assinatura,
                              "id_cotacao": None,
                              "itens": {}})
 
+    @staticmethod
+    def _ler(caminho, assinatura):
+        """Lê e confere o razão do disco antes de deixar o ciclo confiar nele."""
+        try:
+            dados = json.loads(caminho.read_text(encoding="utf-8"))
+        except ValueError as e:
+            raise RazaoIlegivel(_recado_ilegivel(caminho, "não é JSON válido (%s)" % e))
+        if not isinstance(dados, dict):
+            raise RazaoIlegivel(_recado_ilegivel(caminho, "não tem a forma de um razão"))
+        if dados.get("versao") != VERSAO_RAZAO:
+            raise RazaoIlegivel(_recado_ilegivel(
+                caminho, "é da versão %r, e este script só lê a versão %s"
+                % (dados.get("versao"), VERSAO_RAZAO)))
+        if not isinstance(dados.get("itens"), dict):
+            raise RazaoIlegivel(_recado_ilegivel(caminho, "está sem o mapa de itens"))
+        gravada = dados.get("assinatura_mcp")
+        if gravada != assinatura:
+            raise McpAlterado(
+                "o MCP mudou depois que a cotação começou (assinatura %s no "
+                "razão, %s na planilha): aprove o MCP de novo e recomece a "
+                "cotação, ou restaure a versão aprovada" % (gravada, assinatura))
+        return dados
+
     def salvar(self):
-        self.caminho.write_text(
+        """
+        Grava em temporário e troca de uma vez, como compras_sessao.gravar_sessao.
+
+        write_text direto zera o arquivo antes do primeiro byte: um Ctrl-C nessa
+        janela — e o ciclo salva depois de cada passo de rede, então a janela
+        aparece dezenas de vezes por execução — deixaria o razão ilegível. Sem
+        razão não há id_cotacao, o --continuar abre outra cotação e relança todos
+        os itens no registro do governo.
+        """
+        self.caminho.parent.mkdir(parents=True, exist_ok=True)
+        temporario = self.caminho.with_name(self.caminho.name + ".tmp")
+        temporario.write_text(
             json.dumps(self.dados, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporario.replace(self.caminho)
         return self.caminho
 
     def item(self, num):
@@ -389,18 +556,56 @@ class Razao:
         return self.item(num)
 
     def concluiu(self, num, etapa):
-        """True se o item já alcançou (ou passou de) essa etapa."""
-        return ETAPAS.index(self.item(num)["etapa"]) >= ETAPAS.index(etapa)
+        """
+        True se o item já alcançou (ou passou de) essa etapa.
+
+        Consulta não grava: perguntar por um item que nunca existiu deixaria no
+        razão uma entrada fantasma, que o --continuar seguinte trataria como
+        trabalho pendente de verdade.
+        """
+        atual = self.dados["itens"].get(str(num), _item_vazio())["etapa"]
+        return self._posicao(atual, num) >= self._posicao(etapa)
+
+    def _posicao(self, etapa, num=None):
+        """
+        Posição da etapa no ciclo.
+
+        Nome fora de ETAPAS levanta com item e etapa no texto: o ValueError nu
+        do tuple.index não diz nem qual item nem qual razão, e tratar o nome
+        desconhecido como "ainda não" faria o ciclo refazer no sistema do
+        governo passos que já deu.
+        """
+        if etapa not in ETAPAS:
+            onde = ("o item %s do razão %s está na" % (num, self.caminho)
+                    if num is not None else "consulta a")
+            raise EtapaDesconhecida(
+                "%s etapa desconhecida %r; as do ciclo são: %s"
+                % (onde, etapa, ", ".join(ETAPAS)))
+        return ETAPAS.index(etapa)
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_razao.py -q`
-Expected: 8 passed
+Expected: 16 passed
 
 - [ ] **Step 5: Verify by mutation**
 
-Troque `if gravada != assinatura:` por `if False:` — `test_razao_recusa_mcp_alterado` tem que falhar. Troque `self.dados["itens"].setdefault(str(num), ...)` por `setdefault(num, ...)` — `test_chave_do_item_e_string_no_disco_e_int_na_api` tem que falhar. Desfaça as duas.
+Cada troca abaixo tem que derrubar o teste indicado; desfaça uma antes de fazer a próxima.
+
+| troca na produção | teste que tem que falhar |
+|---|---|
+| `if gravada != assinatura:` → `if False:` | `test_razao_recusa_mcp_alterado` |
+| `setdefault(str(num), ...)` → `setdefault(num, ...)` | `test_chave_do_item_e_string_no_disco_e_int_na_api` |
+| `salvar` grava direto em `self.caminho`, sem temporário nem `replace` | `test_salvar_escreve_em_temporario_e_troca_de_uma_vez` e `test_gravacao_interrompida_no_meio_nao_estraga_o_razao_anterior` |
+| apagar a guarda `if dados.get("versao") != VERSAO_RAZAO:` | `test_abrir_recusa_razao_de_outra_versao` |
+| apagar `"versao": VERSAO_RAZAO,` do razão novo | `test_razao_sobrevive_ao_disco` e mais 3 (o campo passa a ser lido de verdade) |
+| `_item_vazio()` → constante de módulo com `dict(_VAZIO)` | `test_item_novo_nasce_com_a_forma_esperada` |
+| tirar o `try/except ValueError` do `json.loads` | `test_razao_ilegivel_nao_vira_comeco_do_zero[{ isso não é json]` |
+| apagar a conferência `isinstance(dados, dict)` | `test_razao_ilegivel_nao_vira_comeco_do_zero[[]]` |
+| apagar a conferência do mapa de itens | `test_razao_ilegivel_nao_vira_comeco_do_zero[sem itens]` |
+| `concluiu` volta a usar `self.item(num)` | `test_concluiu_nao_inventa_item_no_razao` |
+| `_posicao` volta a ser só `ETAPAS.index(etapa)` | `test_etapa_desconhecida_diz_qual_item_e_qual_etapa` |
 
 - [ ] **Step 6: Commit**
 

@@ -41,6 +41,21 @@ class McpAlterado(Exception):
     """O MCP mudou depois que a cotação começou."""
 
 
+class RazaoIlegivel(Exception):
+    """
+    O razão existe mas não serve para retomar: corrompido, de outra versão ou
+    editado à mão.
+
+    É erro, e não motivo para começar do zero: um razão descartado faz o
+    --continuar perder o id_cotacao, abrir outra cotação e relançar todos os
+    itens no registro do governo.
+    """
+
+
+class EtapaDesconhecida(Exception):
+    """Etapa fora de ETAPAS: razão de outra versão, ou nome errado na chamada."""
+
+
 def caminho_do_razao(caminho_mcp):
     """`<mcp sem extensão>.cotacao.json`, ao lado da planilha."""
     p = Path(caminho_mcp)
@@ -48,9 +63,24 @@ def caminho_do_razao(caminho_mcp):
 
 
 def _item_vazio():
+    """
+    Estado inicial de um item.
+
+    É função, e não constante copiada rasa, de propósito: as listas têm que ser
+    novas a cada item. Compartilhadas, o item 2 apareceria com os candidatos de
+    CATMAT testados pelo item 1, o ciclo pularia a busca e o CATMAT errado
+    entraria no MCP aprovado.
+    """
     return {"id_item": None, "catmat": None, "candidatos_testados": [],
             "id_fonte_manual": None, "composicao": [], "mediana": None,
             "etapa": ETAPAS[0]}
+
+
+def _recado_ilegivel(caminho, motivo):
+    return ("o livro-razão %s %s: não dá para retomar a cotação por ele. "
+            "Recupere à mão, pelo número da cotação no Compras.gov — apagar o "
+            "razão faria o --continuar abrir outra cotação e duplicar os itens "
+            "no registro do governo" % (caminho, motivo))
 
 
 class Razao:
@@ -66,26 +96,57 @@ class Razao:
         Carrega o razão existente ou cria um novo. Assinatura diferente da
         gravada levanta McpAlterado: continuar sobre um MCP editado produz
         cotação que não corresponde ao mapa aprovado.
+
+        Razão ilegível também levanta, em vez de virar razão novo: recomeçar
+        calado é o caminho da duplicação.
         """
         caminho = caminho_do_razao(caminho_mcp)
         if caminho.exists():
-            dados = json.loads(caminho.read_text(encoding="utf-8"))
-            gravada = dados.get("assinatura_mcp")
-            if gravada != assinatura:
-                raise McpAlterado(
-                    "o MCP mudou depois que a cotação começou (assinatura %s no "
-                    "razão, %s na planilha): aprove o MCP de novo e recomece a "
-                    "cotação, ou restaure a versão aprovada" % (gravada, assinatura))
-            return cls(caminho, dados)
+            return cls(caminho, cls._ler(caminho, assinatura))
         return cls(caminho, {"versao": VERSAO_RAZAO,
                              "mcp": Path(caminho_mcp).name,
                              "assinatura_mcp": assinatura,
                              "id_cotacao": None,
                              "itens": {}})
 
+    @staticmethod
+    def _ler(caminho, assinatura):
+        """Lê e confere o razão do disco antes de deixar o ciclo confiar nele."""
+        try:
+            dados = json.loads(caminho.read_text(encoding="utf-8"))
+        except ValueError as e:
+            raise RazaoIlegivel(_recado_ilegivel(caminho, "não é JSON válido (%s)" % e))
+        if not isinstance(dados, dict):
+            raise RazaoIlegivel(_recado_ilegivel(caminho, "não tem a forma de um razão"))
+        if dados.get("versao") != VERSAO_RAZAO:
+            raise RazaoIlegivel(_recado_ilegivel(
+                caminho, "é da versão %r, e este script só lê a versão %s"
+                % (dados.get("versao"), VERSAO_RAZAO)))
+        if not isinstance(dados.get("itens"), dict):
+            raise RazaoIlegivel(_recado_ilegivel(caminho, "está sem o mapa de itens"))
+        gravada = dados.get("assinatura_mcp")
+        if gravada != assinatura:
+            raise McpAlterado(
+                "o MCP mudou depois que a cotação começou (assinatura %s no "
+                "razão, %s na planilha): aprove o MCP de novo e recomece a "
+                "cotação, ou restaure a versão aprovada" % (gravada, assinatura))
+        return dados
+
     def salvar(self):
-        self.caminho.write_text(
+        """
+        Grava em temporário e troca de uma vez, como compras_sessao.gravar_sessao.
+
+        write_text direto zera o arquivo antes do primeiro byte: um Ctrl-C nessa
+        janela — e o ciclo salva depois de cada passo de rede, então a janela
+        aparece dezenas de vezes por execução — deixaria o razão ilegível. Sem
+        razão não há id_cotacao, o --continuar abre outra cotação e relança todos
+        os itens no registro do governo.
+        """
+        self.caminho.parent.mkdir(parents=True, exist_ok=True)
+        temporario = self.caminho.with_name(self.caminho.name + ".tmp")
+        temporario.write_text(
             json.dumps(self.dados, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporario.replace(self.caminho)
         return self.caminho
 
     def item(self, num):
@@ -98,5 +159,29 @@ class Razao:
         return self.item(num)
 
     def concluiu(self, num, etapa):
-        """True se o item já alcançou (ou passou de) essa etapa."""
-        return ETAPAS.index(self.item(num)["etapa"]) >= ETAPAS.index(etapa)
+        """
+        True se o item já alcançou (ou passou de) essa etapa.
+
+        Consulta não grava: perguntar por um item que nunca existiu deixaria no
+        razão uma entrada fantasma, que o --continuar seguinte trataria como
+        trabalho pendente de verdade.
+        """
+        atual = self.dados["itens"].get(str(num), _item_vazio())["etapa"]
+        return self._posicao(atual, num) >= self._posicao(etapa)
+
+    def _posicao(self, etapa, num=None):
+        """
+        Posição da etapa no ciclo.
+
+        Nome fora de ETAPAS levanta com item e etapa no texto: o ValueError nu
+        do tuple.index não diz nem qual item nem qual razão, e tratar o nome
+        desconhecido como "ainda não" faria o ciclo refazer no sistema do
+        governo passos que já deu.
+        """
+        if etapa not in ETAPAS:
+            onde = ("o item %s do razão %s está na" % (num, self.caminho)
+                    if num is not None else "consulta a")
+            raise EtapaDesconhecida(
+                "%s etapa desconhecida %r; as do ciclo são: %s"
+                % (onde, etapa, ", ".join(ETAPAS)))
+        return ETAPAS.index(etapa)

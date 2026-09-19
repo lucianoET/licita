@@ -76,8 +76,8 @@ def _item_vazio():
     """
     return {"id_item": None, "catmat": None, "catmat_no_sistema": None,
             "candidatos_testados": [], "filtro": None, "id_fonte_manual": None,
-            "composicao": [], "mediana": None, "delta_pct": None, "aviso": None,
-            "etapa": ETAPAS[0]}
+            "composicao": [], "mediana": None, "mediana_oficial": None,
+            "delta_pct": None, "aviso": None, "etapa": ETAPAS[0]}
 
 
 def _recado_ilegivel(caminho, motivo):
@@ -1324,23 +1324,81 @@ def _fontes_para_compor(sessao, razao, num):
             if f["compoe"] or (manual is not None and f["id"] == manual)]
 
 
+# um centavo: abaixo disso a divergência é arredondamento, e não dois números
+TOLERANCIA_MEDIANA = 0.01
+
+
+def _mediana_da_resposta(corpo):
+    """
+    A `mediana` de um `ItemCotacaoRepresentation`, ou None quando não veio.
+
+    Zero não é mediana de preço: é item sem nada consolidado. Aceitá-lo poria
+    R$ 0,00 na célula com STATUS COTADO — preço de referência zerado nos autos.
+    Vale como "não li", que é o que ele é.
+    """
+    if not isinstance(corpo, dict):
+        return None
+    valor = corpo.get("mediana")
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return None
+    return float(valor) if valor > 0 else None
+
+
+def _mediana_diverge(oficial, calculada):
+    """As duas medianas discordam em mais de um centavo."""
+    return (oficial is not None and calculada is not None
+            and round(abs(oficial - calculada), 4) > TOLERANCIA_MEDIANA)
+
+
 def _definir_metodo(sessao, razao, num):
     """
-    Fixa a MEDIANA como método do item e manda recalcular a consolidação.
+    Fixa a MEDIANA como método do item, manda recalcular e LÊ a mediana oficial.
 
     Nenhuma das duas rotas declara `requestBody` no contrato: o PUT vai sem
     corpo. O recálculo é o que põe o número na tela de quem vai revisar o
     rascunho, e por isso a falha dele também para o ciclo — a etapa não avança,
     e a retomada refaz os dois PUTs, que são idempotentes.
+
+    `PUT /v1/itens-cotacao/{id}/metodo/MEDIANA` responde 200 com
+    `ItemCotacaoRepresentation` (`mediana`, `media`, `menorPreco`, `maiorPreco`),
+    e é de lá que sai a mediana que vai para a planilha. Até aqui o ciclo
+    afirmava a sua: `_mediana()` faz a média das duas observações centrais de
+    uma seleção par, enquanto um `median()` de Java pode tomar a menor; o
+    backend tem `indiceAplicado`, `compraAtualizada`, `compraMaisDeAno` e
+    `compraAnuladaRevogada`, que `_fontes_normalizadas` nem lê; e o razão
+    arredonda a 4 casas contra as 2 da célula. Era o único número do ciclo
+    afirmado em vez de lido, e é justamente o que vira preço de referência no
+    ETP e no TR.
+
+    A calculada não é descartada: ela é o critério do corte da composição, e
+    fica no razão ao lado da oficial. Divergindo em mais de um centavo, a
+    diferença sai na OBS — não é para o usuário descobrir na tela.
+
+    A confirmação por `GET /v1/itens-cotacao/{id}` só acontece quando a resposta
+    do PUT não trouxe mediana ou trouxe uma que diverge: aquela resposta é
+    ANTERIOR ao recálculo, então divergir pode ser só isso. Conferindo, um GET
+    por item dentro da janela de 600 s confirmaria o que dois cálculos
+    independentes já dizem.
     """
     id_item = razao.item(num)["id_item"]
     r = sessao.put("/v1/itens-cotacao/%s/metodo/%s" % (id_item, METODO_MEDIANA), None)
     if not _ok(r):
         raise _falhou("definir o método do item %s" % num, r)
+    oficial = _mediana_da_resposta(r["corpo"])
     r = sessao.put("/v1/itens-cotacao/recalculo/%s" % id_item, None)
     if not _ok(r):
         raise _falhou("recalcular o item %s" % num, r)
-    razao.marcar(num, etapa="pronto")
+    calculada = razao.item(num).get("mediana")
+    if oficial is None or _mediana_diverge(oficial, calculada):
+        # a leitura vale a chamada, e vem DEPOIS do recálculo. Falha dela não
+        # para o ciclo: a cotação já está montada, e `_resultado_do_item` diz na
+        # OBS que o número da planilha é o calculado
+        r = sessao.get("/v1/itens-cotacao/%s" % id_item)
+        if _ok(r):
+            lida = _mediana_da_resposta(r["corpo"])
+            if lida is not None:
+                oficial = lida
+    razao.marcar(num, mediana_oficial=oficial, etapa="pronto")
     razao.salvar()
 
 
@@ -1400,7 +1458,11 @@ def _resultado_do_item(estado):
     composição inteira, sem aviso nenhum e com `delta_pct` grande.
     """
     catmat = estado.get("catmat")
-    mediana = estado.get("mediana")
+    calculada = estado.get("mediana")
+    oficial = estado.get("mediana_oficial")
+    # a que vai para a célula é a do Compras.gov; a calculada só entra quando
+    # não deu para ler aquela, e aí a OBS diz que é ela
+    mediana = oficial if oficial is not None else calculada
     delta = estado.get("delta_pct")
     notas = []
     if catmat is None:
@@ -1414,6 +1476,13 @@ def _resultado_do_item(estado):
     else:
         if estado.get("aviso"):
             notas.append(estado["aviso"])
+        if oficial is None:
+            notas.append("não deu para ler a mediana oficial do Compras.gov: o "
+                         "valor é o calculado pelo ciclo; conferir na tela")
+        elif _mediana_diverge(oficial, calculada):
+            notas.append("mediana oficial do Compras.gov R$ %s, contra R$ %s "
+                         "calculada pelo ciclo" % (_reais(oficial),
+                                                   _reais(calculada)))
         if delta is not None and abs(delta) > TOLERANCIA_ALVO * 100:
             notas.append("mediana fora da tolerância do preço-alvo (%+.1f%%)" % delta)
     return {"catmat": catmat, "mediana": mediana, "delta_pct": delta,

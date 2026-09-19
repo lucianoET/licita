@@ -252,6 +252,34 @@ diferença entre o razão e a cotação contarem a mesma história.
 sem corpo. É o contrário da troca de CATMAT, que exige corpo (`required: true`)
 e recebe o array vazio de `BuscaItemCatalogoUnidadeCommand`.
 
+**O PUT do método devolve a mediana oficial.** A resposta 200 de
+`.../metodo/{metodoSelecionado}` é `ItemCotacaoRepresentation`:
+
+```
+idItemCotacao · idCotacao · codigo · descricao · quantidade · tipo
+unidadeFornecimento · unidadeFornecimentoComposta · dataHoraAtualizacao
+media · mediana · menorPreco · maiorPreco · desvioPadrao · coeficienteVariacao
+metodoSelecionado enum MENOR|MEDIA|MEDIANA · mensagemPesquisaCompras
+```
+
+O mesmo schema sai do `GET /v1/itens-cotacao/{idItemCotacao}`, e
+`ItemCotacaoListaRepresentation` (a leitura de volta paginada) também traz
+`media` e `mediana`. Ou seja: **a mediana nunca precisou ser calculada pelo
+cliente**, e era o único número do ciclo afirmado em vez de lido — justamente o
+que vira preço de referência no ETP e no TR. As duas divergem por três caminhos
+conhecidos: seleção par (o `statistics.median` do Python faz a média das duas
+observações centrais; um `median()` de Java pode tomar a menor), as flags que o
+cliente não lê (`indiceAplicado`, `compraAtualizada`, `compraMaisDeAno`,
+`compraAnuladaRevogada`) e arredondamento (4 casas no razão, 2 na célula).
+
+`pesquisa_compras._definir_metodo` guarda as duas: a calculada continua sendo o
+critério do corte da composição, a oficial é a que vai para a planilha, e a
+divergência acima de um centavo sai na OBS. **Ordem importa**: a resposta do PUT
+do método é anterior ao `recalculo`, então quando ela não traz `mediana` ou traz
+uma que diverge da calculada, o ciclo confirma com um `GET` do item **depois** do
+recálculo. Conferindo, não gasta a chamada. `mediana` igual a zero vale como
+"não li": é item sem nada consolidado, e não R$ 0,00 de preço de referência.
+
 `FiltroPesquisaComprasDTO` — a pesquisa de compras homologadas do item:
 
 ```

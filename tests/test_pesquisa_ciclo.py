@@ -1109,6 +1109,20 @@ def _manual(id_fonte):
             "erro": None}
 
 
+def _item_do_backend(mediana, id_item=11, status=200):
+    """
+    `ItemCotacaoRepresentation`: o que o PUT do método e o GET do item devolvem.
+
+    É daqui que sai a mediana oficial — a que vai para a célula do MCP e, dela,
+    para o preço de referência do ETP e do TR.
+    """
+    return {"status": status,
+            "corpo": {"idItemCotacao": id_item, "metodoSelecionado": "MEDIANA",
+                      "media": mediana, "mediana": mediana,
+                      "menorPreco": mediana, "maiorPreco": mediana},
+            "erro": None}
+
+
 def _sugere(descricao):
     """
     O conftest deixa `sugerir_catmat` mudo. Sem candidato nenhum o item 2, que
@@ -1177,6 +1191,10 @@ def _respostas_do_ciclo(so_o_item_2=False):
         GET_ITENS: [VAZIA, _pagina([PARAFUSO, PORCA])],
         GET_FONTES: fontes,
         POST_MANUAL: [_manual(951)] if so_o_item_2 else [_manual(950), _manual(951)],
+        # a mediana oficial de cada item, na resposta do PUT do método: é ela
+        # que vai para a planilha, e aqui ela confere com a que o ciclo compôs
+        "PUT /v1/itens-cotacao/11/metodo/": _item_do_backend(1.55, id_item=11),
+        "PUT /v1/itens-cotacao/12/metodo/": _item_do_backend(0.95, id_item=12),
     }
 
 
@@ -1210,7 +1228,14 @@ def _um_item(**troca):
     return [item]
 
 
-def _sessao_de_um_item(linhas_de_fonte):
+def _sessao_de_um_item(linhas_de_fonte, mediana=1.0):
+    """
+    A cotação de um item só.
+
+    `mediana` é a que o backend devolve no PUT do método — a oficial. O padrão
+    é 1,00 porque é a que a composição destes cenários produz: divergir do
+    calculado é o que os testes da mediana oficial fazem de propósito.
+    """
     return SessaoFalsa({
         "/v1/cotacoes": {"status": 201, "corpo": {"idCotacao": 777}, "erro": None},
         POST_ITENS: ACEITO,
@@ -1218,6 +1243,7 @@ def _sessao_de_um_item(linhas_de_fonte):
                                                 150413, 10)])],
         GET_FONTES: _pagina_fontes(linhas_de_fonte),
         POST_MANUAL: _manual(950),
+        "PUT /v1/itens-cotacao/11/metodo/": _item_do_backend(mediana),
     })
 
 
@@ -1270,6 +1296,126 @@ def test_metodo_mediana_e_definido_para_cada_item(tmp_path, mcp_falso):
     # nenhuma das duas rotas declara requestBody no contrato
     assert all(c[2] is None for c in sessao.chamadas
                if "/metodo/" in c[1] or "/recalculo/" in c[1])
+
+
+def _ciclo_de_um_item(tmp_path, monkeypatch, sessao):
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"))
+    return falso
+
+
+def _leituras_do_item(sessao):
+    return [c for c in sessao.chamadas
+            if c[0] == "GET" and c[1] == "/v1/itens-cotacao/11"]
+
+
+def test_mediana_da_planilha_e_a_que_o_compras_devolve(tmp_path, monkeypatch):
+    """
+    A mediana que vai para a célula do MCP — e dela para o preço de referência
+    do ETP e do TR — era a única grandeza do ciclo que o script AFIRMAVA em vez
+    de ler de volta.
+
+    Elas divergem por pelo menos três caminhos: numa seleção par o Python faz a
+    média das duas observações centrais e um `median()` de Java pode tomar a
+    menor; o backend tem `indiceAplicado`, `compraAtualizada`, `compraMaisDeAno`
+    e `compraAnuladaRevogada`, que `_fontes_normalizadas` nem lê; e o razão
+    arredonda a 4 casas contra as 2 da célula. O contrato dá o número de graça —
+    o PUT do método responde `ItemCotacaoRepresentation`, que tem `mediana`.
+    """
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=1.07)
+    sessao.respostas["GET /v1/itens-cotacao/11"] = _item_do_backend(1.07)
+    falso = _ciclo_de_um_item(tmp_path, monkeypatch, sessao)
+    assert falso.sincronizado[1]["mediana"] == 1.07
+    assert "1,07" in falso.sincronizado[1]["obs"]
+    assert "1,00" in falso.sincronizado[1]["obs"]
+
+
+def test_o_razao_guarda_a_calculada_e_a_oficial(tmp_path, monkeypatch):
+    """
+    A calculada continua sendo a do corte da composição — é ela que decide
+    quais fontes ficam. A oficial é a que vai para a planilha. Guardar só uma
+    faria perder ou o critério ou o número.
+    """
+    caminho = str(tmp_path / "MCP.xlsx")
+    falso = McpFalso(_um_item())
+    monkeypatch.setattr(pc, "mp", falso)
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=1.07)
+    sessao.respostas["GET /v1/itens-cotacao/11"] = _item_do_backend(1.07)
+    pc.rodar_ciclo(sessao, caminho)
+    razao = pc.Razao.abrir(caminho, "assin-fixa")
+    assert razao.item(1)["mediana"] == 1.0
+    assert razao.item(1)["mediana_oficial"] == 1.07
+
+
+def test_mediana_que_confere_nao_custa_leitura_a_mais(tmp_path, monkeypatch):
+    """
+    Batendo com a calculada, a resposta do PUT do método basta: um GET por item
+    dentro da janela de 600 s para confirmar o que dois cálculos independentes
+    já dizem é chamada gasta. E nada se diz da mediana na OBS — OBS existe para
+    o que a planilha não mostra.
+    """
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=1.0)
+    falso = _ciclo_de_um_item(tmp_path, monkeypatch, sessao)
+    assert falso.sincronizado[1]["mediana"] == 1.0
+    assert "oficial" not in (falso.sincronizado[1]["obs"] or "")
+    assert _leituras_do_item(sessao) == []
+
+
+def test_mediana_divergente_e_confirmada_depois_do_recalculo(tmp_path, monkeypatch):
+    """
+    A resposta do PUT do método é ANTERIOR ao `PUT .../recalculo/{id}`, que é o
+    que refaz a consolidação. Divergindo da calculada, o número pode ser só o
+    anterior ao recálculo — e aí a confirmação vale a chamada, na ordem certa.
+    """
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=1.07)
+    sessao.respostas["GET /v1/itens-cotacao/11"] = _item_do_backend(1.0)
+    falso = _ciclo_de_um_item(tmp_path, monkeypatch, sessao)
+    assert falso.sincronizado[1]["mediana"] == 1.0, \
+        "vale a leitura feita depois do recálculo"
+    assert "oficial" not in (falso.sincronizado[1]["obs"] or ""), \
+        "confirmada e igual à calculada, não há divergência a relatar"
+    ordem = [c[1] for c in sessao.chamadas]
+    assert ordem.index("/v1/itens-cotacao/recalculo/11") \
+        < ordem.index("/v1/itens-cotacao/11")
+
+
+def test_metodo_sem_mediana_faz_o_ciclo_ler_o_item(tmp_path, monkeypatch):
+    """
+    Resposta sem `mediana` não é mediana zero nem licença para voltar a afirmar
+    a calculada: lê-se o item, que devolve o mesmo `ItemCotacaoRepresentation`.
+    """
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=None)
+    sessao.respostas["GET /v1/itens-cotacao/11"] = _item_do_backend(1.07)
+    falso = _ciclo_de_um_item(tmp_path, monkeypatch, sessao)
+    assert falso.sincronizado[1]["mediana"] == 1.07
+
+
+def test_mediana_oficial_ilegivel_sai_dita_na_obs(tmp_path, monkeypatch):
+    """
+    Nem o PUT nem o GET deram o número: a planilha fica com a calculada, para a
+    linha não ficar muda sobre uma cotação que existe — mas dizendo que é a
+    calculada. Carimbar COTADO em silêncio seria afirmar aos autos que o
+    Compras.gov confirmou um preço que ele não confirmou.
+    """
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=None)
+    sessao.respostas["GET /v1/itens-cotacao/11"] = {"status": 500, "corpo": None,
+                                                    "erro": "Server Error"}
+    falso = _ciclo_de_um_item(tmp_path, monkeypatch, sessao)
+    assert falso.sincronizado[1]["mediana"] == 1.0
+    assert "oficial" in falso.sincronizado[1]["obs"]
+
+
+def test_mediana_zero_do_backend_nao_vira_preco(tmp_path, monkeypatch):
+    """
+    R$ 0,00 com STATUS COTADO é preço de referência zerado nos autos. Zero é
+    item sem nada consolidado, não mediana: vale como "não li".
+    """
+    sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=0)
+    sessao.respostas["GET /v1/itens-cotacao/11"] = _item_do_backend(0)
+    falso = _ciclo_de_um_item(tmp_path, monkeypatch, sessao)
+    assert falso.sincronizado[1]["mediana"] == 1.0
+    assert "oficial" in falso.sincronizado[1]["obs"]
 
 
 def test_fonte_manual_do_mcp_entra_na_conta_da_mediana(tmp_path, monkeypatch):

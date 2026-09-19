@@ -121,10 +121,17 @@ São **AVISO**: item sem unidade; item com preço de loja sem link.
 `aprovar()` valida e grava na aba PROCESSO: `STATUS = APROVADO`, `APROVADO EM` (data/hora) e
 `ASSINATURA ITENS` — hash SHA-256 (16 hex) das colunas que mudam o resultado do processo:
 
-`DESCRIÇÃO (TR)` · `UN` · `QTD` · `PREÇO WEB` · `LOJA` · `LINK` · `OVERPRICE` · `PREÇO-ALVO`
+`DESCRIÇÃO (TR)` · `UN` · `QTD` · `UN OTIM.` · `QTD OTIM.` · `PREÇO WEB` · `LOJA` · `LINK` ·
+`OVERPRICE` · `PREÇO-ALVO`
 
 LOJA e LINK entram porque a IN 65/2021 é feita de rastreabilidade: o link é a fonte auditável do
 preço, e trocar o anúncio depois do carimbo troca a origem do número que foi assinado.
+
+UN OTIM. e QTD OTIM. entram porque são elas que mandam: `pesquisa_compras.corpo_do_item` lhes dá
+**precedência** sobre UN e QTD ao montar o que é POSTado no Compras.gov. Fora da assinatura,
+editá-las depois do carimbo mudava a quantidade e a embalagem que iam para o registro do governo
+sem invalidar a aprovação. E o par é indivisível: QTD OTIM. preenchida com UN OTIM. vazia é
+**recusa** na montagem do item — 3 na embalagem do pedido são 3 peças onde deviam ir 3 caixas.
 OBS, MOTIVO, GRUPO, CATMAT e MEDIANA ficam de fora — editá-los não invalida o carimbo (é por isso
 que a etapa da pesquisa pode escrever CATMAT e MEDIANA num MCP já aprovado).
 

@@ -531,8 +531,15 @@ def validar_mcp(dados):
 # LOJA e LINK entram porque a IN 65/2021 é feita de rastreabilidade: o link é a
 # fonte auditável do preço, e trocar o anúncio depois do carimbo troca a origem
 # do número que foi assinado.
-CAMPOS_ASSINADOS = ("desc_tr", "un", "qtd", "preco_web", "loja", "link",
-                    "overprice", "_alvo_bruto")
+#
+# UN OTIM. e QTD OTIM. entram porque são elas que mandam: `corpo_do_item`, em
+# pesquisa_compras, lhes dá PRECEDÊNCIA sobre UN e QTD ao montar o que é POSTado
+# no Compras.gov. Fora da assinatura, editá-las depois do carimbo mudava a
+# quantidade e a embalagem que iam para o registro do governo sem invalidar a
+# aprovação e sem levantar McpAlterado — o mapa aprovado dizia uma coisa e a
+# cotação saía outra.
+CAMPOS_ASSINADOS = ("desc_tr", "un", "qtd", "un_otm", "qtd_otm", "preco_web",
+                    "loja", "link", "overprice", "_alvo_bruto")
 
 
 def assinatura_itens(itens):

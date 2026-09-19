@@ -244,6 +244,48 @@ def _quantidade_a_cotar(item):
     return _inteiro_para_cima(escolhida)
 
 
+def _otimizada_em_uso(item):
+    """
+    True quando a quantidade que vai para a cotação é a otimizada.
+
+    Mesma leitura de `_quantidade_a_cotar`: célula vazia e zero são coluna não
+    preenchida. Valor inválido ou negativo não se decide aqui —
+    `_quantidade_a_cotar` roda antes e para o item nomeando a coluna.
+    """
+    bruto = item.get("qtd_otm")
+    if bruto is None or str(bruto).strip() == "":
+        return False
+    try:
+        return float(bruto) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _unidade_a_cotar(item):
+    """
+    A unidade de fornecimento da cotação: a otimizada quando existe.
+
+    QTD OTIM. preenchida com UN OTIM. vazia é recusa, e não queda para a unidade
+    do pedido. A quantidade otimizada é contada NA embalagem: 3 com UN OTIM.
+    "CX" são três caixas; caindo para "PC", a cotação sai com três peças onde
+    deviam ir três caixas de 250. Não derruba nada, não aparece na tela e entra
+    assim num registro oficial de pesquisa de preços — é o erro mais caro que
+    esta montagem pode cometer, e por isso é o único par que ela recusa.
+
+    Faltando as duas unidades vale "UN": `validar_mcp` trata unidade ausente
+    como AVISO, não ERRO, e um MCP legitimamente aprovado chega aqui sem ela.
+    """
+    un_otm = str(item.get("un_otm") or "").strip()
+    if un_otm:
+        return un_otm
+    if _otimizada_em_uso(item):
+        raise ValueError(
+            "item %s com QTD OTIM. preenchida e UN OTIM. vazia: a cotação "
+            "sairia com a quantidade otimizada na embalagem do pedido — não dá "
+            "para cotar" % item.get("num"))
+    return str(item.get("un") or "").strip() or "UN"
+
+
 def _descricao_do_tr(item):
     """
     A descrição aprovada pelo usuário, sem os espaços da célula.
@@ -308,14 +350,24 @@ def corpo_do_item(item):
     último passo antes do POST reprovaria o que o usuário aprovou de propósito.
     "UN" é a leitura convencional de uma contagem nua e não muda o quanto se
     compra; quantidade ausente muda, e por isso aquela para o item.
+
+    O par otimizado é indivisível: QTD OTIM. preenchida com UN OTIM. vazia para
+    o item em `_unidade_a_cotar`, porque a quantidade otimizada é contada na
+    embalagem e sem ela a cotação sairia com a quantidade certa na unidade
+    errada.
+
+    A quantidade é resolvida antes da unidade: coluna otimizada inválida ou
+    negativa é o erro mais específico dos dois, e é ele que o usuário precisa
+    ler.
     """
     descricao = _descricao_do_tr(item)
-    unidade = item.get("un_otm") or item.get("un") or "UN"
+    quantidade = _quantidade_a_cotar(item)
+    unidade = _unidade_a_cotar(item)
     return {
         "codigo": _catmat_inteiro(item),
         "descricao": _corta(descricao, MAX_DESCRICAO),
         "tipo": TIPO_MATERIAL,
-        "quantidade": _quantidade_a_cotar(item),
+        "quantidade": quantidade,
         "siglaUnidadeFornecimento": _corta(unidade, MAX_SIGLA_UN),
         "nomeUnidadeFornecimento": _corta(unidade, MAX_NOME_UN),
     }

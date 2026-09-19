@@ -77,10 +77,48 @@ def test_sem_unidade_nenhuma_vale_o_padrao_un():
     Unidade ausente é AVISO em validar_mcp, não ERRO: um MCP aprovado chega
     assim de propósito, e recusá-lo aqui reprovaria o que o usuário carimbou.
     Ao contrário da quantidade, "UN" não muda o quanto se compra.
+
+    A linha é a de um item NÃO otimizado: com QTD OTIM. preenchida, unidade
+    nenhuma não é contagem nua — é a embalagem que sumiu, e o teste abaixo
+    mostra que isso é recusa.
     """
-    corpo = pc.corpo_do_item(_item(un_otm=None, un=None))
+    corpo = pc.corpo_do_item(_item(un_otm=None, un=None, qtd_otm=None))
     assert corpo["siglaUnidadeFornecimento"] == "UN"
     assert corpo["nomeUnidadeFornecimento"] == "UN"
+
+
+def test_qtd_otimizada_sem_un_otimizada_e_recusada_nomeando_o_item():
+    """
+    A linha otimizada tem QTD OTIM. 3 e UN OTIM. "CX". Apagada só a unidade, o
+    `or` de `corpo_do_item` cai para a do pedido e a cotação sai com **3 PC** —
+    3 peças no lugar de 3 caixas de 250. É o erro mais caro possível aqui: não
+    derruba nada, não aparece na tela, e vira quantidade errada num registro
+    oficial de pesquisa de preços.
+
+    A quantidade otimizada só existe em função da embalagem: sem a embalagem ela
+    não é quantidade nenhuma.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(un_otm=None, num=6))
+    assert "item 6" in str(e.value)
+    assert "UN OTIM" in str(e.value)
+
+
+def test_qtd_otimizada_zerada_nao_exige_un_otimizada():
+    """
+    Zero na coluna otimizada é célula não preenchida: a cotação sai com a
+    quantidade e a unidade do pedido, que é par coerente. Recusar aqui barraria
+    a linha comum do MCP que nunca foi otimizada.
+    """
+    corpo = pc.corpo_do_item(_item(qtd_otm=0, un_otm=None))
+    assert corpo["quantidade"] == 250
+    assert corpo["siglaUnidadeFornecimento"] == "PC"
+
+
+def test_un_otimizada_em_branco_conta_como_ausente():
+    """Célula com espaços é célula vazia, e o `or` cairia nela do mesmo jeito."""
+    with pytest.raises(ValueError):
+        pc.corpo_do_item(_item(un_otm="   "))
 
 
 def test_catmat_do_mcp_vai_como_inteiro():

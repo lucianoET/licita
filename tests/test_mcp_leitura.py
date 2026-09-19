@@ -139,6 +139,19 @@ def test_leitura_pega_a_formula_do_alvo_nao_o_cache(arquivo):
     assert mp.assinatura_itens(mp.ler_mcp(arquivo)["itens"]) != antes
 
 
+@pytest.mark.parametrize("chave, valor", [("qtd_otm", 12), ("un_otm", "CX")])
+def test_otimizacao_editada_depois_da_aprovacao_muda_o_carimbo(arquivo, chave, valor):
+    """
+    QTD OTIM. e UN OTIM. mandam no que é POSTado: `corpo_do_item` lhes dá
+    precedência sobre QTD e UN. Fora da assinatura, o usuário podia editá-las
+    depois de aprovar e a cotação sairia com outra quantidade e outra embalagem
+    do que o mapa carimbado — sem `McpAlterado`, sem nova aprovação, sem nada.
+    """
+    antes = mp.assinatura_itens(mp.ler_mcp(arquivo)["itens"])
+    _editar(arquivo, 2, chave, valor)
+    assert mp.assinatura_itens(mp.ler_mcp(arquivo)["itens"]) != antes
+
+
 def test_cli_com_coluna_inserida_diz_o_que_houve_em_vez_de_estourar(arquivo, monkeypatch,
                                                                     capsys):
     """O usuário chamou o relatório; a recusa do cabeçalho tem de chegar como

@@ -20,6 +20,7 @@ Uso:
 
 Sem dependências externas além das já usadas pelo repo.
 """
+import datetime
 import json
 import math
 import os
@@ -242,6 +243,22 @@ def _quantidade_a_cotar(item):
     return _inteiro_para_cima(escolhida)
 
 
+def _descricao_do_tr(item):
+    """
+    A descrição aprovada pelo usuário, sem os espaços da célula.
+
+    Não existe reserva: a do pedido é rastro da requisição — texto de anúncio
+    de loja, que ninguém aprovou. Sem DESCRIÇÃO (TR) o item para aqui, nomeado,
+    em vez de levar esse texto para o registro oficial. Vale para o item da
+    cotação e para a fonte manual, que entram no mesmo lugar.
+    """
+    descricao = (item.get("desc_tr") or "").strip()
+    if not descricao:
+        raise ValueError("item %s sem descrição (TR): não dá para cotar"
+                         % item.get("num"))
+    return descricao
+
+
 def _catmat_inteiro(item):
     """
     CATMAT como inteiro, ou None quando a coluna está vazia.
@@ -291,10 +308,7 @@ def corpo_do_item(item):
     "UN" é a leitura convencional de uma contagem nua e não muda o quanto se
     compra; quantidade ausente muda, e por isso aquela para o item.
     """
-    descricao = (item.get("desc_tr") or "").strip()
-    if not descricao:
-        raise ValueError("item %s sem descrição (TR): não dá para cotar"
-                         % item.get("num"))
+    descricao = _descricao_do_tr(item)
     unidade = item.get("un_otm") or item.get("un") or "UN"
     return {
         "codigo": _catmat_inteiro(item),
@@ -329,6 +343,74 @@ def corpos_dos_itens(itens):
                              % (item.get("num"), "; ".join(problemas)))
         corpos.append(corpo)
     return corpos
+
+
+# ------------------------------------------------------------- fonte manual
+
+MAX_NOME_FONTE = 150
+MAX_MARCA = 80
+MAX_REFERENCIA = 500
+
+
+def _preco_web_do_item(item):
+    """
+    O preço de loja do MCP como número positivo.
+
+    Ausente, não numérico, zero ou negativo param o item nomeando-o. O contrato
+    aceita 0 e -1,5 calado, e esse preço não ficaria só na fonte: entra na
+    composição, puxa a mediana e a mediana volta para o MCP aprovado. O
+    ValueError nu do float() não diria qual linha da planilha consertar.
+    """
+    bruto = item.get("preco_web")
+    if bruto is None or str(bruto).strip() == "":
+        raise ValueError("item %s sem preço de loja: não há fonte manual a lançar"
+                         % item.get("num"))
+    try:
+        preco = float(bruto)
+    except (TypeError, ValueError):
+        raise ValueError("item %s com preço de loja inválido (%r): não dá para "
+                         "lançar a fonte" % (item.get("num"), bruto))
+    if preco <= 0:
+        raise ValueError("item %s com preço de loja %r: valor não positivo não é "
+                         "cotação" % (item.get("num"), bruto))
+    return preco
+
+
+def corpo_da_fonte_manual(item, hoje=None):
+    """
+    NovaCotacaoManualCommand com o preço de internet do MCP.
+
+    Entra como fonte 'S' — Sítios Eletrônicos Especializados, IN SEGES/ME
+    65/2021 art. 5º III — com o link da loja em 'referencia'. O inciso é como o
+    sistema registra de onde veio o preço, e a referência é o que deixa um
+    auditor conferi-lo: juntos, são o que faz o MCP e a cotação contarem a mesma
+    história. 'C' não serve de substituto: é a compra homologada que o próprio
+    Compras.gov insere.
+
+    O preço lançado é o PREÇO WEB, nunca o preço-alvo: o alvo é o preço web mais
+    o overprice e vira o teto dos documentos do processo; lançá-lo como cotação
+    de mercado seria inventar preço.
+
+    `hoje` é a data da execução, usada só quando o MCP não trouxe a data da
+    coleta. A do MCP tem precedência: foi o dia em que aquele preço existiu, e
+    datar a fonte de hoje diria à pesquisa que a coleta é mais recente do que é.
+    """
+    preco = _preco_web_do_item(item)
+    if not (item.get("link") or "").strip():
+        raise ValueError("item %s sem link da loja: fonte sem referência não se "
+                         "sustenta e o contrato a exige" % item.get("num"))
+    data = item.get("data_web")
+    data = data.strip() if isinstance(data, str) else data
+    return {
+        "nome": _corta(_descricao_do_tr(item), MAX_NOME_FONTE),
+        "marca": _corta(item.get("loja"), MAX_MARCA),
+        "quantidade": _quantidade_a_cotar(item),
+        "precoUnitario": preco,
+        "dataCotacao": (data or hoje
+                        or datetime.date.today().strftime("%d/%m/%Y")),
+        "referencia": _corta(item.get("link").strip(), MAX_REFERENCIA),
+        "fonte": cs.FONTE_INTERNET,
+    }
 
 
 # ---------------------------------------------------------------- composição

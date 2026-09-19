@@ -5,6 +5,8 @@ O que se protege aqui: a descrição que vai para a cotação é a do usuário
 (DESCRIÇÃO (TR)), a quantidade é a otimizada, e nada sai sem passar pelo
 contrato.
 """
+import datetime
+
 import pytest
 
 import compras_sessao as cs
@@ -230,3 +232,152 @@ def test_lista_reprova_item_que_o_contrato_recusa(monkeypatch):
     assert "item 2" in str(e.value)
     assert "descricao" in str(e.value)
     assert "1000" in str(e.value)
+
+
+# ------------------------------------------------------------------ fonte manual
+
+def test_fonte_manual_e_corpo_valido_do_contrato():
+    corpo = pc.corpo_da_fonte_manual(_item())
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_fonte_manual_entra_como_sitio_eletronico():
+    """Preço de loja é inciso III; declarar outra coisa desfigura a trilha."""
+    assert pc.corpo_da_fonte_manual(_item())["fonte"] == "S"
+
+
+def test_link_da_loja_vai_em_referencia():
+    """Sem o link no corpo, o preço deixa de ser conferível por quem audita."""
+    corpo = pc.corpo_da_fonte_manual(_item())
+    assert corpo["referencia"] == "https://loja.com/parafuso"
+
+
+def test_loja_vai_em_marca():
+    assert pc.corpo_da_fonte_manual(_item())["marca"] == "Ferragens XYZ"
+
+
+def test_preco_e_o_preco_web_nao_o_alvo():
+    """O alvo é preço com overprice; lançar o alvo como cotação seria inventar preço."""
+    assert pc.corpo_da_fonte_manual(_item())["precoUnitario"] == 1.25
+
+
+def test_item_sem_link_nao_vira_fonte_manual():
+    """Fonte sem referência não se sustenta — e o contrato a exige."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(link=None, num=4))
+    assert "item 4" in str(e.value)
+
+
+def test_item_sem_preco_web_nao_vira_fonte_manual():
+    """Sem preço não há cotação a lançar: o contrato exige precoUnitario."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(preco_web=None, num=5))
+    assert "item 5" in str(e.value)
+
+
+def test_nome_longo_e_cortado_em_150():
+    corpo = pc.corpo_da_fonte_manual(_item(desc_tr="y" * 400))
+    assert len(corpo["nome"]) == 150
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_link_longo_e_cortado_em_500():
+    corpo = pc.corpo_da_fonte_manual(_item(link="https://loja.com/" + "z" * 600))
+    assert len(corpo["referencia"]) == 500
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_sem_data_web_usa_a_data_da_execucao():
+    """
+    A data é escolhida pelo chamador, não pelo relógio de dentro da função: é
+    o que deixa o ciclo repetir a mesma cotação com a mesma data. A data do
+    teste é propositalmente diferente da de hoje — com a de hoje, uma função
+    que ignorasse o parâmetro passaria igual.
+    """
+    corpo = pc.corpo_da_fonte_manual(_item(data_web=None), hoje="15/03/2026")
+    assert corpo["dataCotacao"] == "15/03/2026"
+
+
+def test_data_da_cotacao_e_a_da_coleta_do_preco():
+    """
+    Com data no MCP, é ela que vale: o preço foi coletado naquele dia, e datá-lo
+    de hoje diria à pesquisa oficial que a coleta é mais recente do que foi.
+    """
+    assert pc.corpo_da_fonte_manual(_item(), hoje="15/03/2026")["dataCotacao"] \
+        == "18/09/2026"
+
+
+def test_sem_data_nenhuma_cai_no_dia_de_hoje_e_passa_no_contrato():
+    """dataCotacao é obrigatória: deixá-la vazia reprovaria o corpo no contrato."""
+    corpo = pc.corpo_da_fonte_manual(_item(data_web=None))
+    assert corpo["dataCotacao"] == datetime.date.today().strftime("%d/%m/%Y")
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_item_sem_loja_ainda_passa_no_contrato():
+    """'marca' não é obrigatória; item sem loja não pode travar o lançamento."""
+    corpo = pc.corpo_da_fonte_manual(_item(loja=None))
+    assert corpo["marca"] is None
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_nome_da_fonte_nao_usa_o_texto_do_pedido():
+    """
+    Mesma regra de `corpo_do_item`: o texto do pedido é anúncio de loja, que
+    ninguém aprovou, e a fonte manual entra no mesmo registro oficial. Sem
+    DESCRIÇÃO (TR) o item para aqui, em vez de nomear a fonte com propaganda.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(desc_tr=None,
+                                       desc_pedido="PROMOÇÃO!! frete grátis",
+                                       num=3))
+    assert "item 3" in str(e.value)
+
+
+def test_quantidade_da_fonte_e_a_mesma_do_item():
+    """
+    A fonte é cotação DAQUELA quantidade; divergir do item faz o sistema
+    comparar preço de 3 caixas com preço de outra coisa.
+    """
+    assert pc.corpo_da_fonte_manual(_item())["quantidade"] == 3
+    assert pc.corpo_da_fonte_manual(
+        _item(qtd_otm=None))["quantidade"] == 250
+
+
+def test_fonte_manual_sem_quantidade_nenhuma_e_recusada():
+    """Quantidade inventada entraria calada no registro oficial (item 9)."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(qtd_otm=None, qtd=None, num=9))
+    assert "item 9" in str(e.value)
+
+
+def test_preco_web_zerado_ou_negativo_e_recusado_nomeando_o_item():
+    """
+    Preço 0 ou negativo é célula corrompida, e o contrato aceita os dois calado:
+    entrariam na composição e puxariam a mediana devolvida ao MCP.
+    """
+    for ruim in (0, -1.5, "0"):
+        with pytest.raises(ValueError) as e:
+            pc.corpo_da_fonte_manual(_item(preco_web=ruim, num=6))
+        assert "item 6" in str(e.value)
+
+
+def test_preco_web_nao_numerico_e_erro_nomeando_o_item():
+    """Célula com "sob consulta" ou "1,25": o erro nu do float() não diz a linha."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(preco_web="sob consulta", num=7))
+    assert "item 7" in str(e.value)
+    assert "sob consulta" in str(e.value)
+
+
+def test_data_web_so_com_espacos_cai_para_a_data_da_execucao():
+    """Célula com espaço em branco é célula vazia: data em branco na cotação."""
+    corpo = pc.corpo_da_fonte_manual(_item(data_web="  "), hoje="15/03/2026")
+    assert corpo["dataCotacao"] == "15/03/2026"
+
+
+def test_marca_longa_e_cortada_em_80():
+    """'marca' também tem limite no contrato, e o corpo inteiro é recusado se estourar."""
+    corpo = pc.corpo_da_fonte_manual(_item(loja="Ferragens " * 30))
+    assert len(corpo["marca"]) == 80
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []

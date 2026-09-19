@@ -134,7 +134,7 @@ Recent decisions affecting current work:
 
 - **Teste de fumaça da etapa 3 com o sistema real, com o usuário presente** — uma cotação pequena responde as 4 perguntas em aberto registradas em `docs/apis_governo.md` § "Resta confirmar em execução". É o primeiro item da próxima sessão.
 - Etapa 4 do fluxo (DFD/ETP/TR a partir do MCP aprovado e da aba PROCESSO): spec própria — a de menor urgência, segundo o usuário
-- Lacunas de teste encontradas na regeração do plano (comportamento documentado, sem guarda): CATMAT `None` não apagar o código já gravado no MCP; `compoeConsolidacao` ausente valer `True`; a composição refeita numa retomada; a fonte manual relançada numa retomada
+- ~~Lacunas de teste encontradas na regeração do plano (comportamento documentado, sem guarda)~~ — RESOLVIDO em `e315b25`: as cinco mutações sobreviventes da varredura da etapa 3 têm teste que cai quando a guarda sai (CATMAT `None` não apaga o código já gravado; `compoeConsolidacao` ausente vale `True`; as três guardas de retomada; o pulo de `_tirar_da_composicao`)
 
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar

@@ -3800,6 +3800,8 @@ Uma de cada vez, desfazendo em seguida:
 | tirar `delta_pct=escolha["delta_pct"]` do `razao.marcar` | `test_aplicar_composicao_guarda_o_delta_para_quem_revisa` |
 | `if not _ok(r): raise _falhou("%s a fonte %s do item %s na composição" ...)` → `if False:` | `test_falha_ao_desligar_fonte_para_o_ciclo` |
 
+**Fechadas em `e315b25`.** As mutações abaixo sobreviveram à varredura de 2026-09-19 e ganharam teste depois: hoje cada uma derruba um teste quando a guarda sai. A lista fica como registro do que estava descoberto, não do que está.
+
 **Mutações que sobreviveram**, conferidas na regeração:
 
 - em `_fontes_normalizadas`, `"compoe": True if compoe is None else bool(compoe)` → `bool(compoe)`. O padrão "campo ausente vale True" está documentado e não tem teste: todos os dublês mandam `compoeConsolidacao` explícito.
@@ -4545,6 +4547,8 @@ Uma de cada vez, desfazendo em seguida:
 | `filtro or {}` → `{}` no POST da busca | `test_filtro_da_busca_chega_ao_post_de_cada_item` |
 | em `_processar_item`, `if razao.concluiu(num, "fontes"):` → `if False:` | `test_retomada_nao_refaz_a_busca_de_fontes_do_item` |
 | `if not fontes: return _encerrar_sem_catmat(razao, num)` → `if False:` | `test_item_sem_catmat_util_vai_pendente_com_o_codigo_que_ficou_no_sistema` |
+
+**Fechadas em `e315b25`.** As mutações abaixo sobreviveram à varredura de 2026-09-19 e ganharam teste depois: hoje cada uma derruba um teste quando a guarda sai. A lista fica como registro do que estava descoberto, não do que está.
 
 **Mutações que sobreviveram**, conferidas na regeração — são as guardas de reentrância que a docstring de `_processar_item` descreve e a suíte não prende:
 
@@ -5680,6 +5684,8 @@ Uma de cada vez, desfazendo em seguida:
 | em `itens_impedidos`, `for p in cs.conferir_corpo("NovoItemCotacaoCommand", corpo):` → `for p in []:` | `test_itens_impedidos_tambem_confere_o_contrato` |
 | em `Sessao.baixar`, decodificar o corpo (`r.read().decode(...)`) | `test_baixar_devolve_os_bytes_crus` |
 | em `Sessao.baixar`, deixar o `HTTPError` subir | `test_baixar_nao_levanta_por_http` |
+
+**Fechadas em `e315b25`.** As mutações abaixo sobreviveram à varredura de 2026-09-19 e ganharam teste depois: hoje cada uma derruba um teste quando a guarda sai. A lista fica como registro do que estava descoberto, não do que está.
 
 **Mutações que sobreviveram**, conferidas na regeração — as três são cosméticas ou defensivas, e nenhuma toca no que vai ao registro do governo:
 

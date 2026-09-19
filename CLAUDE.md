@@ -29,7 +29,7 @@ Old scratch copies (loose `.py`/`.html`/`.xlsx`, `licitacao-publica-v2/`, `srp_l
 # Ubuntu is PEP 668-managed — use the repo venv, not system pip
 .venv/bin/pip install openpyxl requests pytest python-docx
 
-# Tests (615 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
+# Tests (624 in tests/; no pytest.ini/pyproject — conftest.py does the path setup)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest tests/test_precos_abertos.py -q                    # one file
 .venv/bin/python -m pytest -q -k compor_mediana                               # one case

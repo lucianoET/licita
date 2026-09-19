@@ -510,3 +510,149 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
             "mediana": round(med, 4),
             "delta_pct": round((med / alvo - 1) * 100, 1),
             "aviso": aviso}
+
+
+# ---------------------------------------------------------------- ida
+
+
+class ErroDoCompras(Exception):
+    """O backend do Compras.gov recusou uma escrita."""
+
+
+def _ok(resposta):
+    return 200 <= resposta["status"] < 300
+
+
+def _recusou(resposta):
+    """
+    O servidor respondeu e disse não (4xx): nada entrou, e reenviar é seguro.
+
+    Não é o mesmo que 5xx ou status 0 (falha de transporte), onde a escrita
+    pode ter sido gravada antes de a resposta se perder.
+    """
+    return 400 <= resposta["status"] < 500
+
+
+def _falhou(rotulo, resposta):
+    return ErroDoCompras("%s: HTTP %s %s" % (rotulo, resposta["status"],
+                                             resposta.get("erro") or ""))
+
+
+def _id_da_resposta(corpo, chave):
+    """O backend às vezes devolve o objeto, às vezes só o id."""
+    if isinstance(corpo, dict):
+        return corpo.get(chave) or corpo.get("id")
+    if isinstance(corpo, int):
+        return corpo
+    return None
+
+
+def _gravar_basicas(sessao, razao, id_cotacao, processo):
+    """
+    Título e NUP da cotação, com marca própria no razão.
+
+    A marca é separada do id de propósito: o id é gravado assim que a cotação
+    nasce, e sem a marca uma retomada depois de o PUT falhar veria o id, daria
+    o serviço por feito e deixaria para sempre no registro do governo um
+    rascunho sem título e sem o NUP que o liga ao processo.
+    """
+    basicas = {"titulo": _corta("Pesquisa de preços - %s"
+                                % (processo.get("objeto") or "processo"), 100),
+               "observacao": _corta("NUP %s" % (processo.get("nup") or "-"), 500)}
+    r = sessao.put("/v1/cotacoes/%s/informacoes-basicas" % id_cotacao, basicas)
+    if not _ok(r):
+        raise _falhou("gravar informações básicas", r)
+    razao.dados["basicas_gravadas"] = True
+    razao.salvar()
+
+
+def criar_cotacao(sessao, razao, processo):
+    """
+    Cria a cotação e grava o título e o NUP. Idempotente pelo razão: com id
+    já gravado, não abre uma segunda cotação vazia no sistema do governo.
+
+    O id vai para o disco antes do PUT das informações básicas, e não depois:
+    entre o POST e o salvamento existe uma janela em que uma queda perderia o
+    número de uma cotação que já existe na conta do usuário, e o --continuar
+    abriria outra.
+    """
+    id_cotacao = razao.dados.get("id_cotacao")
+    if not id_cotacao:
+        r = sessao.post("/v1/cotacoes", None)
+        if not _ok(r):
+            raise _falhou("criar cotação", r)
+        id_cotacao = _id_da_resposta(r["corpo"], "idCotacao")
+        if not id_cotacao:
+            raise ErroDoCompras("cotação criada sem id na resposta: %r" % (r["corpo"],))
+        razao.dados["id_cotacao"] = id_cotacao
+        razao.salvar()
+    if not razao.dados.get("basicas_gravadas"):
+        _gravar_basicas(sessao, razao, id_cotacao, processo)
+    return id_cotacao
+
+
+def _sem_reenviar(razao, em_curso):
+    return ErroDoCompras(
+        "o envio dos itens %s à cotação %s ficou sem resposta que permitisse "
+        "casar os ids (queda, erro do servidor ou resposta inesperada): eles "
+        "podem ter entrado, e reenviar duplicaria a lista inteira no registro do "
+        "governo. Abra a cotação no Compras.gov, apague os itens que entraram e "
+        "recomece a cotação"
+        % (", ".join(str(n) for n in em_curso), razao.dados.get("id_cotacao")))
+
+
+def lancar_itens(sessao, razao, itens):
+    """
+    Manda a lista inteira do MCP numa chamada e casa os ids devolvidos com os
+    itens pela ordem. Idempotente: item que já tem id no razão não é relançado.
+
+    Casar pela ordem é o que o backend permite, e por isso a contagem tem que
+    bater: com uma diferença, todo passo seguinte — CATMAT, fontes, composição,
+    mediana — cairia no item errado, e a mediana errada voltaria calada para o
+    MCP aprovado. Igual cuidado com id ausente no meio de uma contagem certa.
+
+    Os números enviados ficam marcados no razão ANTES do POST. Se a resposta
+    não permitir casar os ids, a marca sobrevive à queda e a execução seguinte
+    se recusa a reenviar: os itens provavelmente entraram, e a lista duplicada
+    numa cotação oficial é o pior resultado que este script pode produzir.
+    Recusa do próprio servidor (4xx — token vencido no meio, que é o caso
+    normal aqui) apaga a marca: aí nada entrou e reenviar é o certo.
+
+    O corpo de cada item já foi conferido contra o contrato em
+    `corpos_dos_itens`, que nomeia o item de onde veio cada reclamação — aqui
+    só existe o array, e conferir de novo daria um erro que ninguém sabe onde
+    consertar.
+    """
+    pendentes = [i for i in sorted(itens, key=lambda i: i["num"])
+                 if not razao.item(i["num"])["id_item"]]
+    if not pendentes:
+        return
+    em_curso = razao.dados.get("envio_em_curso")
+    if em_curso:
+        raise _sem_reenviar(razao, em_curso)
+    corpos = corpos_dos_itens(pendentes)
+    razao.dados["envio_em_curso"] = [i["num"] for i in pendentes]
+    razao.salvar()
+    r = sessao.post("/v1/itens-cotacao/cotacao/%s" % razao.dados["id_cotacao"], corpos)
+    if not _ok(r):
+        if _recusou(r):
+            razao.dados["envio_em_curso"] = []
+            razao.salvar()
+        raise _falhou("lançar itens", r)
+    devolvidos = r["corpo"] if isinstance(r["corpo"], list) else []
+    if len(devolvidos) != len(pendentes):
+        raise ErroDoCompras(
+            "o Compras.gov devolveu %d ids para %d itens enviados: sem contagem "
+            "igual não dá para casar id com item pela ordem — confira a cotação "
+            "na tela antes de continuar" % (len(devolvidos), len(pendentes)))
+    ids = [_id_da_resposta(d, "idItemCotacao") for d in devolvidos]
+    faltando = [item["num"] for item, id_item in zip(pendentes, ids) if not id_item]
+    if faltando:
+        raise ErroDoCompras(
+            "o Compras.gov devolveu resposta sem id para o(s) item(ns) %s: "
+            "confira a cotação na tela antes de continuar"
+            % ", ".join(str(n) for n in faltando))
+    for item, id_item in zip(pendentes, ids):
+        razao.marcar(item["num"], id_item=id_item, etapa="itens")
+    razao.dados["envio_em_curso"] = []
+    razao.salvar()

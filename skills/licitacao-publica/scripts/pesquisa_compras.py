@@ -319,7 +319,8 @@ def _distancia(selecionadas, alvo):
 
 
 def _no_alvo(selecionadas, alvo, tolerancia=TOLERANCIA_ALVO):
-    return _distancia(selecionadas, alvo) <= abs(alvo) * tolerancia
+    # alvo positivo é pré-condição de escolher_composicao, o único caminho até aqui
+    return _distancia(selecionadas, alvo) <= alvo * tolerancia
 
 
 def _cortar_ate(selecionadas, alvo, piso):
@@ -367,11 +368,20 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
     tudo e deixar o `delta_pct` grande à vista: o item precisa de gente, não de
     composição mais magra.
 
+    A ordenação por preço não é apresentação: `atual[1:]` e `atual[:-1]` só são
+    "os extremos" numa lista ordenada, e `fontes_do_item` devolve o que o
+    sistema do governo escolheu devolver. Ordenar é o que torna verdadeiro todo
+    o resto do procedimento. `dentro` e `fora` saem na mesma ordem de preço.
+
+    Alvo tem que ser positivo. Preço-alvo nulo ou negativo é coluna não
+    preenchida ou dado corrompido, nunca um preço: sem ele não há critério de
+    corte, e seguir em frente produziria um `delta_pct` de fantasia.
+
     fontes: [{"id": int, "preco": float}]
     Devolve {"dentro": [id], "fora": [id], "mediana": float, "delta_pct": float,
              "aviso": str|None} ou None.
     """
-    if not fontes or not alvo:
+    if not fontes or alvo is None or alvo <= 0:
         return None
     ordenadas = sorted(fontes, key=lambda f: f["preco"])
     dentro = _cortar_ate(ordenadas, alvo, piso)

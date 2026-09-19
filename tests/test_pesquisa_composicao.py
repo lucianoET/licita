@@ -31,11 +31,39 @@ def test_alvo_zero_nao_ha_composicao():
     assert pc.escolher_composicao(_fontes(1, 2, 3), alvo=0.0) is None
 
 
-def test_mediana_ja_no_alvo_mantem_todas_as_fontes():
-    """Não se mexe no que já está certo: quanto mais fontes, mais sustentação."""
-    r = pc.escolher_composicao(_fontes(9.0, 10.0, 11.0), alvo=10.0)
-    assert len(r["dentro"]) == 3 and r["fora"] == []
-    assert r["mediana"] == 10.0
+def test_alvo_negativo_nao_ha_composicao():
+    """
+    Preço-alvo negativo não existe: é dado corrompido. Seguir em frente daria
+    uma composição cortada contra um alvo de fantasia e um `delta_pct` que
+    ninguém consegue ler — melhor devolver nada e obrigar a olhar a planilha.
+    """
+    assert pc.escolher_composicao(_fontes(1.0, 2.0, 3.0), alvo=-10.0) is None
+
+
+def test_ordem_de_chegada_das_fontes_nao_muda_a_composicao():
+    """
+    Cortar "pelos extremos" só é verdade sobre lista ordenada por preço, e
+    `fontes_do_item` devolve o que o sistema do governo quiser. Sem ordenar,
+    `atual[1:]` tira a primeira fonte que chegou, não a mais barata.
+
+    Estes cinco preços na ordem em que a API os devolveu, contra alvo de
+    184,54: ordenando, ficam 159,24 e 188,55 (mediana 173,895); sem ordenar,
+    ficariam 148,24 e 188,55 (mediana 168,395). São medianas diferentes indo
+    para um registro federal de pesquisa de preços.
+    """
+    ordem_api = _fontes(148.62, 159.24, 148.24, 188.55, 124.96)
+    r = pc.escolher_composicao(ordem_api, alvo=184.54)
+    precos = [f["preco"] for f in ordem_api if f["id"] in r["dentro"]]
+    assert sorted(precos) == [159.24, 188.55]
+    assert r["mediana"] == 173.895
+    # `dentro` sai em ordem de preço, não na ordem de chegada nem ao contrário
+    por_id = {f["id"]: f["preco"] for f in ordem_api}
+    assert [por_id[i] for i in r["dentro"]] == [159.24, 188.55]
+    # e a mesma cotação em ordem crescente decide igual
+    crescente = pc.escolher_composicao(
+        _fontes(124.96, 148.24, 148.62, 159.24, 188.55), alvo=184.54)
+    assert crescente["mediana"] == r["mediana"]
+    assert len(crescente["dentro"]) == len(r["dentro"])
 
 
 def test_nao_corta_quando_a_mediana_ja_esta_dentro_da_tolerancia():
@@ -89,9 +117,21 @@ def test_corta_pelo_extremo_baixo_para_subir_a_mediana():
 
 
 def test_nao_desce_abaixo_do_piso_minimo():
-    """Mediana de uma fonte só não é mediana."""
+    """
+    Mediana de uma fonte só não é mediana.
+
+    Com 1, 2, 3, 4 e 900 contra alvo de 900,00, a única composição que alcança
+    o alvo é o 900 sozinho. Descer até lá zeraria o desvio e destruiria a
+    pesquisa: sobra uma cotação, e uma cotação não tem mediana. Ficam três.
+
+    O número é literal de propósito. Comparar com `pc.PISO_MINIMO` mediria o
+    código contra a própria constante que o código usa: baixar a constante para
+    1 devolveria uma fonte só e o teste ainda passaria, justamente na violação
+    que ele existe para pegar.
+    """
     r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 900.0), alvo=900.0)
-    assert len(r["dentro"]) >= pc.PISO_MINIMO
+    assert len(r["dentro"]) == 3
+    assert r["aviso"] is None
 
 
 def test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia():
@@ -118,7 +158,7 @@ def test_nao_sacrifica_fonte_quando_nem_duas_alcancam_o_alvo():
     preferido e o `delta_pct` grande fica à vista de quem revisa.
     """
     r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 5.0), alvo=100.0)
-    assert len(r["dentro"]) == pc.PISO_PREFERIDO
+    assert len(r["dentro"]) == 3
     assert r["aviso"] is None
 
 
@@ -132,7 +172,7 @@ def test_desce_a_duas_fontes_so_quando_e_o_unico_caminho_e_avisa():
     100,00: aí a fonte sacrificada comprou o alvo.
     """
     r = pc.escolher_composicao(_fontes(70.0, 80.0, 120.0), alvo=100.0)
-    assert len(r["dentro"]) == pc.PISO_MINIMO
+    assert len(r["dentro"]) == 2
     assert r["mediana"] == 100.0
     assert r["aviso"] and "2" in r["aviso"]
 

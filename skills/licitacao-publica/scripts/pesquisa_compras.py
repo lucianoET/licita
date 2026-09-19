@@ -315,6 +315,13 @@ def _cortar_ate(selecionadas, alvo, piso):
     """
     Tira pelos extremos enquanto isso aproximar a mediana do alvo e houver
     folga acima do piso. Devolve a nova seleção (ordenada por preço).
+
+    Olha um corte à frente, e só um. Quando as duas observações centrais de uma
+    seleção par são iguais, nenhum dos dois cortes move a mediana, os dois
+    empatam com a distância atual e o laço para — mesmo que dois cortes do mesmo
+    lado fossem aproximar bastante. A parada é deliberada: errar aqui é ficar
+    com fontes demais, não com fontes de menos, e o afastamento que sobra
+    aparece no `delta_pct` para quem revisa. Não é defeito a consertar.
     """
     atual = list(selecionadas)
     while len(atual) > piso:
@@ -335,10 +342,13 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
     alvo. Para no piso preferido.
 
     Descer ao mínimo é exceção, não continuação do mesmo movimento: só acontece
-    quando a composição no piso preferido ficou FORA da tolerância do alvo e
-    descer de fato aproxima. Sem essa trava, uma melhora de centavos já jogaria
-    a pesquisa para duas fontes — e duas observações se sustentam mal se o
-    processo for questionado.
+    quando a composição no piso preferido ficou FORA da tolerância do alvo e a
+    composição reduzida entra DENTRO dela. Não basta aproximar: a fonte cortada
+    tem que comprar o alvo, não centímetros de caminho até ele. Largar uma fonte
+    para levar a mediana de 4,00 a 4,50 contra um alvo de 100,00 é sacrifício
+    sem contrapartida — quando nem duas fontes alcançam o alvo, o certo é manter
+    tudo e deixar o `delta_pct` grande à vista: o item precisa de gente, não de
+    composição mais magra.
 
     fontes: [{"id": int, "preco": float}]
     Devolve {"dentro": [id], "fora": [id], "mediana": float, "delta_pct": float,
@@ -351,7 +361,8 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
     aviso = None
     if piso > minimo and len(dentro) == piso and not _no_alvo(dentro, alvo):
         tentativa = _cortar_ate(dentro, alvo, minimo)
-        if _distancia(tentativa, alvo) < _distancia(dentro, alvo):
+        # entrar na tolerância já implica aproximar: `dentro` está fora dela
+        if _no_alvo(tentativa, alvo):
             dentro = tentativa
             aviso = ("composição com %d fontes: com %d a mediana não chegava ao "
                      "preço-alvo" % (len(tentativa), piso))

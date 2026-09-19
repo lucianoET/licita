@@ -908,7 +908,7 @@ git commit -m "etapa 3: itens do MCP no formato da API, conferidos antes de sair
 
 ### Task 4: Composição pelos extremos
 
-Regra do usuário: mantém o máximo de fontes; se precisar aproximar a mediana do preço-alvo, tira **pelos extremos**, podendo ficar com 2-3 preços. No sistema isso é o checkbox "Compor" — reversível e sem justificativa.
+Regra do usuário: mantém o máximo de fontes; se precisar aproximar a mediana do preço-alvo, tira **pelos extremos**, podendo ficar com 2-3 preços. No sistema isso é o checkbox "Compor" — reversível e sem justificativa. Descer abaixo do piso preferido de 3 fontes só se admite quando a composição reduzida **entra** na tolerância do alvo, e não quando apenas se aproxima dela: largar uma fonte para levar a mediana de 4,00 a 4,50 contra um alvo de 100,00 gasta a sustentação da pesquisa por um ganho que não muda nada, e quando nem duas fontes alcançam o alvo o certo é manter tudo e deixar o `delta_pct` grande à vista de quem revisa. O corte olha um passo à frente e só um, de modo que preços repetidos no centro da distribuição travam o laço antes do melhor recorte possível — limitação conhecida e aceita, porque erra para o lado de ficar com fontes demais, nunca de menos.
 
 **Files:**
 - Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
@@ -935,11 +935,21 @@ def _fontes(*precos):
 
 
 def test_sem_fontes_nao_ha_composicao():
+    """Item sem preço coletado não tem o que compor; quem chama precisa saber."""
     assert pc.escolher_composicao([], alvo=10.0) is None
 
 
 def test_sem_alvo_nao_ha_composicao():
+    """Sem preço-alvo não há critério de corte: mexer na composição seria arbítrio."""
     assert pc.escolher_composicao(_fontes(1, 2, 3), alvo=None) is None
+
+
+def test_alvo_zero_nao_ha_composicao():
+    """
+    Alvo zerado é coluna não preenchida, não preço. Além de não dar critério de
+    corte, é o curto-circuito que segura a divisão do `delta_pct`.
+    """
+    assert pc.escolher_composicao(_fontes(1, 2, 3), alvo=0.0) is None
 
 
 def test_mediana_ja_no_alvo_mantem_todas_as_fontes():
@@ -957,6 +967,7 @@ def test_para_de_cortar_quando_nao_aproxima_mais():
 
 
 def test_corta_pelo_extremo_alto_para_descer_a_mediana():
+    """Mediana acima do alvo desce tirando os preços mais caros, não os do meio."""
     fontes = _fontes(10.0, 11.0, 30.0, 40.0, 50.0)
     r = pc.escolher_composicao(fontes, alvo=11.0)
     precos_dentro = {f["preco"] for f in fontes if f["id"] in r["dentro"]}
@@ -965,6 +976,7 @@ def test_corta_pelo_extremo_alto_para_descer_a_mediana():
 
 
 def test_corta_pelo_extremo_baixo_para_subir_a_mediana():
+    """O corte é pelos dois extremos: preço irrisório também distorce a mediana."""
     fontes = _fontes(1.0, 2.0, 3.0, 40.0, 41.0)
     r = pc.escolher_composicao(fontes, alvo=40.0)
     precos_dentro = {f["preco"] for f in fontes if f["id"] in r["dentro"]}
@@ -982,19 +994,47 @@ def test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia():
     """
     Descer a 2 fontes por um ganho de centavos enfraquece a pesquisa à toa.
     Só vale a pena quando 3 fontes não chegam perto do alvo.
+
+    Com 10,00 / 10,50 / 11,00 e alvo 10,00 a mediana fica a 0,50 do alvo —
+    dentro da tolerância. Cortar o 11,00 aproximaria 0,25, e é justamente esse
+    ganho barato que a trava recusa: a fonte cortada vale mais que os centavos.
     """
-    r = pc.escolher_composicao(_fontes(10.0, 11.0, 30.0, 40.0, 50.0), alvo=11.0)
+    r = pc.escolher_composicao(_fontes(10.0, 10.50, 11.0), alvo=10.0)
     assert len(r["dentro"]) == 3
     assert r["aviso"] is None
 
 
+def test_nao_sacrifica_fonte_quando_nem_duas_alcancam_o_alvo():
+    """
+    Fonte entregue por um ganho que não muda nada é fonte perdida à toa.
+
+    Com 1 a 5 e alvo 100,00 nenhuma composição chega perto: três fontes dão
+    mediana 4,00 e duas dariam 4,50. Os 0,50 são reais e não valem nada — o
+    item precisa de gente, não de composição mais magra. Mantém-se o piso
+    preferido e o `delta_pct` grande fica à vista de quem revisa.
+    """
+    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 5.0), alvo=100.0)
+    assert len(r["dentro"]) == pc.PISO_PREFERIDO
+    assert r["aviso"] is None
+
+
 def test_desce_a_duas_fontes_so_quando_e_o_unico_caminho_e_avisa():
-    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 100.0), alvo=100.0)
+    """
+    A exceção é permitida quando compra o alvo, e fica registrada: quem revisa
+    precisa ver.
+
+    Com 70 / 80 / 120 e alvo 100,00 as três fontes dão mediana 80,00 — 20,00
+    fora, além da tolerância de 10,00. Cortar o 70 leva a mediana a exatamente
+    100,00: aí a fonte sacrificada comprou o alvo.
+    """
+    r = pc.escolher_composicao(_fontes(70.0, 80.0, 120.0), alvo=100.0)
     assert len(r["dentro"]) == pc.PISO_MINIMO
+    assert r["mediana"] == 100.0
     assert r["aviso"] and "2" in r["aviso"]
 
 
 def test_fora_e_o_complemento_de_dentro():
+    """Cada fonte recebe uma decisão e só uma: é isso que vira clique de 'Compor'."""
     fontes = _fontes(1.0, 2.0, 3.0, 4.0, 500.0)
     r = pc.escolher_composicao(fontes, alvo=2.5)
     assert set(r["dentro"]) | set(r["fora"]) == {f["id"] for f in fontes}
@@ -1002,11 +1042,13 @@ def test_fora_e_o_complemento_de_dentro():
 
 
 def test_delta_e_relativo_ao_alvo_e_em_pontos_percentuais():
+    """O desvio é lido contra o alvo; outro denominador esconderia o afastamento."""
     r = pc.escolher_composicao(_fontes(11.0, 11.0, 11.0), alvo=10.0)
     assert r["delta_pct"] == 10.0
 
 
 def test_menos_fontes_que_o_piso_mantem_todas():
+    """Com 2 fontes não há o que cortar: descartar deixaria a pesquisa sem mediana."""
     r = pc.escolher_composicao(_fontes(3.0, 90.0), alvo=3.0)
     assert len(r["dentro"]) == 2 and r["fora"] == []
 ```
@@ -1014,18 +1056,18 @@ def test_menos_fontes_que_o_piso_mantem_todas():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_composicao.py -q`
-Expected: 11 failures, `AttributeError: ... has no attribute 'escolher_composicao'`
+Expected: 14 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'escolher_composicao'`
 
 - [ ] **Step 3: Write the implementation**
 
-Acrescente a `pesquisa_compras.py`, depois de `corpos_dos_itens`:
+Acrescente `import statistics` ao topo de `pesquisa_compras.py` (junto de `json`, `math`, `os`, `sys`) e o bloco abaixo depois de `corpos_dos_itens`:
 
 ```python
 # ---------------------------------------------------------------- composição
 
-PISO_PREFERIDO = 3     # abaixo disso a mediana fica frágil se o processo for questionado
-PISO_MINIMO = 2        # o usuário admite 2 quando é o único jeito de alcançar o alvo
-TOLERANCIA_ALVO = 0.10 # 10%: dentro disso a mediana já serve, e não se corta mais
+PISO_PREFERIDO = 3      # abaixo disso a mediana fica frágil se o processo for questionado
+PISO_MINIMO = 2         # o usuário admite 2 quando é o único jeito de alcançar o alvo
+TOLERANCIA_ALVO = 0.10  # 10%: dentro disso a mediana já serve, e não se corta mais
 
 
 def _mediana(selecionadas):
@@ -1044,6 +1086,13 @@ def _cortar_ate(selecionadas, alvo, piso):
     """
     Tira pelos extremos enquanto isso aproximar a mediana do alvo e houver
     folga acima do piso. Devolve a nova seleção (ordenada por preço).
+
+    Olha um corte à frente, e só um. Quando as duas observações centrais de uma
+    seleção par são iguais, nenhum dos dois cortes move a mediana, os dois
+    empatam com a distância atual e o laço para — mesmo que dois cortes do mesmo
+    lado fossem aproximar bastante. A parada é deliberada: errar aqui é ficar
+    com fontes demais, não com fontes de menos, e o afastamento que sobra
+    aparece no `delta_pct` para quem revisa. Não é defeito a consertar.
     """
     atual = list(selecionadas)
     while len(atual) > piso:
@@ -1064,10 +1113,13 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
     alvo. Para no piso preferido.
 
     Descer ao mínimo é exceção, não continuação do mesmo movimento: só acontece
-    quando a composição no piso preferido ficou FORA da tolerância do alvo e
-    descer de fato aproxima. Sem essa trava, uma melhora de centavos já jogaria
-    a pesquisa para duas fontes — e duas observações se sustentam mal se o
-    processo for questionado.
+    quando a composição no piso preferido ficou FORA da tolerância do alvo e a
+    composição reduzida entra DENTRO dela. Não basta aproximar: a fonte cortada
+    tem que comprar o alvo, não centímetros de caminho até ele. Largar uma fonte
+    para levar a mediana de 4,00 a 4,50 contra um alvo de 100,00 é sacrifício
+    sem contrapartida — quando nem duas fontes alcançam o alvo, o certo é manter
+    tudo e deixar o `delta_pct` grande à vista: o item precisa de gente, não de
+    composição mais magra.
 
     fontes: [{"id": int, "preco": float}]
     Devolve {"dentro": [id], "fora": [id], "mediana": float, "delta_pct": float,
@@ -1080,7 +1132,8 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
     aviso = None
     if piso > minimo and len(dentro) == piso and not _no_alvo(dentro, alvo):
         tentativa = _cortar_ate(dentro, alvo, minimo)
-        if _distancia(tentativa, alvo) < _distancia(dentro, alvo):
+        # entrar na tolerância já implica aproximar: `dentro` está fora dela
+        if _no_alvo(tentativa, alvo):
             dentro = tentativa
             aviso = ("composição com %d fontes: com %d a mediana não chegava ao "
                      "preço-alvo" % (len(tentativa), piso))
@@ -1093,22 +1146,23 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
             "aviso": aviso}
 ```
 
-Ponha `import statistics` e `import math` no topo do arquivo, junto dos outros
-imports, e troque o `import math` que está dentro de `_inteiro_para_cima` por uso
-direto de `math.ceil`.
-
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_composicao.py -q`
-Expected: 11 passed
+Expected: 14 passed
 
 - [ ] **Step 5: Verify by mutation**
 
-Três mutações, uma de cada vez, desfazendo cada uma:
+Uma de cada vez, desfazendo em seguida:
 
-1. `while len(atual) > piso:` → `while len(atual) > minimo:` — `test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia` tem que falhar.
-2. `if _distancia(melhor, alvo) >= antes:` → `if False:` — `test_para_de_cortar_quando_nao_aproxima_mais` tem que falhar.
-3. `and not _no_alvo(dentro, alvo)` → apague o trecho — `test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia` tem que falhar.
+| mutação | teste que tem que falhar |
+|---|---|
+| `while len(atual) > piso:` → `while len(atual) > PISO_MINIMO:` | `test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia` |
+| `if _distancia(melhor, alvo) >= antes:` → `if False:` | `test_para_de_cortar_quando_nao_aproxima_mais` |
+| apagar `and not _no_alvo(dentro, alvo)` | `test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia` |
+| `if _no_alvo(tentativa, alvo):` → `if _distancia(tentativa, alvo) < _distancia(dentro, alvo):` | `test_nao_sacrifica_fonte_quando_nem_duas_alcancam_o_alvo` |
+
+A primeira mutação tem que usar `PISO_MINIMO`, não `minimo`: `minimo` é parâmetro de `escolher_composicao` e não existe no escopo de `_cortar_ate`, então a troca por `minimo` daria `NameError` e derrubaria quase toda a suíte — o teste falharia pelo motivo errado e a mutação não provaria nada.
 
 - [ ] **Step 6: Commit**
 

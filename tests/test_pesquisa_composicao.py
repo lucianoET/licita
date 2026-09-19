@@ -23,6 +23,14 @@ def test_sem_alvo_nao_ha_composicao():
     assert pc.escolher_composicao(_fontes(1, 2, 3), alvo=None) is None
 
 
+def test_alvo_zero_nao_ha_composicao():
+    """
+    Alvo zerado é coluna não preenchida, não preço. Além de não dar critério de
+    corte, é o curto-circuito que segura a divisão do `delta_pct`.
+    """
+    assert pc.escolher_composicao(_fontes(1, 2, 3), alvo=0.0) is None
+
+
 def test_mediana_ja_no_alvo_mantem_todas_as_fontes():
     """Não se mexe no que já está certo: quanto mais fontes, mais sustentação."""
     r = pc.escolher_composicao(_fontes(9.0, 10.0, 11.0), alvo=10.0)
@@ -75,10 +83,32 @@ def test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia():
     assert r["aviso"] is None
 
 
+def test_nao_sacrifica_fonte_quando_nem_duas_alcancam_o_alvo():
+    """
+    Fonte entregue por um ganho que não muda nada é fonte perdida à toa.
+
+    Com 1 a 5 e alvo 100,00 nenhuma composição chega perto: três fontes dão
+    mediana 4,00 e duas dariam 4,50. Os 0,50 são reais e não valem nada — o
+    item precisa de gente, não de composição mais magra. Mantém-se o piso
+    preferido e o `delta_pct` grande fica à vista de quem revisa.
+    """
+    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 5.0), alvo=100.0)
+    assert len(r["dentro"]) == pc.PISO_PREFERIDO
+    assert r["aviso"] is None
+
+
 def test_desce_a_duas_fontes_so_quando_e_o_unico_caminho_e_avisa():
-    """A exceção é permitida, mas fica registrada: quem revisa precisa ver."""
-    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 100.0), alvo=100.0)
+    """
+    A exceção é permitida quando compra o alvo, e fica registrada: quem revisa
+    precisa ver.
+
+    Com 70 / 80 / 120 e alvo 100,00 as três fontes dão mediana 80,00 — 20,00
+    fora, além da tolerância de 10,00. Cortar o 70 leva a mediana a exatamente
+    100,00: aí a fonte sacrificada comprou o alvo.
+    """
+    r = pc.escolher_composicao(_fontes(70.0, 80.0, 120.0), alvo=100.0)
     assert len(r["dentro"]) == pc.PISO_MINIMO
+    assert r["mediana"] == 100.0
     assert r["aviso"] and "2" in r["aviso"]
 
 

@@ -1005,12 +1005,25 @@ def _tirar_da_composicao(sessao, fontes):
     impedir. Se apagar, não sobra nada e nenhuma chamada é feita.
 
     É o toggle "Compor", reversível e sem justificativa; não a exclusão lógica.
+
+    404 é "essa fonte não está mais lá", e segue-se em frente — como em
+    `_trocar_catmat`, onde o mesmo status é recusa do candidato e não do ciclo.
+    Os ids desta lista foram lidos ANTES da busca do candidato aceito; se a
+    troca de CATMAT (ou a própria busca) refizer a lista de fontes do item, eles
+    já não existem e o PUT responde 404. Tratá-lo como erro deixava o item em
+    laço permanente: a etapa não avançava, o --continuar retestava os mesmos
+    candidatos na mesma ordem, tomava o mesmo 404 e gastava outra captura de
+    token de 600 s — sem nunca chegar ao item seguinte. Fonte que não existe
+    não compõe mediana nenhuma, que é o que esta função existe para garantir.
+
+    Qualquer outra recusa continua parando o ciclo: 401 do token vencido, 400 e
+    5xx engolidos deixariam preços de outro artigo na mediana oficial do item.
     """
     for f in fontes:
         if not f["compoe"]:
             continue
         r = sessao.compor_fonte(f["id"], False)
-        if not _ok(r):
+        if not _ok(r) and r["status"] != 404:
             raise _falhou("tirar da composição a fonte %s" % f["id"], r)
         f["compoe"] = False
 

@@ -746,6 +746,54 @@ def test_fontes_do_candidato_anterior_nao_entram_na_conta(tmp_path):
     assert _desligadas(sessao) == ["900"]
 
 
+def test_fonte_que_sumiu_do_backend_nao_trava_o_item(tmp_path):
+    """
+    404 ao tirar da composição é o backend dizendo que aquela fonte não está
+    mais lá — o que acontece se a troca de CATMAT apagar as fontes do candidato
+    anterior (pergunta 1 de "Resta confirmar em execução", em
+    docs/apis_governo.md). Os ids de `vistas` foram lidos ANTES da busca do
+    candidato aceito, e nesse caso já não existem.
+
+    Tratar esse 404 como erro travava o item para sempre: a etapa não avançava,
+    o --continuar retestava os mesmos candidatos na mesma ordem e tomava o
+    mesmo 404, gastando uma captura de token de 600 s por tentativa. E item que
+    chega do MCP sem CATMAT precisa de um segundo candidato como regra.
+    """
+    velhas = _linhas_fonte(99.0)
+    novas = _linhas_fonte(1.5, 1.6, inicio=950)
+    sessao = SessaoFalsa({GET_FONTES: [_pagina_fontes(velhas),
+                                       _pagina_fontes(novas)],
+                          "PUT /v1/itens-cotacao-fonte/900":
+                              {"status": 404, "corpo": None, "erro": "Not Found"}})
+    razao = _razao_no_item(tmp_path)
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                      sugerir=lambda d: ["777777"])
+    assert [f["id"] for f in fontes] == [950, 951]
+    assert razao.item(1)["catmat"] == "777777"
+    assert razao.concluiu(1, "fontes"), \
+        "a etapa tem que avançar: parada aqui, a retomada repete o mesmo 404"
+
+
+def test_fonte_que_sumiu_nao_esconde_recusa_de_verdade(tmp_path):
+    """
+    Só o 404 é "não está mais lá". 401 do token vencido, 400 e 5xx continuam
+    parando o ciclo: engolidos, deixariam na cotação preços de outro artigo
+    compondo a mediana oficial do item.
+    """
+    velhas = _linhas_fonte(99.0)
+    novas = _linhas_fonte(1.5, 1.6, inicio=950)
+    sessao = SessaoFalsa({GET_FONTES: [_pagina_fontes(velhas),
+                                       _pagina_fontes(novas)],
+                          "PUT /v1/itens-cotacao-fonte/900":
+                              {"status": 401, "corpo": None, "erro": "Unauthorized"}})
+    razao = _razao_no_item(tmp_path)
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                 sugerir=lambda d: ["777777"])
+    assert "401" in str(e.value)
+    assert not razao.concluiu(1, "fontes")
+
+
 def test_nenhum_candidato_serve_deixa_o_item_sem_catmat(tmp_path):
     """
     Nenhum código trouxe preço da faixa: o item fica sem CATMAT no razão, para

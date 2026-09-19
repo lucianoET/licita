@@ -423,6 +423,44 @@ def campos_do_corpo(nome_schema, contrato=None):
     return saida
 
 
+# Sentinela: None é resposta legítima de contrato_local() quando o arquivo não
+# está no lugar, e não pode ser confundida com "o chamador não passou contrato".
+_CONTRATO_NAO_INFORMADO = object()
+
+
+def conferir_corpo(nome_schema, corpo, contrato=_CONTRATO_NAO_INFORMADO):
+    """
+    Problemas do corpo em relação ao contrato, como lista de mensagens. Lista
+    vazia = passou. Sem contrato local, devolve vazio: não se inventa reprovação
+    a partir de arquivo ausente.
+    """
+    doc = contrato_local() if contrato is _CONTRATO_NAO_INFORMADO else contrato
+    if not doc:
+        return []
+    campos = campos_do_corpo(nome_schema, doc)
+    if not campos:
+        return []
+    problemas = []
+    for campo, definicao in campos.items():
+        if definicao["obrigatorio"] and corpo.get(campo) in (None, ""):
+            problemas.append("%s: campo obrigatório ausente" % campo)
+    for campo, valor in corpo.items():
+        if campo not in campos:
+            problemas.append("%s: campo não existe em %s" % (campo, nome_schema))
+            continue
+        if valor is None:
+            continue
+        definicao = campos[campo]
+        limite = definicao["maxLength"]
+        if limite and isinstance(valor, str) and len(valor) > limite:
+            problemas.append("%s: %d caracteres, o limite é %d"
+                             % (campo, len(valor), limite))
+        if definicao["enum"] and valor not in definicao["enum"]:
+            problemas.append("%s: valor %r fora de %s"
+                             % (campo, valor, definicao["enum"]))
+    return problemas
+
+
 def buscar_contrato(sessao):
     """
     Procura o OpenAPI do backend. Achando, some a necessidade de adivinhar o

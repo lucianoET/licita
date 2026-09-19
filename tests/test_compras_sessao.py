@@ -477,3 +477,56 @@ def test_limite_de_justificativa_e_o_da_tela_nao_o_do_contrato():
     campos = cs.campos_do_corpo("ExcluirItemCotacaoFonteCommand")
     assert campos["justificativaExclusaoCotacao"]["maxLength"] == 1000
     assert cs.MAX_JUSTIFICATIVA == 500
+
+
+# ------------------------------------------------------------------ conferência de corpo
+
+def test_conferir_corpo_aceita_corpo_valido():
+    corpo = {"nome": "Porca sextavada M6", "quantidade": 100, "precoUnitario": 1.25,
+             "dataCotacao": "18/09/2026", "referencia": "https://loja.com/x",
+             "fonte": "S"}
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_conferir_corpo_acusa_obrigatorio_faltando():
+    corpo = {"nome": "Porca", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "fonte": "S"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("referencia" in p and "obrigat" in p for p in problemas)
+
+
+def test_conferir_corpo_acusa_campo_desconhecido():
+    """Campo inventado é erro nosso: o backend ignora em silêncio e o dado se perde."""
+    corpo = {"nome": "x", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "S",
+             "linkDaLoja": "https://loja.com"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("linkDaLoja" in p for p in problemas)
+
+
+def test_conferir_corpo_acusa_texto_longo_demais():
+    corpo = {"nome": "x" * 151, "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "S"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("nome" in p and "150" in p for p in problemas)
+
+
+def test_conferir_corpo_acusa_enum_invalido():
+    """Mandar 'C' numa fonte manual declararia compra homologada como pesquisa de sítio."""
+    corpo = {"nome": "x", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "Z"}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert any("fonte" in p and "Z" in p for p in problemas)
+
+
+def test_conferir_corpo_ignora_campo_nulo_nao_obrigatorio():
+    corpo = {"nome": "x", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": "S",
+             "marca": None}
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_conferir_corpo_sem_contrato_nao_reprova(tmp_path):
+    """Sem o arquivo do contrato não dá para conferir — e não se inventa reprovação."""
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", {},
+                             contrato=cs.contrato_local(tmp_path / "nada.json")) == []

@@ -74,8 +74,9 @@ def _item_vazio():
     CATMAT testados pelo item 1, o ciclo pularia a busca e o CATMAT errado
     entraria no MCP aprovado.
     """
-    return {"id_item": None, "catmat": None, "candidatos_testados": [],
-            "id_fonte_manual": None, "composicao": [], "mediana": None,
+    return {"id_item": None, "catmat": None, "catmat_no_sistema": None,
+            "candidatos_testados": [], "id_fonte_manual": None,
+            "composicao": [], "mediana": None, "delta_pct": None, "aviso": None,
             "etapa": ETAPAS[0]}
 
 
@@ -830,3 +831,287 @@ def lancar_itens(sessao, razao, itens):
     for num, id_item in pares.items():
         razao.marcar(num, id_item=id_item, etapa="itens")
     _limpar_marca(razao)
+
+
+# ---------------------------------------------------------------- item a item
+
+MARGEM_FAIXA = 3.0   # mesma faixa de precos_abertos.compor_mediana
+MAX_CANDIDATOS = 4
+
+
+def _codigo_sugerido(candidato):
+    """
+    O código dentro de um candidato do sugeridor.
+
+    `precos_abertos.sugerir_catmat` devolve [{'catmat', 'descricao', 'pdm', ...}]
+    — é 'catmat' que traz o código. 'codigo' fica aceito porque é o nome que o
+    contrato da cotação usa para o mesmo número, e um sugeridor injetado pode
+    falar essa língua. Lendo a chave errada o candidato viraria a string 'None',
+    o backend recusaria todos e o item sairia sem CATMAT sem explicação.
+    """
+    if isinstance(candidato, dict):
+        bruto = candidato.get("catmat") or candidato.get("codigo")
+    else:
+        bruto = candidato
+    return "" if bruto is None else str(bruto).strip()
+
+
+def candidatos_catmat(item, sugerir=None):
+    """
+    CATMAT a testar, em ordem: o que o usuário já pôs no MCP primeiro, depois
+    os sugeridos pela descrição. Sem repetição e no máximo MAX_CANDIDATOS — o
+    token dura 10 min e cada candidato custa três chamadas.
+    """
+    sugerir = sugerir or pa.sugerir_catmat
+    ordem = []
+    if str(item.get("catmat") or "").strip():
+        ordem.append(str(item["catmat"]).strip())
+    for candidato in (sugerir(item.get("desc_tr") or item.get("desc_pedido") or "")
+                      or []):
+        codigo = _codigo_sugerido(candidato)
+        if codigo and codigo not in ordem:
+            ordem.append(codigo)
+    return ordem[:MAX_CANDIDATOS]
+
+
+def candidato_serve(fontes, alvo, margem=MARGEM_FAIXA):
+    """
+    O candidato presta se pelo menos um preço cai na faixa do alvo. Fora da
+    faixa é outro item: aceitar isso "acerta" o alvo com preço que não
+    representa o que se compra, e essa mediana volta para o MCP aprovado como
+    preço de referência do processo.
+
+    Alvo ausente ou não positivo não é critério nenhum: sem ele todo candidato
+    passaria, que é o contrário do que esta função existe para fazer. É a mesma
+    pré-condição de `escolher_composicao`.
+    """
+    if not fontes or alvo is None or alvo <= 0:
+        return False
+    return any(alvo / margem <= f["preco"] <= alvo * margem for f in fontes)
+
+
+def _fontes_normalizadas(linhas):
+    """
+    [{'id', 'preco', 'compoe'}] a partir das linhas de fonte do item.
+
+    'compoe' é o estado atual do checkbox "Compor": com ele, `aplicar_composicao`
+    só chama o backend para o que precisa mudar. Campo ausente ou nulo vale
+    True, que é como a fonte recém-buscada entra na tela — assumir o contrário
+    faria o ciclo religar uma a uma fontes que já estavam ligadas.
+    """
+    saida = []
+    for linha in linhas:
+        preco = linha.get("precoUnitario")
+        id_fonte = linha.get("idItemCotacaoFonte")
+        if preco is None or id_fonte is None:
+            continue
+        compoe = linha.get("compoeConsolidacao")
+        saida.append({"id": id_fonte, "preco": float(preco),
+                      "compoe": True if compoe is None else bool(compoe)})
+    return saida
+
+
+def fontes_do_item(sessao, id_item, tamanho=TAMANHO_PAGINA):
+    """
+    Todas as fontes do item, seguindo a paginação até o fim.
+
+    `GET /v1/itens-cotacao-fonte/item-cotacao/{id}` devolve
+    `PageItemCotacaoFonteRepresentation` — página do Spring, não array nu. Parar
+    na página 0 comporia a mediana sobre parte dos preços do item, e é essa
+    mediana que vira preço de referência no MCP aprovado e nos documentos do
+    processo: o mesmo erro que `itens_lancados` evita do outro lado do ciclo.
+
+    A chamada é montada aqui, e não por `Sessao.fontes_do_item`, porque aquele
+    atalho não passa page/size. Ler menos do que o servidor diz existir é erro,
+    não resultado parcial.
+    """
+    coletadas = []
+    pagina = 0
+    total = None
+    while True:
+        r = sessao.get("/v1/itens-cotacao-fonte/item-cotacao/%s" % id_item,
+                       {"page": pagina, "size": tamanho})
+        if not _ok(r):
+            raise _falhou("ler as fontes do item %s" % id_item, r)
+        corpo = r["corpo"] if isinstance(r["corpo"], dict) else {}
+        conteudo = corpo.get("content")
+        conteudo = conteudo if isinstance(conteudo, list) else []
+        coletadas.extend(conteudo)
+        if isinstance(corpo.get("totalElements"), int):
+            total = corpo["totalElements"]
+        paginas = corpo.get("totalPages")
+        pagina += 1
+        if not conteudo:
+            break
+        if total is not None:
+            if len(coletadas) >= total:
+                break
+        elif isinstance(paginas, int):
+            if pagina >= paginas:
+                break
+        elif len(conteudo) < tamanho:
+            break
+        if pagina >= LIMITE_PAGINAS:
+            raise ErroDoCompras(
+                "a leitura das fontes do item %s passou de %d páginas: o "
+                "servidor não está sinalizando o fim da lista"
+                % (id_item, LIMITE_PAGINAS))
+    if total is not None and len(coletadas) != total:
+        raise ErroDoCompras(
+            "o item %s diz ter %s fontes e a leitura trouxe %d: compor a "
+            "mediana sobre meia lista é fabricar o preço de referência"
+            % (id_item, total, len(coletadas)))
+    return _fontes_normalizadas(coletadas)
+
+
+def _trocar_catmat(sessao, id_item, catmat):
+    """
+    Põe o CATMAT candidato no próprio item; True quando o código passou.
+
+    Trocar o código é uma chamada, então não se cria nem se exclui item para
+    testar um candidato — o item só fica com o CATMAT que ficou.
+
+    404 é o backend dizendo que aquele código não serve para este item: o
+    candidato cai e o próximo é tentado. Qualquer outra recusa — 401 do token
+    vencido, 400, 5xx, queda de transporte — para o ciclo. Tratá-las como
+    "candidato ruim" faria percorrer todos os candidatos calado e gravar no
+    razão que nenhum CATMAT serve: conclusão falsa que vai para o MCP aprovado
+    como célula vazia e que o --continuar nem tentaria de novo.
+
+    O corpo é um array vazio de `BuscaItemCatalogoUnidadeCommand`. O contrato
+    exige corpo nesta rota (`required: true`) e o array vazio é o corpo válido
+    que não restringe unidade nenhuma; `srp_main.py` a chama sem corpo e só
+    registra aviso quando ela reclama, `fase1_carpintaria_precos.py` manda o
+    próprio item relido. Se o backend recusar o array vazio, a recusa para o
+    ciclo em vez de virar "nenhum CATMAT serve" — é o primeiro uso real que
+    resolve a divergência, e ele tem que ser barulhento.
+    """
+    r = sessao.put("/v1/itens-cotacao/%s/%s/%s" % (id_item, catmat, TIPO_MATERIAL),
+                   [])
+    if _ok(r):
+        return True
+    if r["status"] == 404:
+        return False
+    raise _falhou("aplicar o CATMAT %s ao item %s" % (catmat, id_item), r)
+
+
+def _tirar_da_composicao(sessao, fontes):
+    """
+    Desliga o que sobrou de candidato anterior.
+
+    Ninguém confirmou ainda se trocar o CATMAT apaga as fontes já buscadas. Se
+    não apagar, os preços do candidato recusado continuariam compondo a mediana
+    oficial do item — preços de outro artigo, que é o que a recusa existe para
+    impedir. Se apagar, não sobra nada e nenhuma chamada é feita.
+
+    É o toggle "Compor", reversível e sem justificativa; não a exclusão lógica.
+    """
+    for f in fontes:
+        if not f["compoe"]:
+            continue
+        r = sessao.compor_fonte(f["id"], False)
+        if not _ok(r):
+            raise _falhou("tirar da composição a fonte %s" % f["id"], r)
+        f["compoe"] = False
+
+
+def buscar_fontes_do_item(sessao, razao, item, filtro, sugerir=None):
+    """
+    Testa os candidatos de CATMAT no próprio item e devolve as fontes do
+    primeiro que traz preço na faixa do alvo. Nenhum servindo, devolve [] e o
+    item fica sem CATMAT no razão, para que uma pessoa o resolva.
+
+    A conta é sempre das fontes que AQUELE candidato trouxe: o que já estava na
+    lista antes dele fica de fora do julgamento e sai da composição. Assim a
+    mediana não se forma sobre uma pilha acumulada entre candidatos, apague a
+    troca de código as fontes anteriores ou não.
+
+    O razão guarda dois códigos: `catmat`, o aceito (None quando nenhum serviu),
+    e `catmat_no_sistema`, o que de fato ficou no item lá. Eles divergem quando
+    nada serviu — o item continua com o último código que o backend aceitou, e
+    quem revisar o rascunho precisa saber disso.
+
+    Item sem preço-alvo não tem critério de faixa: nenhum candidato passa, e ele
+    cai na mesma trilha do item que precisa de gente.
+    """
+    num = item["num"]
+    id_item = razao.item(num)["id_item"]
+    if not id_item:
+        raise ErroDoCompras(
+            "o item %s não tem idItemCotacao no razão: a troca de CATMAT iria "
+            "para /v1/itens-cotacao/None e a busca não teria onde entrar" % num)
+    vistas = {}
+    if razao.item(num)["candidatos_testados"]:
+        # execução anterior parou no meio da busca deste item: as fontes que já
+        # estão lá são dela, e entrariam na conta do primeiro candidato desta
+        vistas = {f["id"]: f for f in fontes_do_item(sessao, id_item)}
+    testados = []
+    # razão gravado por versão anterior não tem a chave: a leitura é com .get()
+    no_sistema = razao.item(num).get("catmat_no_sistema")
+    for catmat in candidatos_catmat(item, sugerir):
+        testados.append(catmat)
+        if not _trocar_catmat(sessao, id_item, catmat):
+            continue
+        no_sistema = catmat
+        # o registro da tentativa vai para o disco ANTES da busca: se o ciclo
+        # cair aqui, é ele que faz a próxima execução separar as fontes desta
+        # tentativa das do seu próprio primeiro candidato. A etapa não avança,
+        # então o item continua pendente
+        razao.marcar(num, candidatos_testados=list(testados),
+                     catmat_no_sistema=no_sistema)
+        razao.salvar()
+        r = sessao.post("/v1/itens-cotacao-fonte-compra/item-cotacao/%s" % id_item,
+                        filtro or {})
+        if not _ok(r):
+            raise _falhou("buscar as compras do item %s com o CATMAT %s"
+                          % (num, catmat), r)
+        atuais = fontes_do_item(sessao, id_item)
+        novas = [f for f in atuais if f["id"] not in vistas]
+        for f in atuais:
+            vistas.setdefault(f["id"], f)
+        if candidato_serve(novas, item.get("alvo")):
+            aceitas = {f["id"] for f in novas}
+            _tirar_da_composicao(sessao, [f for f in vistas.values()
+                                          if f["id"] not in aceitas])
+            razao.marcar(num, catmat=catmat, catmat_no_sistema=no_sistema,
+                         candidatos_testados=list(testados), etapa="fontes")
+            razao.salvar()
+            return novas
+    _tirar_da_composicao(sessao, list(vistas.values()))
+    razao.marcar(num, catmat=None, catmat_no_sistema=no_sistema,
+                 candidatos_testados=list(testados), etapa="fontes")
+    razao.salvar()
+    return []
+
+
+def aplicar_composicao(sessao, razao, num, fontes, alvo):
+    """
+    Liga/desliga fontes para que a mediana chegue perto do alvo e devolve a
+    escolha — inclusive o `delta_pct`, que é o que denuncia o item cujos preços
+    não alcançam o alvo: nesse caso a composição volta inteira e SEM aviso
+    (`aviso` só marca a descida a 2 fontes), e sem o delta à vista o item passa
+    calado. Por isso ele também fica no razão.
+
+    Só mexe no que precisa mudar: chamada à toa gasta a janela de 10 min do
+    token. Recusa do backend para o ciclo antes de marcar — razão com
+    composição que o sistema do governo não tem faria a mediana de uma
+    composição que ninguém aplicou virar preço de referência no MCP aprovado.
+    """
+    escolha = escolher_composicao(fontes, alvo)
+    if not escolha:
+        return None
+    dentro = set(escolha["dentro"])
+    for f in fontes:
+        desejado = f["id"] in dentro
+        if desejado == f.get("compoe", True):
+            continue
+        r = sessao.compor_fonte(f["id"], desejado)
+        if not _ok(r):
+            raise _falhou("%s a fonte %s do item %s na composição"
+                          % ("ligar" if desejado else "desligar", f["id"], num), r)
+        f["compoe"] = desejado
+    razao.marcar(num, composicao=escolha["dentro"], mediana=escolha["mediana"],
+                 delta_pct=escolha["delta_pct"], aviso=escolha["aviso"],
+                 etapa="composto")
+    razao.salvar()
+    return escolha

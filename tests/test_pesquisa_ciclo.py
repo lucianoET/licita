@@ -489,3 +489,431 @@ def test_retomada_com_leitura_fora_do_ar_nao_reenvia(tmp_path):
         pc.lancar_itens(sessao, retomado, _itens())
     assert len(_posts(sessao)) == 1
     assert "500" in str(e.value)
+
+
+# ------------------------------------------------------------------ item a item
+
+GET_FONTES = "GET /v1/itens-cotacao-fonte/item-cotacao/"
+POST_BUSCA = "POST /v1/itens-cotacao-fonte-compra/item-cotacao/"
+PUT_CATMAT = "PUT /v1/itens-cotacao/11/"
+PUT_COMPOR = "PUT /v1/itens-cotacao-fonte/"
+
+
+def _linhas_fonte(*precos, inicio=900, compoe=True):
+    """Fontes como o backend as devolve (`ItemCotacaoFonteRepresentation`)."""
+    return [{"idItemCotacaoFonte": inicio + i, "precoUnitario": p,
+             "compoeConsolidacao": compoe} for i, p in enumerate(precos)]
+
+
+def _pagina_fontes(linhas, total=None, paginas=1):
+    """
+    Uma página de fontes do item.
+
+    O contrato devolve `PageItemCotacaoFonteRepresentation` — página do Spring,
+    não array nu: é o que `fase1_carpintaria_precos.py` e `srp_main.py` já leem
+    do sistema real (`?page=&size=&sort=precoUnitario,asc` → `content`).
+    """
+    return {"status": 200,
+            "corpo": {"content": list(linhas),
+                      "totalElements": len(linhas) if total is None else total,
+                      "totalPages": paginas, "number": 0, "size": 100},
+            "erro": None}
+
+
+def _item_parafuso(catmat="150413", alvo=1.6):
+    return {"num": 1, "catmat": catmat, "desc_tr": "Parafuso M6",
+            "desc_pedido": "parafuso", "alvo": alvo}
+
+
+def _razao_no_item(tmp_path, etapa="itens"):
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.marcar(1, id_item=11, etapa=etapa)
+    return razao
+
+
+def _desligadas(sessao):
+    return [c[1].rsplit("/", 1)[-1]
+            for c in sessao.chamadas if c[0] == "PUT" and c[2] is False]
+
+
+def _ligadas(sessao):
+    return [c[1].rsplit("/", 1)[-1]
+            for c in sessao.chamadas if c[0] == "PUT" and c[2] is True]
+
+
+# ------------------------------------------------------- candidatos de CATMAT
+
+def test_candidatos_comecam_pelo_catmat_do_mcp():
+    """O CATMAT que o usuário já pôs na planilha é a primeira hipótese."""
+    assert pc.candidatos_catmat(_item_parafuso(),
+                                sugerir=lambda d: ["999999"])[0] == "150413"
+
+
+def test_candidatos_seguem_com_as_sugestoes_sem_repetir():
+    """
+    Repetir o código do MCP na lista gastaria duas chamadas para testar duas
+    vezes a mesma hipótese, dentro de uma janela de 10 min.
+    """
+    assert pc.candidatos_catmat(
+        _item_parafuso(), sugerir=lambda d: ["150413", "222"]) == ["150413", "222"]
+
+
+def test_item_sem_catmat_usa_so_as_sugestoes():
+    """Item sem CATMAT é lícito no MCP: quem propõe o código é a pesquisa."""
+    assert pc.candidatos_catmat(_item_parafuso(catmat=None),
+                                sugerir=lambda d: ["222", "333"]) == ["222", "333"]
+
+
+def test_candidatos_leem_o_dicionario_do_sugerir_catmat():
+    """
+    `precos_abertos.sugerir_catmat` devolve [{'catmat', 'descricao', ...}] — é a
+    chave 'catmat' que traz o código. Lendo a chave errada, o candidato viraria
+    a string 'None', o backend recusaria todos e o item sairia sem CATMAT sem
+    que ninguém entendesse por quê.
+    """
+    sugeridos = [{"catmat": "222", "descricao": "PARAFUSO", "n_contratacoes": 9}]
+    assert pc.candidatos_catmat(_item_parafuso(catmat=None),
+                                sugerir=lambda d: sugeridos) == ["222"]
+
+
+def test_candidatos_param_no_maximo_quatro():
+    """
+    Cada candidato custa três chamadas e o token vive 600 s. Testar a lista
+    inteira do sugeridor gastaria a janela num item só.
+    """
+    muitos = [str(1000 + i) for i in range(8)]
+    assert len(pc.candidatos_catmat(_item_parafuso(catmat=None),
+                                    sugerir=lambda d: muitos)) == pc.MAX_CANDIDATOS
+
+
+def test_candidato_serve_quando_ha_preco_na_faixa_do_alvo():
+    """Preço perto do alvo é sinal de que o código nomeia o artigo certo."""
+    assert pc.candidato_serve([{"id": 1, "preco": 1.5}], alvo=1.6) is True
+
+
+def test_candidato_nao_serve_com_tudo_fora_da_faixa():
+    """Preço 60x o alvo é outro item; aceitar isso arruína a mediana."""
+    assert pc.candidato_serve([{"id": 1, "preco": 99.0}], alvo=1.6) is False
+
+
+def test_candidato_sem_alvo_nao_serve():
+    """
+    Sem preço-alvo não há critério de faixa. Dar o candidato por bom seria
+    aceitar qualquer preço, e é a mediana dele que volta para o MCP aprovado.
+    """
+    assert pc.candidato_serve([{"id": 1, "preco": 1.5}], alvo=None) is False
+    assert pc.candidato_serve([{"id": 1, "preco": 1.5}], alvo=0) is False
+
+
+# --------------------------------------------------------- busca das fontes
+
+def test_aplicar_catmat_e_buscar_fontes_grava_o_escolhido(tmp_path):
+    """
+    O código é testado no próprio item: trocá-lo é uma chamada, e assim não se
+    cria nem se exclui item para experimentar. O que ficou tem que ficar no
+    razão — é ele que volta para a planilha.
+    """
+    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(1.4, 1.6, 1.8))})
+    razao = _razao_no_item(tmp_path)
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                      sugerir=lambda d: [])
+    assert razao.item(1)["catmat"] == "150413"
+    # o contrato exige corpo nesta rota; o array vazio de
+    # BuscaItemCatalogoUnidadeCommand é o corpo válido que não restringe unidade
+    assert [(c[1], c[2]) for c in sessao.chamadas if c[0] == "PUT"] == \
+        [("/v1/itens-cotacao/11/150413/M", [])]
+    assert len(fontes) == 3
+    assert razao.concluiu(1, "fontes")
+
+
+def test_fontes_trazem_o_estado_do_checkbox_compor(tmp_path):
+    """
+    `compoeConsolidacao` é o estado atual do checkbox "Compor". Sem lê-lo,
+    `aplicar_composicao` não sabe o que já está certo e chamaria o backend para
+    cada fonte — chamada à toa gasta a janela de 10 min do token.
+    """
+    linhas = _linhas_fonte(1.5) + _linhas_fonte(1.6, inicio=901, compoe=False)
+    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(linhas)})
+    fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
+                                      _item_parafuso(), filtro={}, sugerir=lambda d: [])
+    assert [f["compoe"] for f in fontes] == [True, False]
+
+
+def test_busca_de_fontes_segue_a_paginacao(tmp_path):
+    """
+    A lista de fontes é página do Spring. Parar na página 0 comporia a mediana
+    sobre parte dos preços do item — e é essa mediana que vira preço de
+    referência no MCP aprovado e nos documentos do processo.
+    """
+    sessao = SessaoFalsa({GET_FONTES: [
+        _pagina_fontes(_linhas_fonte(1.5), total=2, paginas=2),
+        _pagina_fontes(_linhas_fonte(1.6, inicio=901), total=2, paginas=2)]})
+    fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
+                                      _item_parafuso(), filtro={}, sugerir=lambda d: [])
+    assert [f["id"] for f in fontes] == [900, 901]
+    assert len(_gets(sessao)) == 2
+
+
+def test_leitura_de_fontes_incompleta_e_erro(tmp_path):
+    """
+    O servidor diz ter 9 fontes, entrega 2 e não tem mais nenhuma na página
+    seguinte: compor sobre o que chegou é fabricar a mediana a partir de meia
+    lista, e ela vira o preço de referência do processo.
+    """
+    sessao = SessaoFalsa({GET_FONTES: [
+        _pagina_fontes(_linhas_fonte(1.5, 1.6), total=9, paginas=5),
+        _pagina_fontes([], total=9, paginas=5)]})
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
+                                 filtro={}, sugerir=lambda d: [])
+    assert "9" in str(e.value)
+
+
+def test_candidato_ruim_e_descartado_e_o_proximo_e_tentado(tmp_path):
+    """
+    CATMAT que nomeia outro artigo traz o preço daquele artigo. Fica-se com o
+    primeiro código cujos preços caem na faixa do alvo, e o item termina com
+    ele — não com o que trouxe preço qualquer.
+    """
+    sessao = SessaoFalsa({GET_FONTES: [
+        _pagina_fontes(_linhas_fonte(99.0)),
+        _pagina_fontes(_linhas_fonte(1.5, 1.6, inicio=950))]})
+    razao = _razao_no_item(tmp_path)
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                      sugerir=lambda d: ["777777"])
+    assert razao.item(1)["catmat"] == "777777"
+    assert razao.item(1)["candidatos_testados"] == ["150413", "777777"]
+    assert [c[1] for c in sessao.chamadas if PUT_CATMAT[4:] in c[1]] == \
+        ["/v1/itens-cotacao/11/150413/M", "/v1/itens-cotacao/11/777777/M"]
+    assert len(fontes) == 2
+
+
+def test_fontes_do_candidato_anterior_nao_entram_na_conta(tmp_path):
+    """
+    Ninguém confirmou ainda se trocar o CATMAT apaga as fontes já buscadas. Se
+    não apagar, os preços do candidato recusado continuariam na lista do item: a
+    composição sairia de uma pilha acumulada, e preços de outro artigo entrariam
+    na mediana oficial — que é justamente o que a recusa existe para impedir.
+
+    A conta é sempre das fontes que o candidato aceito trouxe, e o que sobrou de
+    candidato anterior sai da composição pelo checkbox "Compor".
+    """
+    velhas = _linhas_fonte(99.0)
+    novas = _linhas_fonte(1.5, 1.6, inicio=950)
+    sessao = SessaoFalsa({GET_FONTES: [_pagina_fontes(velhas),
+                                       _pagina_fontes(velhas + novas)]})
+    fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
+                                      _item_parafuso(), filtro={},
+                                      sugerir=lambda d: ["777777"])
+    assert [f["id"] for f in fontes] == [950, 951]
+    assert _desligadas(sessao) == ["900"]
+
+
+def test_nenhum_candidato_serve_deixa_o_item_sem_catmat(tmp_path):
+    """
+    Nenhum código trouxe preço da faixa: o item fica sem CATMAT no razão, para
+    que uma pessoa o resolva. E os preços que a busca trouxe saem da composição
+    — deixá-los ligados poria no registro oficial a mediana de outro artigo.
+    """
+    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(500.0))})
+    razao = _razao_no_item(tmp_path)
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                      sugerir=lambda d: [])
+    assert fontes == []
+    assert razao.item(1)["catmat"] is None
+    assert razao.item(1)["catmat_no_sistema"] == "150413"
+    assert _desligadas(sessao) == ["900"]
+
+
+def test_retomada_nao_herda_as_fontes_da_tentativa_anterior(tmp_path):
+    """
+    Uma execução anterior parou depois de buscar compras e antes de gravar o
+    razão: as fontes que ela trouxe ficaram no item, e não se sabe de qual
+    candidato eram. Contá-las como do primeiro candidato desta execução
+    aprovaria um código pelos preços que outro trouxe.
+
+    O razão diz que houve tentativa anterior (`candidatos_testados` preenchido);
+    é só nesse caso que se paga a leitura a mais para separar o que já estava lá.
+    """
+    velhas = _linhas_fonte(1.5)      # na faixa do alvo, mas não é desta busca
+    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(velhas)})
+    razao = _razao_no_item(tmp_path)
+    razao.marcar(1, candidatos_testados=["150413"])
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                      sugerir=lambda d: [])
+    assert fontes == []
+    assert razao.item(1)["catmat"] is None
+
+
+def test_item_sem_tentativa_anterior_nao_paga_leitura_a_mais(tmp_path):
+    """
+    O caminho normal é o item recém-lançado, sem fonte nenhuma. Ler o item antes
+    de trocar o CATMAT custaria uma chamada por item dentro de uma janela de
+    10 min, para responder o que o razão já responde.
+    """
+    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
+    pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
+                             filtro={}, sugerir=lambda d: [])
+    assert len(_gets(sessao)) == 1
+
+
+def test_catmat_desconhecido_e_so_o_candidato_descartado(tmp_path):
+    """
+    404 é o backend dizendo que aquele código não serve para o item. É recusa do
+    candidato, não do ciclo: passa-se ao próximo sem gastar a busca de compras.
+    """
+    sessao = SessaoFalsa({"PUT /v1/itens-cotacao/11/150413/":
+                          {"status": 404, "corpo": None, "erro": "Not Found"},
+                          GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
+    razao = _razao_no_item(tmp_path)
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                      sugerir=lambda d: ["777777"])
+    assert razao.item(1)["catmat"] == "777777"
+    assert len(fontes) == 2
+    assert len(_posts(sessao)) == 1, "o candidato recusado não chega a buscar compras"
+
+
+def test_erro_na_troca_de_catmat_para_o_ciclo(tmp_path):
+    """
+    Token vencido no meio do item responde 401 à troca do código — e este script
+    é interrompido assim como regra. Tratar a recusa como "candidato ruim" faria
+    o ciclo descartar todos calado e gravar no razão que nenhum CATMAT serve:
+    mentira que vai para o MCP aprovado como célula vazia, e que o --continuar
+    nem tentaria de novo, porque a etapa estaria dada por cumprida.
+    """
+    sessao = SessaoFalsa({PUT_CATMAT: {"status": 401, "corpo": None,
+                                       "erro": "Unauthorized"}})
+    razao = _razao_no_item(tmp_path)
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                 sugerir=lambda d: ["777777"])
+    assert "401" in str(e.value)
+    assert not razao.concluiu(1, "fontes")
+
+
+def test_falha_na_busca_de_compras_para_o_ciclo(tmp_path):
+    """
+    A busca de compras é o que traz os preços. Se ela falhar, a lista vazia não
+    quer dizer "candidato ruim" — quer dizer que não se sabe. Seguir em frente
+    descartaria um código bom e deixaria o item sem CATMAT por erro de rede.
+
+    A tentativa já está no disco quando isso acontece: o item continua pendente,
+    e a próxima execução sabe que as fontes que estiverem lá podem ser desta.
+    """
+    sessao = SessaoFalsa({POST_BUSCA: {"status": 500, "corpo": None,
+                                       "erro": "Server Error"}})
+    razao = _razao_no_item(tmp_path)
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                 sugerir=lambda d: [])
+    assert "500" in str(e.value)
+    assert not razao.concluiu(1, "fontes")
+    disco = _reabrir(tmp_path)
+    assert disco.item(1)["candidatos_testados"] == ["150413"]
+    assert disco.item(1)["catmat_no_sistema"] == "150413"
+
+
+def test_busca_sem_id_do_item_nao_vai_para_a_rede(tmp_path):
+    """
+    Sem idItemCotacao a troca de CATMAT iria para /v1/itens-cotacao/None: o
+    ciclo escreveria em endereço nenhum e leria fontes de item nenhum.
+    """
+    sessao = SessaoFalsa()
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    with pytest.raises(pc.ErroDoCompras):
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+                                 sugerir=lambda d: [])
+    assert sessao.chamadas == []
+
+
+# ----------------------------------------------------------- composição aplicada
+
+def _fontes_da_composicao():
+    return [{"id": 901, "preco": 1.6}, {"id": 902, "preco": 1.7},
+            {"id": 903, "preco": 400.0}, {"id": 904, "preco": 500.0}]
+
+
+def test_aplicar_composicao_desliga_so_as_fontes_de_fora(tmp_path):
+    """
+    Tirar preço da composição é o checkbox "Compor", reversível — não a exclusão
+    lógica, que exige motivo. Só sai o que a escolha deixou de fora.
+    """
+    sessao = SessaoFalsa()
+    razao = _razao_no_item(tmp_path, etapa="manual")
+    resultado = pc.aplicar_composicao(sessao, razao, 1, _fontes_da_composicao(),
+                                      alvo=1.6)
+    assert _desligadas(sessao) == ["904"]
+    assert resultado["mediana"] == 1.7
+    assert razao.item(1)["composicao"] == resultado["dentro"] == [901, 902, 903]
+    assert razao.concluiu(1, "composto")
+
+
+def test_aplicar_composicao_nao_mexe_no_que_ja_esta_certo(tmp_path):
+    """Chamada à toa gasta a janela de 10 min do token."""
+    sessao = SessaoFalsa()
+    razao = _razao_no_item(tmp_path, etapa="manual")
+    fontes = [{"id": 901, "preco": 1.5}, {"id": 902, "preco": 1.6},
+              {"id": 903, "preco": 1.7}]
+    pc.aplicar_composicao(sessao, razao, 1, fontes, alvo=1.6)
+    assert [c for c in sessao.chamadas if c[0] == "PUT"] == []
+
+
+def test_aplicar_composicao_religa_fonte_que_ficou_de_fora(tmp_path):
+    """
+    Numa retomada, a execução anterior pode ter desligado fontes testando outro
+    candidato. Se a escolhida continuar desligada, a mediana do sistema não é a
+    que o razão grava — e é a do razão que vai para o MCP aprovado.
+    """
+    sessao = SessaoFalsa()
+    razao = _razao_no_item(tmp_path, etapa="manual")
+    fontes = [{"id": 901, "preco": 1.5, "compoe": False},
+              {"id": 902, "preco": 1.6, "compoe": True},
+              {"id": 903, "preco": 1.7, "compoe": True}]
+    pc.aplicar_composicao(sessao, razao, 1, fontes, alvo=1.6)
+    assert _ligadas(sessao) == ["901"]
+    assert _desligadas(sessao) == []
+
+
+def test_aplicar_composicao_guarda_o_delta_para_quem_revisa(tmp_path):
+    """
+    Item cujos preços não alcançam o alvo volta com a composição inteira e SEM
+    aviso — `aviso` só marca a descida a 2 fontes. O que denuncia o item é o
+    `delta_pct`: ele tem que voltar na resposta e ficar no razão, senão o item
+    passa calado e sua mediana entra no MCP aprovado como preço de referência.
+    """
+    sessao = SessaoFalsa()
+    razao = _razao_no_item(tmp_path, etapa="manual")
+    fontes = [{"id": 901, "preco": 1.0}, {"id": 902, "preco": 2.0},
+              {"id": 903, "preco": 3.0}]
+    resultado = pc.aplicar_composicao(sessao, razao, 1, fontes, alvo=100.0)
+    assert resultado["aviso"] is None
+    assert resultado["delta_pct"] == -98.0
+    assert razao.item(1)["delta_pct"] == -98.0
+    assert razao.item(1)["composicao"] == [901, 902, 903]
+
+
+def test_sem_fontes_nao_ha_composicao_a_aplicar(tmp_path):
+    """
+    Item sem fonte nenhuma não tem o que compor. Marcá-lo como composto o daria
+    por resolvido, e o --continuar o pularia para sempre.
+    """
+    sessao = SessaoFalsa()
+    razao = _razao_no_item(tmp_path, etapa="manual")
+    assert pc.aplicar_composicao(sessao, razao, 1, [], alvo=1.6) is None
+    assert sessao.chamadas == []
+    assert not razao.concluiu(1, "composto")
+
+
+def test_falha_ao_desligar_fonte_para_o_ciclo(tmp_path):
+    """
+    O razão não pode registrar composição que o sistema do governo não tem: a
+    mediana gravada iria para o MCP aprovado como preço de referência de uma
+    composição que ninguém aplicou.
+    """
+    sessao = SessaoFalsa({PUT_COMPOR: {"status": 500, "corpo": None,
+                                       "erro": "Server Error"}})
+    razao = _razao_no_item(tmp_path, etapa="manual")
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.aplicar_composicao(sessao, razao, 1, _fontes_da_composicao(), alvo=1.6)
+    assert "500" in str(e.value)
+    assert not razao.concluiu(1, "composto")

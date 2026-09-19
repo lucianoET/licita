@@ -23,6 +23,7 @@ Sem dependências externas além das já usadas pelo repo.
 import json
 import math
 import os
+import statistics
 import sys
 from pathlib import Path
 
@@ -289,3 +290,75 @@ def corpos_dos_itens(itens):
     meia cotação é pior que nenhuma.
     """
     return [corpo_do_item(i) for i in sorted(itens, key=lambda i: i["num"])]
+
+
+# ---------------------------------------------------------------- composição
+
+PISO_PREFERIDO = 3      # abaixo disso a mediana fica frágil se o processo for questionado
+PISO_MINIMO = 2         # o usuário admite 2 quando é o único jeito de alcançar o alvo
+TOLERANCIA_ALVO = 0.10  # 10%: dentro disso a mediana já serve, e não se corta mais
+
+
+def _mediana(selecionadas):
+    return statistics.median([f["preco"] for f in selecionadas])
+
+
+def _distancia(selecionadas, alvo):
+    return abs(_mediana(selecionadas) - alvo)
+
+
+def _no_alvo(selecionadas, alvo, tolerancia=TOLERANCIA_ALVO):
+    return _distancia(selecionadas, alvo) <= abs(alvo) * tolerancia
+
+
+def _cortar_ate(selecionadas, alvo, piso):
+    """
+    Tira pelos extremos enquanto isso aproximar a mediana do alvo e houver
+    folga acima do piso. Devolve a nova seleção (ordenada por preço).
+    """
+    atual = list(selecionadas)
+    while len(atual) > piso:
+        antes = _distancia(atual, alvo)
+        candidatas = [atual[1:], atual[:-1]]          # tira o menor / tira o maior
+        melhor = min(candidatas, key=lambda s: _distancia(s, alvo))
+        if _distancia(melhor, alvo) >= antes:
+            break
+        atual = melhor
+    return atual
+
+
+def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
+    """
+    Quais fontes ficam na composição da mediana.
+
+    Mantém o máximo e vai tirando pelos extremos até a mediana chegar perto do
+    alvo. Para no piso preferido.
+
+    Descer ao mínimo é exceção, não continuação do mesmo movimento: só acontece
+    quando a composição no piso preferido ficou FORA da tolerância do alvo e
+    descer de fato aproxima. Sem essa trava, uma melhora de centavos já jogaria
+    a pesquisa para duas fontes — e duas observações se sustentam mal se o
+    processo for questionado.
+
+    fontes: [{"id": int, "preco": float}]
+    Devolve {"dentro": [id], "fora": [id], "mediana": float, "delta_pct": float,
+             "aviso": str|None} ou None.
+    """
+    if not fontes or not alvo:
+        return None
+    ordenadas = sorted(fontes, key=lambda f: f["preco"])
+    dentro = _cortar_ate(ordenadas, alvo, piso)
+    aviso = None
+    if piso > minimo and len(dentro) == piso and not _no_alvo(dentro, alvo):
+        tentativa = _cortar_ate(dentro, alvo, minimo)
+        if _distancia(tentativa, alvo) < _distancia(dentro, alvo):
+            dentro = tentativa
+            aviso = ("composição com %d fontes: com %d a mediana não chegava ao "
+                     "preço-alvo" % (len(tentativa), piso))
+    ids_dentro = [f["id"] for f in dentro]
+    med = _mediana(dentro)
+    return {"dentro": ids_dentro,
+            "fora": [f["id"] for f in ordenadas if f["id"] not in set(ids_dentro)],
+            "mediana": round(med, 4),
+            "delta_pct": round((med / alvo - 1) * 100, 1),
+            "aviso": aviso}

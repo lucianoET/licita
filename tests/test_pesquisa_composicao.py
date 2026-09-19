@@ -1,0 +1,102 @@
+"""
+test_pesquisa_composicao.py — escolher quais preços compõem a mediana.
+
+Procedimento do usuário, que este módulo automatiza: mantém o máximo de
+fontes e vai tirando pelos extremos até a mediana chegar perto do preço-alvo.
+Com piso, porque mediana de duas observações é frágil se o processo for
+questionado.
+"""
+import pesquisa_compras as pc
+
+
+def _fontes(*precos):
+    return [{"id": 100 + i, "preco": p} for i, p in enumerate(precos)]
+
+
+def test_sem_fontes_nao_ha_composicao():
+    """Item sem preço coletado não tem o que compor; quem chama precisa saber."""
+    assert pc.escolher_composicao([], alvo=10.0) is None
+
+
+def test_sem_alvo_nao_ha_composicao():
+    """Sem preço-alvo não há critério de corte: mexer na composição seria arbítrio."""
+    assert pc.escolher_composicao(_fontes(1, 2, 3), alvo=None) is None
+
+
+def test_mediana_ja_no_alvo_mantem_todas_as_fontes():
+    """Não se mexe no que já está certo: quanto mais fontes, mais sustentação."""
+    r = pc.escolher_composicao(_fontes(9.0, 10.0, 11.0), alvo=10.0)
+    assert len(r["dentro"]) == 3 and r["fora"] == []
+    assert r["mediana"] == 10.0
+
+
+def test_para_de_cortar_quando_nao_aproxima_mais():
+    """Cortar fonte que não melhora a mediana só enfraquece a pesquisa."""
+    r = pc.escolher_composicao(_fontes(1.0, 9.0, 10.0, 11.0, 200.0), alvo=10.5)
+    assert len(r["dentro"]) == 4
+    assert r["mediana"] == 10.5
+
+
+def test_corta_pelo_extremo_alto_para_descer_a_mediana():
+    """Mediana acima do alvo desce tirando os preços mais caros, não os do meio."""
+    fontes = _fontes(10.0, 11.0, 30.0, 40.0, 50.0)
+    r = pc.escolher_composicao(fontes, alvo=11.0)
+    precos_dentro = {f["preco"] for f in fontes if f["id"] in r["dentro"]}
+    assert 50.0 not in precos_dentro and 40.0 not in precos_dentro
+    assert r["mediana"] == 11.0
+
+
+def test_corta_pelo_extremo_baixo_para_subir_a_mediana():
+    """O corte é pelos dois extremos: preço irrisório também distorce a mediana."""
+    fontes = _fontes(1.0, 2.0, 3.0, 40.0, 41.0)
+    r = pc.escolher_composicao(fontes, alvo=40.0)
+    precos_dentro = {f["preco"] for f in fontes if f["id"] in r["dentro"]}
+    assert 1.0 not in precos_dentro and 2.0 not in precos_dentro
+    assert r["mediana"] == 40.0
+
+
+def test_nao_desce_abaixo_do_piso_minimo():
+    """Mediana de uma fonte só não é mediana."""
+    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 900.0), alvo=900.0)
+    assert len(r["dentro"]) >= pc.PISO_MINIMO
+
+
+def test_nao_desce_a_duas_quando_tres_ja_estao_dentro_da_tolerancia():
+    """
+    Descer a 2 fontes por um ganho de centavos enfraquece a pesquisa à toa.
+    Só vale a pena quando 3 fontes não chegam perto do alvo.
+
+    Com 10,00 / 10,50 / 11,00 e alvo 10,00 a mediana fica a 0,50 do alvo —
+    dentro da tolerância. Cortar o 11,00 aproximaria 0,25, e é justamente esse
+    ganho barato que a trava recusa: a fonte cortada vale mais que os centavos.
+    """
+    r = pc.escolher_composicao(_fontes(10.0, 10.50, 11.0), alvo=10.0)
+    assert len(r["dentro"]) == 3
+    assert r["aviso"] is None
+
+
+def test_desce_a_duas_fontes_so_quando_e_o_unico_caminho_e_avisa():
+    """A exceção é permitida, mas fica registrada: quem revisa precisa ver."""
+    r = pc.escolher_composicao(_fontes(1.0, 2.0, 3.0, 4.0, 100.0), alvo=100.0)
+    assert len(r["dentro"]) == pc.PISO_MINIMO
+    assert r["aviso"] and "2" in r["aviso"]
+
+
+def test_fora_e_o_complemento_de_dentro():
+    """Cada fonte recebe uma decisão e só uma: é isso que vira clique de 'Compor'."""
+    fontes = _fontes(1.0, 2.0, 3.0, 4.0, 500.0)
+    r = pc.escolher_composicao(fontes, alvo=2.5)
+    assert set(r["dentro"]) | set(r["fora"]) == {f["id"] for f in fontes}
+    assert not set(r["dentro"]) & set(r["fora"])
+
+
+def test_delta_e_relativo_ao_alvo_e_em_pontos_percentuais():
+    """O desvio é lido contra o alvo; outro denominador esconderia o afastamento."""
+    r = pc.escolher_composicao(_fontes(11.0, 11.0, 11.0), alvo=10.0)
+    assert r["delta_pct"] == 10.0
+
+
+def test_menos_fontes_que_o_piso_mantem_todas():
+    """Com 2 fontes não há o que cortar: descartar deixaria a pesquisa sem mediana."""
+    r = pc.escolher_composicao(_fontes(3.0, 90.0), alvo=3.0)
+    assert len(r["dentro"]) == 2 and r["fora"] == []

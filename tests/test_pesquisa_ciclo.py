@@ -504,6 +504,11 @@ def test_retomada_com_leitura_fora_do_ar_nao_reenvia(tmp_path):
 
 # ------------------------------------------------------------------ item a item
 
+# o filtro que os testes da busca mandam: a janela de um ano da IN SEGES/ME
+# 65/2021, que é o padrão do ciclo. `{}` não serve nem de dado de teste — é
+# recusado antes da rede, e era ele o corpo que saía de verdade.
+FILTRO = pc.filtro_da_busca()
+
 GET_FONTES = "GET /v1/itens-cotacao-fonte/item-cotacao/"
 POST_BUSCA = "POST /v1/itens-cotacao-fonte-compra/item-cotacao/"
 PUT_CATMAT = "PUT /v1/itens-cotacao/11/"
@@ -550,6 +555,71 @@ def _desligadas(sessao):
 def _ligadas(sessao):
     return [c[1].rsplit("/", 1)[-1]
             for c in sessao.chamadas if c[0] == "PUT" and c[2] is True]
+
+
+# ----------------------------------------------------------- filtro da busca
+
+def test_filtro_padrao_e_a_janela_de_um_ano_da_in_65():
+    """
+    IN SEGES/ME 65/2021, art. 5º, §1º: os preços da pesquisa têm que ser de
+    contratações do ano anterior à data da pesquisa. Quem diz isso ao backend
+    são `quantidadeTempo` + `unidadeTempo` do FiltroPesquisaComprasDTO — sem
+    eles a mediana oficial se compõe de compras de qualquer idade, e é o preço
+    de referência do ETP e do TR que sai errado.
+    """
+    assert pc.filtro_da_busca() == {"quantidadeTempo": 12, "unidadeTempo": "M"}
+
+
+def test_filtro_aceita_a_janela_e_a_uf_do_usuario():
+    assert pc.filtro_da_busca(meses=6, uf="rj") == \
+        {"quantidadeTempo": 6, "unidadeTempo": "M", "siglaUF": "RJ"}
+
+
+def test_janela_invalida_nao_chega_a_virar_filtro():
+    """Zero, negativo e texto não são janela: seriam busca sem restrição."""
+    for meses in (0, -3, "seis", None):
+        with pytest.raises(ValueError):
+            pc.filtro_da_busca(meses=meses)
+
+
+def test_filtro_vazio_e_recusado():
+    """
+    `{}` é exatamente o corpo que ia para o POST da busca antes deste conserto:
+    o backend aceita, devolve compras de qualquer idade e de qualquer UF, e
+    ninguém percebe.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.conferir_filtro({})
+    assert "65/2021" in str(e.value)
+
+
+def test_filtro_com_campo_fora_do_contrato_e_recusado():
+    """
+    O campo é `siglaUF`, não `uf`. O backend ignora em silêncio o que não
+    conhece: a busca sairia sem restrição nenhuma, os preços voltariam e o
+    usuário acharia que pesquisou só o Rio.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.conferir_filtro({"uf": "RJ"})
+    assert "uf" in str(e.value)
+
+
+def test_filtro_com_unidade_de_tempo_fora_do_enum_e_recusado():
+    """O enum do contrato é D|M; "MES" é 400 do backend no meio da janela."""
+    with pytest.raises(ValueError):
+        pc.conferir_filtro({"quantidadeTempo": 12, "unidadeTempo": "MES"})
+
+
+def test_busca_nao_vai_para_a_rede_com_filtro_vazio(tmp_path):
+    """
+    A guarda é em `buscar_fontes_do_item`, e não só em `rodar_ciclo`: a função é
+    pública e é o último ponto antes do POST da busca.
+    """
+    sessao = SessaoFalsa()
+    with pytest.raises(ValueError):
+        pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
+                                 filtro={}, sugerir=lambda d: [])
+    assert sessao.chamadas == []
 
 
 # ------------------------------------------------------- candidatos de CATMAT
@@ -626,7 +696,7 @@ def test_aplicar_catmat_e_buscar_fontes_grava_o_escolhido(tmp_path):
     """
     sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(1.4, 1.6, 1.8))})
     razao = _razao_no_item(tmp_path)
-    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: [])
     assert razao.item(1)["catmat"] == "150413"
     # o contrato exige corpo nesta rota; o array vazio de
@@ -646,7 +716,7 @@ def test_fontes_trazem_o_estado_do_checkbox_compor(tmp_path):
     linhas = _linhas_fonte(1.5) + _linhas_fonte(1.6, inicio=901, compoe=False)
     sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(linhas)})
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
-                                      _item_parafuso(), filtro={}, sugerir=lambda d: [])
+                                      _item_parafuso(), filtro=FILTRO, sugerir=lambda d: [])
     assert [f["compoe"] for f in fontes] == [True, False]
 
 
@@ -686,7 +756,7 @@ def test_busca_de_fontes_segue_a_paginacao(tmp_path):
         _pagina_fontes(_linhas_fonte(1.5), total=2, paginas=2),
         _pagina_fontes(_linhas_fonte(1.6, inicio=901), total=2, paginas=2)]})
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
-                                      _item_parafuso(), filtro={}, sugerir=lambda d: [])
+                                      _item_parafuso(), filtro=FILTRO, sugerir=lambda d: [])
     assert [f["id"] for f in fontes] == [900, 901]
     assert len(_gets(sessao)) == 2
 
@@ -702,7 +772,7 @@ def test_leitura_de_fontes_incompleta_e_erro(tmp_path):
         _pagina_fontes([], total=9, paginas=5)]})
     with pytest.raises(pc.ErroDoCompras) as e:
         pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
-                                 filtro={}, sugerir=lambda d: [])
+                                 filtro=FILTRO, sugerir=lambda d: [])
     assert "9" in str(e.value)
 
 
@@ -716,7 +786,7 @@ def test_candidato_ruim_e_descartado_e_o_proximo_e_tentado(tmp_path):
         _pagina_fontes(_linhas_fonte(99.0)),
         _pagina_fontes(_linhas_fonte(1.5, 1.6, inicio=950))]})
     razao = _razao_no_item(tmp_path)
-    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
     assert razao.item(1)["catmat"] == "777777"
     assert razao.item(1)["candidatos_testados"] == ["150413", "777777"]
@@ -740,7 +810,7 @@ def test_fontes_do_candidato_anterior_nao_entram_na_conta(tmp_path):
     sessao = SessaoFalsa({GET_FONTES: [_pagina_fontes(velhas),
                                        _pagina_fontes(velhas + novas)]})
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
-                                      _item_parafuso(), filtro={},
+                                      _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
     assert [f["id"] for f in fontes] == [950, 951]
     assert _desligadas(sessao) == ["900"]
@@ -766,7 +836,7 @@ def test_fonte_que_sumiu_do_backend_nao_trava_o_item(tmp_path):
                           "PUT /v1/itens-cotacao-fonte/900":
                               {"status": 404, "corpo": None, "erro": "Not Found"}})
     razao = _razao_no_item(tmp_path)
-    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
     assert [f["id"] for f in fontes] == [950, 951]
     assert razao.item(1)["catmat"] == "777777"
@@ -788,7 +858,7 @@ def test_fonte_que_sumiu_nao_esconde_recusa_de_verdade(tmp_path):
                               {"status": 401, "corpo": None, "erro": "Unauthorized"}})
     razao = _razao_no_item(tmp_path)
     with pytest.raises(pc.ErroDoCompras) as e:
-        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                  sugerir=lambda d: ["777777"])
     assert "401" in str(e.value)
     assert not razao.concluiu(1, "fontes")
@@ -802,7 +872,7 @@ def test_nenhum_candidato_serve_deixa_o_item_sem_catmat(tmp_path):
     """
     sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(500.0))})
     razao = _razao_no_item(tmp_path)
-    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: [])
     assert fontes == []
     assert razao.item(1)["catmat"] is None
@@ -823,7 +893,7 @@ def test_fonte_que_ja_esta_fora_da_composicao_nao_custa_chamada(tmp_path):
     sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(
         _linhas_fonte(500.0, 600.0, compoe=False))})
     razao = _razao_no_item(tmp_path)
-    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: [])
     assert fontes == []
     assert razao.item(1)["catmat"] is None
@@ -844,7 +914,7 @@ def test_retomada_nao_herda_as_fontes_da_tentativa_anterior(tmp_path):
     sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(velhas)})
     razao = _razao_no_item(tmp_path)
     razao.marcar(1, candidatos_testados=["150413"])
-    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: [])
     assert fontes == []
     assert razao.item(1)["catmat"] is None
@@ -858,7 +928,7 @@ def test_item_sem_tentativa_anterior_nao_paga_leitura_a_mais(tmp_path):
     """
     sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
     pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
-                             filtro={}, sugerir=lambda d: [])
+                             filtro=FILTRO, sugerir=lambda d: [])
     assert len(_gets(sessao)) == 1
 
 
@@ -871,7 +941,7 @@ def test_catmat_desconhecido_e_so_o_candidato_descartado(tmp_path):
                           {"status": 404, "corpo": None, "erro": "Not Found"},
                           GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
     razao = _razao_no_item(tmp_path)
-    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+    fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
     assert razao.item(1)["catmat"] == "777777"
     assert len(fontes) == 2
@@ -890,7 +960,7 @@ def test_erro_na_troca_de_catmat_para_o_ciclo(tmp_path):
                                        "erro": "Unauthorized"}})
     razao = _razao_no_item(tmp_path)
     with pytest.raises(pc.ErroDoCompras) as e:
-        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                  sugerir=lambda d: ["777777"])
     assert "401" in str(e.value)
     assert not razao.concluiu(1, "fontes")
@@ -909,7 +979,7 @@ def test_falha_na_busca_de_compras_para_o_ciclo(tmp_path):
                                        "erro": "Server Error"}})
     razao = _razao_no_item(tmp_path)
     with pytest.raises(pc.ErroDoCompras) as e:
-        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                  sugerir=lambda d: [])
     assert "500" in str(e.value)
     assert not razao.concluiu(1, "fontes")
@@ -926,7 +996,7 @@ def test_busca_sem_id_do_item_nao_vai_para_a_rede(tmp_path):
     sessao = SessaoFalsa()
     razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
     with pytest.raises(pc.ErroDoCompras):
-        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro={},
+        pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                  sugerir=lambda d: [])
     assert sessao.chamadas == []
 
@@ -1520,11 +1590,48 @@ def test_filtro_da_busca_chega_ao_post_de_cada_item(tmp_path, mcp_falso):
     processo.
     """
     sessao = _sessao_do_ciclo()
-    filtro = {"uf": "RJ"}
+    filtro = pc.filtro_da_busca(meses=6, uf="RJ")
     pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"), filtro=filtro,
                    sugerir=_sugere)
     assert [c[2] for c in sessao.chamadas if "fonte-compra" in c[1]] == \
         [filtro, filtro]
+
+
+def test_busca_sem_filtro_pedido_sai_com_a_janela_de_um_ano(tmp_path, mcp_falso):
+    """
+    Ninguém passando filtro, o POST saía `{}` e a mediana oficial se compunha de
+    compras de qualquer idade — contra a IN SEGES/ME 65/2021, art. 5º, §1º, que
+    é a razão de o próprio sistema marcar `compraMaisDeAno` nas fontes. É também
+    o que deixava sem teto o número de fontes por item, e com ele o número de
+    capturas de token que um MCP custa.
+    """
+    sessao = _sessao_do_ciclo()
+    pc.rodar_ciclo(sessao, str(tmp_path / "MCP.xlsx"), sugerir=_sugere)
+    assert [c[2] for c in sessao.chamadas if "fonte-compra" in c[1]] == \
+        [{"quantidadeTempo": 12, "unidadeTempo": "M"}] * 2
+
+
+def test_filtro_usado_fica_no_razao_item_a_item(tmp_path, mcp_falso):
+    """
+    Sob a IN 65/2021 o filtro é parte do rastro da pesquisa: meses depois é
+    preciso poder dizer de que janela e de que UF saíram os preços que viraram
+    preço de referência do processo. Vivendo só na linha de comando, ele se
+    perde — e a retomada pode ter usado outro.
+    """
+    caminho = str(tmp_path / "MCP.xlsx")
+    filtro = pc.filtro_da_busca(meses=6, uf="RJ")
+    pc.rodar_ciclo(_sessao_do_ciclo(), caminho, filtro=filtro, sugerir=_sugere)
+    razao = pc.Razao.abrir(caminho, "assin-fixa")
+    assert razao.item(1)["filtro"] == filtro
+    assert razao.item(2)["filtro"] == filtro
+
+
+def test_filtro_do_razao_chega_ao_relatorio(tmp_path, mcp_falso):
+    """O relatório é o que se lê antes de concluir: a janela tem que estar nele."""
+    resumo = pc.rodar_ciclo(_sessao_do_ciclo(), str(tmp_path / "MCP.xlsx"),
+                            sugerir=_sugere)
+    assert resumo["filtro"] == {"quantidadeTempo": 12, "unidadeTempo": "M"}
+    assert any("12 meses" in linha for linha in pc.relatorio(resumo))
 
 
 # ------------------------------------------------------------ CLI e relatório
@@ -1895,6 +2002,80 @@ def test_cli_completo_relata_fecha_e_deixa_o_concluir_com_o_usuario(
     assert "1234.56" in saida or "1.234,56" in saida
     assert (tmp_path / "MCP.cotacao.pdf").exists()
     assert "conclua" in saida.lower()
+
+
+def test_cli_leva_a_janela_e_a_uf_ate_a_busca(tmp_path, monkeypatch, capsys):
+    """
+    De nada adianta o padrão de 12 meses se a CLI não tem como mudá-lo: a
+    pesquisa de uma dispensa regional se restringe por UF, e a de um item raro
+    às vezes precisa de janela maior — com a janela registrada, que é o que a
+    IN 65/2021 cobra.
+    """
+    arquivo = tmp_path / "MCP.xlsx"
+    pedidos = {}
+
+    def espiao(sessao, caminho, filtro=None, sugerir=None):
+        pedidos["filtro"] = filtro
+        return _resumo({1: _cotado()}, razao=str(pc.caminho_do_razao(arquivo)))
+
+    monkeypatch.setattr(pc, "rodar_ciclo", espiao)
+    _sessao_falsa_no_lugar(monkeypatch, _sessao_do_fecho())
+    codigo = pc.main(["--arquivo", str(arquivo), "--criar", "--meses", "24",
+                      "--uf", "rj"])
+    assert codigo == 0
+    assert pedidos["filtro"] == {"quantidadeTempo": 24, "unidadeTempo": "M",
+                                 "siglaUF": "RJ"}
+
+
+def test_cli_sem_janela_pedida_usa_a_da_in_65(tmp_path, monkeypatch, capsys):
+    arquivo = tmp_path / "MCP.xlsx"
+    pedidos = {}
+
+    def espiao(sessao, caminho, filtro=None, sugerir=None):
+        pedidos["filtro"] = filtro
+        return _resumo({1: _cotado()}, razao=str(pc.caminho_do_razao(arquivo)))
+
+    monkeypatch.setattr(pc, "rodar_ciclo", espiao)
+    _sessao_falsa_no_lugar(monkeypatch, _sessao_do_fecho())
+    pc.main(["--arquivo", str(arquivo), "--criar"])
+    assert pedidos["filtro"] == {"quantidadeTempo": 12, "unidadeTempo": "M"}
+
+
+def test_cli_com_janela_invalida_nao_abre_cotacao(tmp_path, monkeypatch, capsys):
+    """
+    A janela é conferida antes de qualquer requisição: uma cotação aberta no
+    registro do governo para só então descobrir que `--meses 0` não é janela é
+    rascunho que ninguém desfaz por este script.
+    """
+    arquivo = tmp_path / "MCP.xlsx"
+
+    def nao_devia(*a, **k):
+        raise AssertionError("o ciclo não pode começar com janela inválida")
+
+    monkeypatch.setattr(pc, "rodar_ciclo", nao_devia)
+    sessao = _sessao_falsa_no_lugar(monkeypatch, _sessao_do_fecho())
+    codigo = pc.main(["--arquivo", str(arquivo), "--criar", "--meses", "0"])
+    assert codigo == 1
+    assert sessao.chamadas == []
+    assert "mês" in capsys.readouterr().err
+
+
+def test_cli_status_mostra_o_filtro_que_a_pesquisa_usou(tmp_path, capsys):
+    """
+    O usuário volta ao --status dias depois, quando a tela da execução já rolou
+    para fora do terminal. O filtro é rastro de auditoria da IN 65/2021: tem que
+    sair daqui também.
+    """
+    caminho = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(caminho, "a")
+    razao.marcar(1, id_item=11, etapa="pronto", catmat="150413", mediana=1.6,
+                 delta_pct=-1.8,
+                 filtro={"quantidadeTempo": 12, "unidadeTempo": "M",
+                         "siglaUF": "RJ"})
+    razao.salvar()
+    pc.main(["--arquivo", str(caminho), "--status"])
+    saida = capsys.readouterr().out
+    assert "12 meses" in saida and "RJ" in saida
 
 
 def test_cli_interrompido_relata_o_parcial_e_manda_capturar(

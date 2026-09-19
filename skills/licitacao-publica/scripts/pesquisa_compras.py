@@ -75,7 +75,7 @@ def _item_vazio():
     entraria no MCP aprovado.
     """
     return {"id_item": None, "catmat": None, "catmat_no_sistema": None,
-            "candidatos_testados": [], "id_fonte_manual": None,
+            "candidatos_testados": [], "filtro": None, "id_fonte_manual": None,
             "composicao": [], "mediana": None, "delta_pct": None, "aviso": None,
             "etapa": ETAPAS[0]}
 
@@ -1028,6 +1028,89 @@ def _tirar_da_composicao(sessao, fontes):
         f["compoe"] = False
 
 
+# --------------------------------------------------------- filtro da busca
+
+# IN SEGES/ME 65/2021, art. 5º, §1º: os preços da pesquisa têm que ser de
+# contratações celebradas no ano anterior à data da pesquisa. Quem diz isso ao
+# backend são `quantidadeTempo` + `unidadeTempo` do FiltroPesquisaComprasDTO, e
+# é a mesma regra que faz o sistema marcar `compraMaisDeAno` nas fontes que
+# estouram a janela: ele sabe, e só não filtra porque ninguém pediu.
+JANELA_PADRAO_MESES = 12
+UNIDADE_TEMPO_MES = "M"      # o enum do contrato é D|M
+SCHEMA_FILTRO = "FiltroPesquisaComprasDTO"
+
+
+def conferir_filtro(filtro):
+    """
+    O filtro do POST da busca, conferido contra o contrato. Devolve uma cópia.
+
+    Filtro vazio é recusado: `{}` é o corpo que saía antes deste conserto, e com
+    ele a mediana oficial do item — que vira preço de referência no ETP e no TR
+    — se compõe de compras de qualquer idade, contra a IN SEGES/ME 65/2021,
+    art. 5º, §1º. É também o que deixa sem teto a única grandeza sem teto do
+    custo por item: quantas fontes a busca devolve, e com ela quantas capturas
+    de token de 600 s um MCP inteiro custa.
+
+    Campo com nome fora do schema é o pior caso e por isso a conferência é
+    contra o contrato, e não contra uma lista escrita à mão: `uf` em vez de
+    `siglaUF` não é erro para o backend, que ignora o que não conhece — a busca
+    sai sem restrição nenhuma, os preços voltam, e quem pediu acha que
+    pesquisou só a sua UF.
+
+    A cópia é para o razão: o mesmo dicionário gravado em todos os itens faria
+    uma edição em um deles reescrever o rastro de todos.
+    """
+    if not isinstance(filtro, dict) or not filtro:
+        raise ValueError(
+            "a busca de compras não sai sem filtro: sem janela de tempo a "
+            "mediana oficial se compõe de compras de qualquer idade, contra a "
+            "IN SEGES/ME 65/2021, art. 5º, §1º")
+    problemas = cs.conferir_corpo(SCHEMA_FILTRO, filtro)
+    if problemas:
+        raise ValueError("filtro da busca reprovado pelo contrato: %s"
+                         % "; ".join(problemas))
+    return dict(filtro)
+
+
+def filtro_da_busca(meses=JANELA_PADRAO_MESES, uf=None):
+    """
+    Monta o filtro da busca de compras: janela em meses e, se pedida, a UF.
+
+    A janela tem padrão porque a lei tem padrão; a UF não, porque restringir a
+    pesquisa a um estado é decisão do processo, não regra geral.
+    """
+    try:
+        janela = int(meses)
+    except (TypeError, ValueError):
+        raise ValueError("janela da pesquisa inválida (%r): informe o número de "
+                         "meses" % (meses,))
+    if janela <= 0:
+        raise ValueError("a janela da pesquisa tem que ser de pelo menos 1 mês "
+                         "(recebi %r)" % (meses,))
+    filtro = {"quantidadeTempo": janela, "unidadeTempo": UNIDADE_TEMPO_MES}
+    sigla = str(uf or "").strip().upper()
+    if sigla:
+        filtro["siglaUF"] = sigla
+    return conferir_filtro(filtro)
+
+
+def texto_do_filtro(filtro):
+    """O filtro como se lê na tela: '12 meses, UF RJ'."""
+    if not isinstance(filtro, dict) or not filtro:
+        return "sem filtro"
+    conhecidos = ("quantidadeTempo", "unidadeTempo", "siglaUF")
+    partes = []
+    if filtro.get("quantidadeTempo") and filtro.get("unidadeTempo"):
+        unidade = {"M": "meses", "D": "dias"}.get(filtro["unidadeTempo"],
+                                                  filtro["unidadeTempo"])
+        partes.append("%s %s" % (filtro["quantidadeTempo"], unidade))
+    if filtro.get("siglaUF"):
+        partes.append("UF %s" % filtro["siglaUF"])
+    partes.extend("%s=%r" % (c, filtro[c]) for c in sorted(filtro)
+                  if c not in conhecidos)
+    return ", ".join(partes) or "sem filtro"
+
+
 def buscar_fontes_do_item(sessao, razao, item, filtro, sugerir=None):
     """
     Testa os candidatos de CATMAT no próprio item e devolve as fontes do
@@ -1046,7 +1129,14 @@ def buscar_fontes_do_item(sessao, razao, item, filtro, sugerir=None):
 
     Item sem preço-alvo não tem critério de faixa: nenhum candidato passa, e ele
     cai na mesma trilha do item que precisa de gente.
+
+    O filtro é conferido aqui, e não só em `rodar_ciclo`: esta função é pública
+    e é o último ponto antes do POST da busca. O filtro usado vai para o razão
+    junto com o primeiro candidato testado, ANTES do POST — sob a IN 65/2021 ele
+    é parte do rastro da pesquisa, e um ciclo que caia no meio tem que deixar no
+    disco de que janela vieram os preços que já entraram.
     """
+    filtro = conferir_filtro(filtro)
     num = item["num"]
     id_item = razao.item(num)["id_item"]
     if not id_item:
@@ -1071,10 +1161,10 @@ def buscar_fontes_do_item(sessao, razao, item, filtro, sugerir=None):
         # tentativa das do seu próprio primeiro candidato. A etapa não avança,
         # então o item continua pendente
         razao.marcar(num, candidatos_testados=list(testados),
-                     catmat_no_sistema=no_sistema)
+                     catmat_no_sistema=no_sistema, filtro=filtro)
         razao.salvar()
         r = sessao.post("/v1/itens-cotacao-fonte-compra/item-cotacao/%s" % id_item,
-                        filtro or {})
+                        filtro)
         if not _ok(r):
             raise _falhou("buscar as compras do item %s com o CATMAT %s"
                           % (num, catmat), r)
@@ -1350,7 +1440,13 @@ def rodar_ciclo(sessao, caminho_mcp, filtro=None, sugerir=None):
 
     Concluir a cotação continua sendo ato do usuário, na tela. O ciclo para no
     rascunho pronto.
+
+    Sem `filtro`, a busca de compras sai com a janela de um ano da IN SEGES/ME
+    65/2021, art. 5º, §1º — e não com `{}`, que é o backend devolvendo compra de
+    qualquer idade. O filtro efetivamente usado fica no razão item a item e no
+    resumo, porque sob a IN 65 ele é parte do rastro da pesquisa.
     """
+    filtro = filtro_da_busca() if filtro is None else conferir_filtro(filtro)
     dados = mp.ler_mcp(caminho_mcp)
     ok, motivo = mp.conferir_aprovacao(dados)
     if not ok:
@@ -1370,7 +1466,7 @@ def rodar_ciclo(sessao, caminho_mcp, filtro=None, sugerir=None):
                 parou_em = num
             if parou_em is not None:
                 continue      # o que não coube fica para o --continuar
-            _processar_item(sessao, razao, item, filtro or {}, sugerir)
+            _processar_item(sessao, razao, item, filtro, sugerir)
         # o laço varre a lista inteira mesmo depois de parar: o item pronto por
         # uma execução anterior não é reprocessado e ainda assim tem que chegar
         # à planilha, venha ele antes ou depois do ponto em que o token acabou
@@ -1378,7 +1474,8 @@ def rodar_ciclo(sessao, caminho_mcp, filtro=None, sugerir=None):
     razao.salvar()
 
     resumo = {"id_cotacao": razao.dados["id_cotacao"], "itens": resultados,
-              "razao": str(razao.caminho), "parou_em": parou_em}
+              "razao": str(razao.caminho), "parou_em": parou_em,
+              "filtro": filtro}
     if resultados:
         mp.sincronizar_pesquisa(caminho_mcp, resultados)
     if parou_em is not None:
@@ -1571,9 +1668,14 @@ def relatorio(resumo, fecho=None):
         # cotados
         cabecalho += " | PARCIAL: o token acabou antes do item %s" \
             % resumo["parou_em"]
-    linhas = [cabecalho, "",
-              "%-5s %-10s %-10s %8s  %s"
-              % ("item", "CATMAT", "mediana", "Δ%", "observação")]
+    linhas = [cabecalho]
+    if resumo.get("filtro"):
+        # o filtro é rastro de auditoria da IN 65/2021: quem lê o relatório
+        # antes de concluir tem que ver de que janela saíram os preços
+        linhas.append("busca de compras: %s" % texto_do_filtro(resumo["filtro"]))
+    linhas += ["",
+               "%-5s %-10s %-10s %8s  %s"
+               % ("item", "CATMAT", "mediana", "Δ%", "observação")]
     for num in sorted(itens, key=_ordem):
         r = itens[num]
         linhas.append(("%-5s %-10s %-10s %8s  %s"
@@ -1670,7 +1772,7 @@ def _status(caminho_mcp, saida=None):
           % (dados.get("id_cotacao"), caminho, len(itens)), file=saida)
     print("%-5s %-10s %-10s %-10s %8s"
           % ("item", "etapa", "CATMAT", "mediana", "Δ%"), file=saida)
-    faltam, prontos = [], {}
+    faltam, prontos, filtros = [], {}, []
     for num in sorted(itens, key=_ordem):
         item = itens[num] or {}
         etapa = item.get("etapa") or "?"
@@ -1678,10 +1780,18 @@ def _status(caminho_mcp, saida=None):
             prontos[num] = _resultado_do_item(item)
         else:
             faltam.append(str(num))
+        filtro = item.get("filtro")
+        if filtro and filtro not in filtros:
+            filtros.append(filtro)
         print("%-5s %-10s %-10s %-10s %8s"
               % (num, etapa, item.get("catmat") or "-",
                  _texto_mediana(item.get("mediana")),
                  _texto_delta(item.get("delta_pct"))), file=saida)
+    # o filtro é rastro de auditoria da IN 65/2021, e o --status é o comando de
+    # quem volta dias depois: mais de um filtro na lista quer dizer que uma
+    # retomada pesquisou com outra janela, e isso precisa aparecer
+    for filtro in filtros:
+        print("busca de compras: %s" % texto_do_filtro(filtro), file=saida)
     if faltam:
         print("%s para o rascunho ficar pronto: %s. Rode --continuar com token "
               "novo." % ("falta 1 item" if len(faltam) == 1
@@ -1714,6 +1824,15 @@ def main(argv=None):
                       help="retoma de onde o razão parou (token novo)")
     acao.add_argument("--status", action="store_true",
                       help="mostra o razão; não toca na rede")
+    # o filtro da busca de compras. O padrão é a janela de um ano da IN SEGES/ME
+    # 65/2021, art. 5º, §1º — não há opção de rodar sem filtro, porque não há
+    # pesquisa legítima sem janela
+    p.add_argument("--meses", default=JANELA_PADRAO_MESES,
+                   help="janela da busca de compras, em meses (padrão: %d, a "
+                        "janela de um ano da IN SEGES/ME 65/2021 art. 5º §1º)"
+                        % JANELA_PADRAO_MESES)
+    p.add_argument("--uf", default=None,
+                   help="restringe a busca de compras a uma UF (ex.: RJ)")
     a = p.parse_args(argv)
 
     if a.status or not (a.criar or a.continuar):
@@ -1731,6 +1850,15 @@ def main(argv=None):
         print("a cotação deste MCP já começou (%s): retomando de onde parou, "
               "sem abrir outra." % caminho_do_razao(a.arquivo).name)
 
+    # o filtro é montado antes de capturar a sessão e antes da primeira
+    # requisição: abrir a cotação no registro do governo para só então descobrir
+    # que `--meses 0` não é janela deixa um rascunho que este script não desfaz
+    try:
+        filtro = filtro_da_busca(meses=a.meses, uf=a.uf)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+
     try:
         sessao = cs.Sessao.do_arquivo()
     except (cs.SemSessao, cs.SessaoExpirada) as e:
@@ -1738,7 +1866,7 @@ def main(argv=None):
         return 1
 
     try:
-        resumo = rodar_ciclo(sessao, a.arquivo)
+        resumo = rodar_ciclo(sessao, a.arquivo, filtro=filtro)
     except SessaoAcabando as e:
         # o caso normal: 600 s de token. O que já foi cotado está no resumo da
         # exceção e no MCP; fechar a cotação agora só tomaria 401

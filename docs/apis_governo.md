@@ -260,6 +260,31 @@ quantidadeTempo + unidadeTempo enum D|M   (ou dataInicioCompra/dataFimCompra)
 formas[] · modalidade[] · criterioJulgamento[] · quantidadeMinima · quantidadeMaxima
 ```
 
+**O corpo `{}` é aceito, e é ilegal.** O `requestBody` é `required: true` mas
+nenhum campo o é, então `POST /v1/itens-cotacao-fonte-compra/item-cotacao/{id}`
+com `{}` responde 200 e devolve compras de **qualquer idade e de qualquer UF**.
+A IN SEGES/ME 65/2021, **art. 5º, §1º**, manda que os preços da pesquisa sejam
+de contratações celebradas no **ano anterior** à data da pesquisa — e o próprio
+sistema sabe disso: é para isso que existe a flag `compraMaisDeAno` em
+`ItemCotacaoFonteRepresentation`. Ele só não filtra porque ninguém pediu.
+
+`pesquisa_compras` por isso **nunca manda `{}`**: `filtro_da_busca()` monta
+`{"quantidadeTempo": 12, "unidadeTempo": "M"}` como padrão, a CLI expõe
+`--meses` e `--uf` (→ `siglaUF`), `conferir_filtro` recusa o filtro vazio e
+confere os nomes dos campos contra o contrato, e o filtro efetivamente usado vai
+para o livro-razão **item a item**, para o relatório e para o `--status`: sob a
+IN 65 o filtro é parte do rastro da pesquisa, e uma retomada pode ter usado
+outro.
+
+Conferir contra o contrato não é zelo: o backend **ignora em silêncio** o campo
+que não conhece. `{"uf": "RJ"}` não é 400 — é uma busca sem restrição nenhuma,
+com o usuário convencido de que pesquisou só o seu estado.
+
+A janela é também o **único freio do custo por item**. Quantas fontes a busca
+devolve é a única grandeza sem teto do ciclo (cada fonte que sai da composição é
+um PUT), e é ela que decide se um MCP de 40 itens cabe em 1 captura de token de
+600 s ou em 8.
+
 `ItemCotacaoFonteRepresentation` — cada linha da composição:
 
 ```
@@ -395,6 +420,13 @@ de qualquer coisa nova. Anote a resposta aqui quando souber.
    fontes **sem buscar de novo**. Se a lista voltar vazia, zera; se voltar com
    os mesmos ids, não zera (e o `_tirar_da_composicao` é o que impede o preço de
    outro artigo de entrar na mediana).
+   Se zerar, os ids que `buscar_fontes_do_item` leu antes da busca do candidato
+   aceito já não existem, e o `PUT` do "Compor" sobre eles responde **404**.
+   `_tirar_da_composicao` trata esse 404 como "essa fonte não está mais lá" e
+   segue — como `_trocar_catmat` já fazia com o mesmo status. Erguê-lo como erro
+   deixava o item em laço permanente: a etapa não avançava, o `--continuar`
+   retestava os mesmos candidatos na mesma ordem e tomava o mesmo 404, queimando
+   uma captura de token por tentativa. 401, 400 e 5xx continuam parando o ciclo.
 2. **O backend devolve `descricao`, `codigo` e `quantidade` inalterados na
    leitura de volta?** A reconciliação de `lancar_itens` chaveia exatamente
    nessa tripla. Um backend que normalize a descrição (maiúsculas, espaços,

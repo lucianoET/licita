@@ -526,6 +526,18 @@ def test_conferir_corpo_ignora_campo_nulo_nao_obrigatorio():
     assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
 
 
+def test_campo_obrigatorio_nulo_acusa_uma_vez_so():
+    """
+    Sem o `continue` do valor nulo, um obrigatório em None seria acusado duas
+    vezes — ausente e fora do enum. Uma reprovação por problema, não duas.
+    """
+    corpo = {"nome": "x", "quantidade": 1, "precoUnitario": 1.0,
+             "dataCotacao": "18/09/2026", "referencia": "y", "fonte": None}
+    problemas = cs.conferir_corpo("NovaCotacaoManualCommand", corpo)
+    assert len(problemas) == 1
+    assert "fonte" in problemas[0] and "obrigat" in problemas[0]
+
+
 def test_conferir_corpo_sem_contrato_nao_reprova(tmp_path):
     """Sem o arquivo do contrato não dá para conferir — e não se inventa reprovação."""
     assert cs.conferir_corpo("NovaCotacaoManualCommand", {},

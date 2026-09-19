@@ -97,3 +97,36 @@ def test_lista_reprova_antes_de_mandar_se_algum_item_nao_passa():
     with pytest.raises(ValueError) as e:
         pc.corpos_dos_itens(itens)
     assert "item 2" in str(e.value)
+
+
+def test_item_sem_quantidade_nenhuma_e_erro_nomeando_o_item():
+    """Quantidade inventada entra calada na cotação oficial; melhor parar."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(qtd_otm=None, qtd=None, num=9))
+    assert "item 9" in str(e.value)
+
+
+def test_quantidade_otimizada_zerada_cai_para_a_do_pedido():
+    """Zero na coluna otimizada é célula não preenchida, não pedido de zero."""
+    assert pc.corpo_do_item(_item(qtd_otm=0))["quantidade"] == 250
+
+
+def test_quantidade_negativa_e_recusada_nomeando_o_item():
+    """Negativo é dado corrompido: cotar a do pedido mandaria 250 na unidade CX."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(qtd_otm=-3, num=4))
+    assert "item 4" in str(e.value)
+    assert "negativa" in str(e.value)
+
+
+def test_catmat_com_casa_decimal_da_planilha_vira_inteiro():
+    """Célula numérica volta como 150413.0; é o mesmo código, não erro."""
+    assert pc.corpo_do_item(_item(catmat="150413.0"))["codigo"] == 150413
+
+
+def test_catmat_fracionado_e_erro_nomeando_o_item():
+    """O ValueError nu do int() não diz qual linha do MCP consertar."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(catmat="150413.5", num=5))
+    assert "item 5" in str(e.value)
+    assert "150413.5" in str(e.value)

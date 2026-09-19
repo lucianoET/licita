@@ -623,6 +623,8 @@ git commit -m "etapa 3: livro-razão da cotação, que é o que torna o ciclo re
 - Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
 - Test: `tests/test_pesquisa_montagem.py`
 
+A quantidade é recusada com o mesmo rigor da descrição — e por um motivo a mais: quantidade ausente, zerada ou negativa caindo num valor padrão entraria calada no registro oficial de pesquisa de preços, enquanto a descrição ausente ao menos estoura.
+
 - [ ] **Step 1: Write the failing tests**
 
 Crie `tests/test_pesquisa_montagem.py`:
@@ -727,16 +729,49 @@ def test_lista_reprova_antes_de_mandar_se_algum_item_nao_passa():
     with pytest.raises(ValueError) as e:
         pc.corpos_dos_itens(itens)
     assert "item 2" in str(e.value)
+
+
+def test_item_sem_quantidade_nenhuma_e_erro_nomeando_o_item():
+    """Quantidade inventada entra calada na cotação oficial; melhor parar."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(qtd_otm=None, qtd=None, num=9))
+    assert "item 9" in str(e.value)
+
+
+def test_quantidade_otimizada_zerada_cai_para_a_do_pedido():
+    """Zero na coluna otimizada é célula não preenchida, não pedido de zero."""
+    assert pc.corpo_do_item(_item(qtd_otm=0))["quantidade"] == 250
+
+
+def test_quantidade_negativa_e_recusada_nomeando_o_item():
+    """Negativo é dado corrompido: cotar a do pedido mandaria 250 na unidade CX."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(qtd_otm=-3, num=4))
+    assert "item 4" in str(e.value)
+    assert "negativa" in str(e.value)
+
+
+def test_catmat_com_casa_decimal_da_planilha_vira_inteiro():
+    """Célula numérica volta como 150413.0; é o mesmo código, não erro."""
+    assert pc.corpo_do_item(_item(catmat="150413.0"))["codigo"] == 150413
+
+
+def test_catmat_fracionado_e_erro_nomeando_o_item():
+    """O ValueError nu do int() não diz qual linha do MCP consertar."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(catmat="150413.5", num=5))
+    assert "item 5" in str(e.value)
+    assert "150413.5" in str(e.value)
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
-Expected: 13 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_do_item'`
+Expected: 18 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_do_item'`
 
 - [ ] **Step 3: Write the implementation**
 
-Acrescente a `pesquisa_compras.py`, depois da classe `Razao`:
+Acrescente `import math` ao topo de `pesquisa_compras.py` (junto de `json`, `os`, `sys`) e o bloco abaixo depois da classe `Razao`:
 
 ```python
 # ---------------------------------------------------------------- montagem
@@ -753,8 +788,60 @@ def _corta(texto, limite):
 
 def _inteiro_para_cima(valor):
     """A API só aceita quantidade inteira; para baixo compraria menos que o pedido."""
-    import math
     return int(math.ceil(float(valor)))
+
+
+def _quantidade_a_cotar(item):
+    """
+    Quantidade da cotação: a otimizada quando preenchida, senão a do pedido.
+
+    Não existe valor padrão. Quantidade inventada entra calada num registro
+    oficial de pesquisa de preços — falha pior que a descrição ausente, que ao
+    menos estoura —, então ausência, zero nas duas colunas e negativo são
+    recusados nomeando o item. Zero na coluna otimizada é célula não
+    preenchida e cai para a do pedido; negativo é dado corrompido em qualquer
+    uma das duas, e não cai para lugar nenhum: a unidade otimizada continuaria
+    valendo, e a cotação sairia com a quantidade do pedido na embalagem errada.
+    """
+    escolhida = None
+    for chave in ("qtd_otm", "qtd"):
+        bruto = item.get(chave)
+        if bruto is None or bruto == "":
+            continue
+        valor = float(bruto)
+        if valor < 0:
+            raise ValueError(
+                "item %s com quantidade negativa em %s (%s): não dá para cotar"
+                % (item.get("num"), chave, bruto))
+        if valor > 0 and escolhida is None:
+            escolhida = valor
+    if escolhida is None:
+        raise ValueError("item %s sem quantidade: não dá para cotar"
+                         % item.get("num"))
+    return _inteiro_para_cima(escolhida)
+
+
+def _catmat_inteiro(item):
+    """
+    CATMAT como inteiro, ou None quando a coluna está vazia.
+
+    A planilha devolve o código com casa decimal quando a célula é numérica
+    ("150413.0"): é a mesma grafia do mesmo código e converte-se. Fração de
+    verdade ou texto é dado corrompido, e para o item nomeando-o — o ValueError
+    nu do int() não diria qual linha do MCP consertar nem qual valor derrubou
+    o ciclo.
+    """
+    bruto = str(item.get("catmat") or "").strip()
+    if not bruto:
+        return None
+    try:
+        numero = float(bruto)
+    except ValueError:
+        numero = None
+    if numero is None or not numero.is_integer():
+        raise ValueError("item %s com CATMAT inválido (%s): não dá para cotar"
+                         % (item.get("num"), bruto))
+    return int(numero)
 
 
 def corpo_do_item(item):
@@ -771,13 +858,11 @@ def corpo_do_item(item):
         raise ValueError("item %s sem descrição: não dá para cotar"
                          % item.get("num"))
     unidade = item.get("un_otm") or item.get("un") or "UN"
-    quantidade = item.get("qtd_otm") or item.get("qtd") or 1
-    catmat = item.get("catmat")
     return {
-        "codigo": int(str(catmat).strip()) if str(catmat or "").strip() else None,
+        "codigo": _catmat_inteiro(item),
         "descricao": _corta(descricao, MAX_DESCRICAO),
         "tipo": TIPO_MATERIAL,
-        "quantidade": _inteiro_para_cima(quantidade),
+        "quantidade": _quantidade_a_cotar(item),
         "siglaUnidadeFornecimento": _corta(unidade, MAX_SIGLA_UN),
         "nomeUnidadeFornecimento": _corta(unidade, MAX_NOME_UN),
     }
@@ -795,11 +880,21 @@ def corpos_dos_itens(itens):
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
-Expected: 13 passed
+Expected: 18 passed
 
 - [ ] **Step 5: Verify by mutation**
 
-Troque `item.get("desc_tr") or item.get("desc_pedido")` por `item.get("desc_pedido") or item.get("desc_tr")` — `test_descricao_enviada_e_a_do_usuario_nao_a_do_pedido` tem que falhar. Troque `math.ceil` por `math.floor` — `test_quantidade_fracionada_vira_inteiro_para_cima` tem que falhar. Desfaça.
+Uma de cada vez, desfazendo em seguida:
+
+| mutação | teste que tem que falhar |
+|---|---|
+| `item.get("desc_tr") or item.get("desc_pedido")` → `item.get("desc_pedido") or item.get("desc_tr")` | `test_descricao_enviada_e_a_do_usuario_nao_a_do_pedido` |
+| `math.ceil` → `math.floor` | `test_quantidade_fracionada_vira_inteiro_para_cima` |
+| o `raise` de quantidade ausente → `escolhida = 1` | `test_item_sem_quantidade_nenhuma_e_erro_nomeando_o_item` |
+| `if valor > 0 and escolhida is None` → `if escolhida is None` | `test_quantidade_otimizada_zerada_cai_para_a_do_pedido` |
+| `if valor < 0` → `if valor < -1000` | `test_quantidade_negativa_e_recusada_nomeando_o_item` |
+| `float(bruto)` → `float(int(bruto))` em `_catmat_inteiro` | `test_catmat_com_casa_decimal_da_planilha_vira_inteiro` |
+| `if numero is None or not numero.is_integer()` → `if numero is None` | `test_catmat_fracionado_e_erro_nomeando_o_item` |
 
 - [ ] **Step 6: Commit**
 

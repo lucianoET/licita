@@ -205,6 +205,59 @@ def _inteiro_para_cima(valor):
     return int(math.ceil(float(valor)))
 
 
+def _quantidade_a_cotar(item):
+    """
+    Quantidade da cotação: a otimizada quando preenchida, senão a do pedido.
+
+    Não existe valor padrão. Quantidade inventada entra calada num registro
+    oficial de pesquisa de preços — falha pior que a descrição ausente, que ao
+    menos estoura —, então ausência, zero nas duas colunas e negativo são
+    recusados nomeando o item. Zero na coluna otimizada é célula não
+    preenchida e cai para a do pedido; negativo é dado corrompido em qualquer
+    uma das duas, e não cai para lugar nenhum: a unidade otimizada continuaria
+    valendo, e a cotação sairia com a quantidade do pedido na embalagem errada.
+    """
+    escolhida = None
+    for chave in ("qtd_otm", "qtd"):
+        bruto = item.get(chave)
+        if bruto is None or bruto == "":
+            continue
+        valor = float(bruto)
+        if valor < 0:
+            raise ValueError(
+                "item %s com quantidade negativa em %s (%s): não dá para cotar"
+                % (item.get("num"), chave, bruto))
+        if valor > 0 and escolhida is None:
+            escolhida = valor
+    if escolhida is None:
+        raise ValueError("item %s sem quantidade: não dá para cotar"
+                         % item.get("num"))
+    return _inteiro_para_cima(escolhida)
+
+
+def _catmat_inteiro(item):
+    """
+    CATMAT como inteiro, ou None quando a coluna está vazia.
+
+    A planilha devolve o código com casa decimal quando a célula é numérica
+    ("150413.0"): é a mesma grafia do mesmo código e converte-se. Fração de
+    verdade ou texto é dado corrompido, e para o item nomeando-o — o ValueError
+    nu do int() não diria qual linha do MCP consertar nem qual valor derrubou
+    o ciclo.
+    """
+    bruto = str(item.get("catmat") or "").strip()
+    if not bruto:
+        return None
+    try:
+        numero = float(bruto)
+    except ValueError:
+        numero = None
+    if numero is None or not numero.is_integer():
+        raise ValueError("item %s com CATMAT inválido (%s): não dá para cotar"
+                         % (item.get("num"), bruto))
+    return int(numero)
+
+
 def corpo_do_item(item):
     """
     NovoItemCotacaoCommand a partir de uma linha do MCP.
@@ -219,13 +272,11 @@ def corpo_do_item(item):
         raise ValueError("item %s sem descrição: não dá para cotar"
                          % item.get("num"))
     unidade = item.get("un_otm") or item.get("un") or "UN"
-    quantidade = item.get("qtd_otm") or item.get("qtd") or 1
-    catmat = item.get("catmat")
     return {
-        "codigo": int(str(catmat).strip()) if str(catmat or "").strip() else None,
+        "codigo": _catmat_inteiro(item),
         "descricao": _corta(descricao, MAX_DESCRICAO),
         "tipo": TIPO_MATERIAL,
-        "quantidade": _inteiro_para_cima(quantidade),
+        "quantidade": _quantidade_a_cotar(item),
         "siglaUnidadeFornecimento": _corta(unidade, MAX_SIGLA_UN),
         "nomeUnidadeFornecimento": _corta(unidade, MAX_NOME_UN),
     }

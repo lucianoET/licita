@@ -38,11 +38,36 @@ def test_mediana_ja_no_alvo_mantem_todas_as_fontes():
     assert r["mediana"] == 10.0
 
 
+def test_nao_corta_quando_a_mediana_ja_esta_dentro_da_tolerancia():
+    """
+    Mediana que já serve não compra fonte nenhuma — em nenhum degrau, não só no
+    último.
+
+    Sete cotações honestas em torno do alvo: a mediana das sete é 100,00 contra
+    alvo de 101,00, a 1% dele e bem dentro da tolerância. Cortar as duas pontas
+    baixas zeraria esse 1% e custaria duas fontes que sustentam a mediana num
+    registro federal de pesquisa de preços. Não se paga esse preço por nada.
+    """
+    fontes = _fontes(95.0, 97.0, 99.0, 100.0, 101.0, 103.0, 105.0)
+    r = pc.escolher_composicao(fontes, alvo=101.0)
+    assert len(r["dentro"]) == 7 and r["fora"] == []
+    assert r["mediana"] == 100.0
+    assert r["aviso"] is None
+
+
 def test_para_de_cortar_quando_nao_aproxima_mais():
-    """Cortar fonte que não melhora a mediana só enfraquece a pesquisa."""
-    r = pc.escolher_composicao(_fontes(1.0, 9.0, 10.0, 11.0, 200.0), alvo=10.5)
+    """
+    Cortar fonte que não melhora a mediana só enfraquece a pesquisa.
+
+    Com 5 / 8 / 10 / 110 / 200 e alvo 80,00 o primeiro corte vale (mediana de
+    10,00 para 60,00) e o segundo não: saia qual extremo sair, a mediana se
+    afasta de novo. Para-se com quatro fontes, a 20,00 do alvo — ainda fora da
+    tolerância de 8,00, de propósito, para que quem segure o laço seja esta
+    trava e não a da tolerância.
+    """
+    r = pc.escolher_composicao(_fontes(5.0, 8.0, 10.0, 110.0, 200.0), alvo=80.0)
     assert len(r["dentro"]) == 4
-    assert r["mediana"] == 10.5
+    assert r["mediana"] == 60.0
 
 
 def test_corta_pelo_extremo_alto_para_descer_a_mediana():

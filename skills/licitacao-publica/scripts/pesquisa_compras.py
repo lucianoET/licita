@@ -313,8 +313,14 @@ def _no_alvo(selecionadas, alvo, tolerancia=TOLERANCIA_ALVO):
 
 def _cortar_ate(selecionadas, alvo, piso):
     """
-    Tira pelos extremos enquanto isso aproximar a mediana do alvo e houver
-    folga acima do piso. Devolve a nova seleção (ordenada por preço).
+    Tira pelos extremos enquanto a mediana estiver fora da tolerância do alvo,
+    o corte aproximar e houver folga acima do piso. Devolve a nova seleção
+    (ordenada por preço).
+
+    A tolerância governa todo corte, não só o último degrau: mediana que já
+    serve não compra fonte nenhuma. Sete cotações honestas em torno do alvo,
+    com a mediana a 1% dele, ficam as sete — descartar duas para zerar esse 1%
+    é gastar a sustentação da pesquisa sem levar nada em troca.
 
     Olha um corte à frente, e só um. Quando as duas observações centrais de uma
     seleção par são iguais, nenhum dos dois cortes move a mediana, os dois
@@ -324,7 +330,7 @@ def _cortar_ate(selecionadas, alvo, piso):
     aparece no `delta_pct` para quem revisa. Não é defeito a consertar.
     """
     atual = list(selecionadas)
-    while len(atual) > piso:
+    while len(atual) > piso and not _no_alvo(atual, alvo):
         antes = _distancia(atual, alvo)
         candidatas = [atual[1:], atual[:-1]]          # tira o menor / tira o maior
         melhor = min(candidatas, key=lambda s: _distancia(s, alvo))

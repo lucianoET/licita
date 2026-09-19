@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 3
 current_phase_name: Pesquisa de Preços 2.0 — fontes oficiais + auditoria
 status: executing
-stopped_at: "Fase 3 concluída; MCP (etapas 1 e 2 do fluxo do processo) implementado e revisado. Próximo: etapa 3 (Compras.gov) ou etapa 4 (documentos a partir do MCP)"
-last_updated: "2026-09-18T12:00:00.000Z"
-last_activity: 2026-09-18
-last_activity_desc: MCP implementado (mcp_processo.py) — spec, plano e 11 tasks por subagentes, 376 testes
+stopped_at: "Etapa 3 do fluxo do processo concluída (MCP aprovado → cotação no Compras.gov → MCP), implementada em pesquisa_compras.py com compras_sessao.py e mcp_processo.py estendidos. Falta o teste de fumaça com uma cotação real, que responde as 4 perguntas em aberto de docs/apis_governo.md. Próximo: etapa 4 (DFD/ETP/TR a partir do MCP aprovado), a de menor urgência para o usuário"
+last_updated: "2026-09-19T04:30:00.000Z"
+last_activity: 2026-09-19
+last_activity_desc: Etapa 3 implementada (pesquisa_compras.py) — spec, plano e 11 tasks por subagentes, 598 testes
 progress:
   total_phases: 4
   completed_phases: 3
@@ -24,18 +24,29 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-06)
 
 **Core value:** Pesquisa de preços por item, defensável perante auditoria (IN 65/2021), com o mínimo de trabalho manual — a mediana composta com fontes rastreáveis tem que estar certa.
-**Current focus:** Phase 3 — Pesquisa de Preços 2.0 (bloqueada por insumos externos)
+**Current focus:** Phase 3 — Pesquisa de Preços 2.0. As frentes PRECO estão fechadas; o trabalho corrente é o fluxo do processo em 4 etapas, cuja **etapa 3 acabou de ser concluída**.
 
 ## Current Position
 
 Phase: 3 — Pesquisa de Preços 2.0 — fontes oficiais + auditoria
-Plan: Not started
-Status: Em execução pelas frentes sem bloqueio — LIB-02, PRECO-05 e PRECO-04 concluídos; PRECO-02 segue esperando o token do Portal da Transparência e PRECO-01 depende de decidir sobre a api/search
-Last activity: 2026-09-18 — PRECO-01 + faixa da mediana (278 testes)
+Plan: docs/superpowers/plans/2026-09-19-pesquisa-compras-ciclo.md — 11 tasks, concluído
+Status: Etapa 3 do fluxo do processo entregue e verde na suíte; aguarda o teste de fumaça com o sistema real, com o usuário presente
+Last activity: 2026-09-19 — ciclo MCP → cotação no Compras.gov → MCP (598 testes)
 
 Progress: [████████░░] 75%
 
-Feito: LIB-02, PRECO-05 (modulo-contratacoes), descobridor de CATMAT, PRECO-04 (adesões de ARP, Lei 14.133 art. 86) e PRECO-03 (SICAF na auditoria). Restam PRECO-01 (api/search sem documentação) e PRECO-02 (bloqueado pelo token do Portal da Transparência).
+Feito nas frentes PRECO: LIB-02, PRECO-05 (modulo-contratacoes), descobridor de CATMAT, PRECO-04 (adesões de ARP, Lei 14.133 art. 86), PRECO-03 (SICAF na auditoria) e PRECO-01 (busca textual no PNCP). PRECO-02 foi descartado (NFe é o inciso V da IN 65 e a API do Transparência não busca por produto).
+
+**Fluxo do processo (vocabulário separado das fases do projeto):**
+
+| etapa | o que é | estado |
+|---|---|---|
+| 1 | MCP: pedido → planilha de itens | pronta (`mcp_processo.py`) |
+| 2 | preço-alvo: preço de loja + overprice, ou mediana do PNCP | pronta (`mcp_processo.py`, `precos_abertos.py`) |
+| 3 | MCP aprovado → cotação no Compras.gov → CATMAT e mediana de volta no MCP | **pronta** (`pesquisa_compras.py`) |
+| 4 | DFD/ETP/TR a partir do MCP aprovado e da aba PROCESSO | não começada — spec própria a fazer |
+
+A etapa 3 é reentrante pelo livro-razão `<MCP>.cotacao.json`, porque o token do Compras.gov vive 600 s e não tem rota de renovação: parar no meio de uma lista grande é o funcionamento normal, e o `--continuar` retoma. O script **não conclui a cotação** — concluir é ato do usuário, na tela, depois de revisar o relatório por item. A etapa 4 é a que o usuário declarou de **menor urgência** (hoje DFD/ETP/TR são feitos em Word/Excel e transcritos à mão).
 
 ## Performance Metrics
 
@@ -112,10 +123,18 @@ Recent decisions affecting current work:
 - [2026-09-18]: `https://dadosabertos.compras.gov.br/v3/api-docs` publica o OpenAPI das 77 rotas — é a fonte para conferir parâmetros obrigatórios antes de supor assinatura.
 - [2026-09-18]: Dados Abertos devolve HTTP 429 em rajadas e o relatório saía parcial parecendo completo (388 itens viravam 111). Regra adotada: repetir respeitando a espera anunciada e, se não recuperar, marcar `coleta_incompleta()` e avisar — número errado em relatório de execução é pior que erro.
 
+- [2026-09-19]: Etapa 3 entregue em `pesquisa_compras.py` (ciclo MCP → cotação no Compras.gov → MCP). Reentrância obrigatória pelo livro-razão `<MCP>.cotacao.json`: o token vive 600 s e não há rota de renovação — `--renovar` de `compras_sessao.py` só testa candidatas e nenhuma responde 200.
+- [2026-09-19]: `POST /v1/itens-cotacao/cotacao/{id}` **não devolve id nenhum** (só `mensagemPesquisaCompras`). Os ids dos itens vêm da leitura de volta paginada e são reconciliados pela tripla (descrição, CATMAT, quantidade); a cotação é lida também ANTES do POST, para não reclamar item que o usuário criou à mão. Casar por posição, como o plano previa, nunca funcionaria.
+- [2026-09-19]: O ciclo **sincroniza o MCP antes** de levantar `SessaoAcabando`. Interrupção por token é o caso normal, e o que já foi cotado tem que estar na planilha ao fim da execução. Erro de verdade (`ErroDoCompras`, `McpAlterado`) sobe **sem** sincronizar: o estado do sistema do governo ficou em dúvida.
+- [2026-09-19]: A OBS da linha do MCP passa a ser **recomposta**, não sobrescrita: a nota da rodada anterior sai, a conversão de embalagem (250 un → 25 cx, que justifica a quantidade no TR) e a referência do catálogo ficam. Item COTADO perde a frase "alvo pela mediana ..., sem preço de mercado".
+- [2026-09-19]: O `PUT` de CATMAT vai com corpo `[]`. Três fontes discordam dessa rota (OpenAPI = consulta ao catálogo com `requestBody` obrigatório; `docs/apis_governo.md` = troca de CATMAT, observada no frontend; `srp_main.py` a chama sem corpo e `fase1_carpintaria_precos.py` manda o item relido). Recusa do backend **para o ciclo** em vez de virar "nenhum CATMAT serve" — é o primeiro uso real que resolve a divergência, e tem que ser barulhento.
+- [2026-09-19]: Concluir a cotação continua sendo **ato do usuário, na tela**. O script para no rascunho pronto, baixa `<MCP>.cotacao.pdf` e imprime o bloco A REVISAR (itens PENDENTE, itens com Δ% fora da tolerância de 10%, itens com observação).
+
 ### Pending Todos
 
-- Etapa 3 do fluxo (criar a pesquisa no Compras.gov logado e sincronizar CATMAT/mediana no MCP): spec própria
-- Etapa 4 do fluxo (DFD/ETP/TR a partir do MCP aprovado e da aba PROCESSO): spec própria
+- **Teste de fumaça da etapa 3 com o sistema real, com o usuário presente** — uma cotação pequena responde as 4 perguntas em aberto registradas em `docs/apis_governo.md` § "Resta confirmar em execução". É o primeiro item da próxima sessão.
+- Etapa 4 do fluxo (DFD/ETP/TR a partir do MCP aprovado e da aba PROCESSO): spec própria — a de menor urgência, segundo o usuário
+- Lacunas de teste encontradas na regeração do plano (comportamento documentado, sem guarda): CATMAT `None` não apagar o código já gravado no MCP; `compoeConsolidacao` ausente valer `True`; a composição refeita numa retomada; a fonte manual relançada numa retomada
 
 - IN-02/IN-03/IN-04 da revisão da Fase 1 (informativos, não bloqueiam)
 - `_arquivo/2026-09-16/` pode ser apagado quando o usuário confirmar
@@ -139,6 +158,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-18
-Stopped at: PRECO-03/04/05 concluídos e verificados contra a API real; próxima frente = PRECO-01/PRECO-02 (dependem de decisão e de token)
+Last session: 2026-09-19
+Stopped at: Etapa 3 do fluxo concluída (11 tasks do plano `docs/superpowers/plans/2026-09-19-pesquisa-compras-ciclo.md`, suíte verde). Nada foi escrito ainda no Compras.gov real. Próxima sessão: o teste de fumaça com uma cotação pequena, que responde as 4 perguntas de `docs/apis_governo.md` § "Resta confirmar em execução"; depois, a spec da etapa 4.
 Resume file: None

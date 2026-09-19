@@ -185,3 +185,82 @@ busca; a especificação real do item é a do TR.
    referência do catálogo local — esse valor entra em OBS como pista para a pesquisa
    ("confirmar na internet"), jamais na coluna PREÇO WEB. Item não precificado fica `PENDENTE` e
    barra a aprovação.
+
+---
+
+## Etapa 3 — a cotação no Compras.gov
+
+Com o MCP **aprovado**, o ciclo `pesquisa_compras.py` leva a planilha para a conta real do usuário
+no Pesquisa de Preços e devolve CATMAT e mediana oficiais para o MCP.
+
+```bash
+P=skills/licitacao-publica/scripts
+python $P/compras_sessao.py --capturar                       # token do navegador, vale 600 s
+python $P/pesquisa_compras.py --arquivo MCP_ELETRICA_2026.xlsx --criar
+python $P/pesquisa_compras.py --arquivo MCP_ELETRICA_2026.xlsx --continuar
+python $P/pesquisa_compras.py --arquivo MCP_ELETRICA_2026.xlsx --status
+```
+
+### O token acaba no meio — isso é o funcionamento normal
+
+O Bearer do Compras.gov vive **600 s (10 min)** e não há rota de renovação conhecida
+(`compras_sessao.py --renovar` existe só para testar candidatas, e nenhuma responde 200). Uma lista
+de 80 itens não cabe numa captura: o ciclo **para de propósito** antes de começar um item para o
+qual não tem folga de token (90 s), sincroniza o que já cotou e sai com o recado de capturar de
+novo. **Não é falha, e nada se perde** — capture o token outra vez e rode `--continuar`.
+
+O que torna isso possível é o **livro-razão** `<MCP>.cotacao.json`, ao lado da planilha: ele guarda
+o número da cotação, o id de cada item no sistema e a etapa em que cada um parou. Nunca apague o
+razão de uma cotação já aberta — sem ele o `--criar` abriria uma cotação **nova** na conta do
+usuário, duplicando os itens no registro do governo. (`--continuar` sem razão recusa rodar por esse
+motivo; `--criar` sobre razão existente apenas retoma.)
+
+`--status` lê o razão do disco: **não toca na rede e não pede token**. É o comando para olhar dias
+depois em que pé está a cotação.
+
+### O que o script faz
+
+- cria a cotação, grava título e NUP, e lança a lista inteira de itens do MCP;
+- testa os candidatos de CATMAT **no próprio item** (o do MCP primeiro, depois os sugeridos pela
+  descrição) e fica com o primeiro que traz preço na faixa do preço-alvo;
+- busca as compras homologadas, lança o preço de internet do MCP como **fonte manual** de Sítios
+  Eletrônicos Especializados (IN SEGES/ME 65/2021, art. 5º III, com o link da loja em `referencia`);
+- compõe a mediana pelos extremos até chegar perto do preço-alvo, fixa o método MEDIANA e manda
+  recalcular;
+- grava CATMAT e mediana de volta no MCP (STATUS `COTADO`, ou `PENDENTE` quando nenhum candidato
+  deu preço na faixa), preservando o resto da OBS da linha;
+- ao fim, lê o valor total e baixa `<MCP>.cotacao.pdf` ao lado da planilha.
+
+### O que o script NÃO faz
+
+**Não conclui a cotação.** Concluir é ato do usuário, na tela do Compras.gov, depois de revisar o
+relatório item a item. O script para no rascunho pronto e diz isso. Ele também nunca exclui preço
+(só desliga pelo checkbox "Compor", que é reversível e não exige justificativa) e nunca reescreve a
+DESCRIÇÃO (TR).
+
+### Como ler o relatório
+
+A tabela sai com uma linha por item — `item · CATMAT · mediana · Δ% · observação` — e termina num
+bloco **A REVISAR** que nomeia o que precisa de gente. Duas coisas diferentes chegam ali, e as duas
+são suas:
+
+- **item PENDENTE (sem mediana)**: nenhum CATMAT candidato deu preço na faixa. Não há preço de
+  pesquisa para essa linha; resolva na tela, escolhendo o CATMAT à mão.
+- **item com Δ% fora da tolerância (10%)**: tem mediana, mas ela não se parece com o preço-alvo. O
+  `aviso` **não** pega esse caso — ele só marca a composição que desceu a 2 fontes —, então quem
+  denuncia é o Δ%. Olhe se o CATMAT aceito é mesmo o artigo certo.
+
+Uma armadilha própria do PENDENTE: **o item continua com um CATMAT no sistema do governo**, o
+último que o backend aceitou antes de ser recusado por preço. O razão guarda os dois números
+separados (`catmat` = o aceito pelo ciclo, `None`; `catmat_no_sistema` = o que ficou lá), e a OBS da
+linha diz qual é. Não presuma que o campo está vazio na tela.
+
+Se o fecho avisar que **há item sem método de cálculo**, não conclua: item sem método não entra no
+valor total da cotação, e concluir assim entrega pesquisa pela metade.
+
+### Quando o MCP tem item que não dá para cotar
+
+O ciclo para antes de escrever qualquer coisa e a CLI relê a planilha para listar **todos** os itens
+defeituosos de uma vez, pela linha do Excel — item sem DESCRIÇÃO (TR), sem quantidade, com preço de
+loja zerado ou não numérico. Conserte as linhas e rode `--continuar`: o que já entrou na cotação não
+é refeito.

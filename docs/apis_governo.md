@@ -382,10 +382,42 @@ não compatível · 6 Item diferente do edital · 7 Outros. A tela limita a just
 
 ### Resta confirmar em execução
 
-- Se `PUT /v1/itens-cotacao/{id}/{catmat}/{tipo}` zera as fontes já buscadas.
-- Com que estado de "Compor" nasce a fonte manual. O ciclo não depende disso —
-  afirma o estado com um `PUT` —, mas saber a resposta poupa uma chamada por
-  item dentro da janela de 10 min do token.
+Nada aqui bloqueia o ciclo — ele foi escrito para funcionar sem as respostas —,
+mas **as quatro primeiras saem de uma única cotação real pequena**, e é por isso
+que o teste de fumaça com o usuário presente é o próximo passo da etapa 3, antes
+de qualquer coisa nova. Anote a resposta aqui quando souber.
+
+1. **`PUT /v1/itens-cotacao/{id}/{catmat}/{tipo}` zera as fontes já buscadas do
+   item?** O código não depende da resposta: `buscar_fontes_do_item` julga o
+   candidato só pelas fontes *novas* e tira da composição o que sobrou do
+   candidato recusado. Mas a resposta é barata: aplique o CATMAT A, busque,
+   anote os `idItemCotacaoFonte`; troque para o CATMAT B e faça o `GET` das
+   fontes **sem buscar de novo**. Se a lista voltar vazia, zera; se voltar com
+   os mesmos ids, não zera (e o `_tirar_da_composicao` é o que impede o preço de
+   outro artigo de entrar na mediana).
+2. **O backend devolve `descricao`, `codigo` e `quantidade` inalterados na
+   leitura de volta?** A reconciliação de `lancar_itens` chaveia exatamente
+   nessa tripla. Um backend que normalize a descrição (maiúsculas, espaços,
+   acentos) ou que atribua um `codigo` a item enviado sem CATMAT faz o ciclo
+   **recusar** — com segurança, sem duplicar nada, mas travando o lançamento e
+   pedindo intervenção na tela. Confira comparando o corpo enviado com o
+   `content` do `GET /v1/itens-cotacao/cotacao/{id}`, campo a campo.
+3. **O `PUT` de CATMAT aceita o corpo `[]`?** Três fontes discordam dessa rota:
+   o OpenAPI (`docs/serpro_pesqpreco_openapi.json`) a descreve como consulta ao
+   catálogo, com `requestBody` `required: true` de
+   `BuscaItemCatalogoUnidadeCommand`; este documento a registra, por observação
+   do frontend ao vivo, como a troca de CATMAT do item; e dois scripts antigos
+   do repo a usam dos dois jeitos — `srp_main.py` chama sem corpo e só registra
+   aviso quando ela reclama, `fase1_carpintaria_precos.py` manda o próprio item
+   relido. `pesquisa_compras._trocar_catmat` manda `[]`, que satisfaz o
+   `required: true` sem restringir unidade nenhuma, e **para o ciclo** se a
+   recusa não for 404 — de propósito, para a divergência aparecer.
+4. **Com que estado de "Compor" nasce a fonte manual?** O ciclo não depende
+   disso: devolve a fonte com `compoe=None` e *afirma* o estado com um `PUT`.
+   Saber a resposta poupa uma chamada por item dentro da janela de 600 s.
+
+E uma quinta, que não sai do mesmo teste:
+
 - Se um `POST` de fonte manual que responde 5xx pode ter gravado a fonte assim
   mesmo. Nesse caso a retomada relê as fontes do item e o preço duplicado entra
   na composição: aparece no rascunho que o usuário revisa, mas puxa a mediana.

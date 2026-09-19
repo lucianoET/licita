@@ -514,6 +514,9 @@ def escolher_composicao(fontes, alvo, piso=PISO_PREFERIDO, minimo=PISO_MINIMO):
 
 # ---------------------------------------------------------------- ida
 
+TAMANHO_PAGINA = 100
+LIMITE_PAGINAS = 500   # trava de laço: cotação nenhuma tem 50 mil itens
+
 
 class ErroDoCompras(Exception):
     """O backend do Compras.gov recusou uma escrita."""
@@ -591,68 +594,239 @@ def criar_cotacao(sessao, razao, processo):
     return id_cotacao
 
 
-def _sem_reenviar(razao, em_curso):
+# ------------------------------------------------- leitura de volta dos itens
+
+def itens_lancados(sessao, id_cotacao, tamanho=TAMANHO_PAGINA):
+    """
+    Todos os itens que a cotação tem agora, seguindo a paginação até o fim.
+
+    `POST /v1/itens-cotacao/cotacao/{id}` devolve `PesquisaComprasRepresentation`
+    — só uma mensagem, sem id nenhum. Os ids dos itens só existem aqui, na
+    leitura de volta, e é por isso que esta função é parte do caminho de
+    escrita e não uma conveniência de consulta.
+
+    A resposta é página do Spring: reconciliar contra a página 0 de uma cotação
+    de três páginas faria os itens das outras duas parecerem não ter entrado, e
+    o ciclo os reenviaria. O laço vai até `totalElements`/`totalPages` e confere
+    a contagem no fim — ler menos do que o servidor diz existir é erro, não
+    resultado parcial.
+    """
+    coletados = []
+    pagina = 0
+    total = None
+    while True:
+        r = sessao.itens_da_cotacao(id_cotacao, pagina, tamanho)
+        if not _ok(r):
+            raise _falhou("ler os itens da cotação %s" % id_cotacao, r)
+        corpo = r["corpo"] if isinstance(r["corpo"], dict) else {}
+        conteudo = corpo.get("content")
+        conteudo = conteudo if isinstance(conteudo, list) else []
+        coletados.extend(conteudo)
+        if isinstance(corpo.get("totalElements"), int):
+            total = corpo["totalElements"]
+        paginas = corpo.get("totalPages")
+        pagina += 1
+        if not conteudo:
+            break
+        if total is not None:
+            if len(coletados) >= total:
+                break
+        elif isinstance(paginas, int):
+            if pagina >= paginas:
+                break
+        elif len(conteudo) < tamanho:
+            break
+        if pagina >= LIMITE_PAGINAS:
+            raise ErroDoCompras(
+                "a leitura dos itens da cotação %s passou de %d páginas: o "
+                "servidor não está sinalizando o fim da lista"
+                % (id_cotacao, LIMITE_PAGINAS))
+    if total is not None and len(coletados) != total:
+        raise ErroDoCompras(
+            "a cotação %s diz ter %s itens e a leitura trouxe %d: sem a lista "
+            "inteira não dá para saber o que entrou"
+            % (id_cotacao, total, len(coletados)))
+    return coletados
+
+
+def _chave(descricao, codigo, quantidade):
+    """
+    Chave de reconciliação: descrição, CATMAT e quantidade, do jeito que foram
+    enviados.
+
+    Compara-se contra o corpo montado por `corpos_dos_itens`, e não contra a
+    linha do MCP: quem foi para o sistema foi o corpo, já cortado no limite do
+    contrato, e é ele que tem que reaparecer na leitura de volta.
+    """
+    texto = descricao.strip() if isinstance(descricao, str) else descricao
+    return (texto, codigo, quantidade)
+
+
+def _chave_enviada(corpo):
+    return _chave(corpo.get("descricao"), corpo.get("codigo"), corpo.get("quantidade"))
+
+
+def _chave_devolvida(item):
+    return _chave(item.get("descricao"), item.get("codigo"), item.get("quantidade"))
+
+
+def conciliar_itens(numeros, corpos, devolvidos):
+    """
+    Casa os itens enviados com os que a cotação passou a ter.
+
+    Devolve `({num: id_item}, [problema])` e não levanta: a retomada precisa
+    distinguir "não entrou nada" (reenviar é seguro) de "entrou e não bate"
+    (ninguém reenvia).
+
+    Duas linhas do MCP podem ter a mesma descrição — `validar_mcp` não proíbe,
+    e o mesmo material em duas embalagens é pedido legítimo. Por isso a chave
+    agrupa em vez de exigir unicidade: com N enviados e N devolvidos na mesma
+    chave, casa-se pela ordem dentro do grupo, e qualquer permutação aí dá o
+    mesmo resultado porque os corpos são idênticos. Com contagens diferentes
+    ninguém adivinha qual é qual: o grupo inteiro vira problema, nomeando os
+    itens. Errar aqui é pôr a mediana de um item na linha de outro no MCP
+    aprovado — o mesmo estrago que a contagem cega faria.
+    """
+    enviados = {}
+    for num, corpo in zip(numeros, corpos):
+        enviados.setdefault(_chave_enviada(corpo), []).append(num)
+    achados = {}
+    for item in devolvidos:
+        achados.setdefault(_chave_devolvida(item), []).append(item)
+    pares, problemas = {}, []
+    for chave, nums in sorted(enviados.items(), key=lambda par: par[1][0]):
+        lote = achados.get(chave, [])
+        if len(lote) != len(nums):
+            problemas.append(
+                "item(ns) %s: %d enviado(s) com descrição %r, CATMAT %r e "
+                "quantidade %r, e a cotação tem %d assim"
+                % (", ".join(str(n) for n in nums), len(nums),
+                   chave[0], chave[1], chave[2], len(lote)))
+            continue
+        for num, item in zip(nums, lote):
+            id_item = _id_da_resposta(item, "idItemCotacao")
+            if not id_item:
+                problemas.append("item %s: a cotação devolveu esse item sem "
+                                 "idItemCotacao" % num)
+                continue
+            pares[num] = id_item
+    return pares, problemas
+
+
+# ------------------------------------------------------- lançamento dos itens
+
+def _limpar_marca(razao):
+    razao.dados["envio_em_curso"] = []
+    razao.dados["ids_previos"] = []
+    razao.salvar()
+
+
+def _nao_bateu(razao, numeros, problemas):
     return ErroDoCompras(
-        "o envio dos itens %s à cotação %s ficou sem resposta que permitisse "
-        "casar os ids (queda, erro do servidor ou resposta inesperada): eles "
-        "podem ter entrado, e reenviar duplicaria a lista inteira no registro do "
-        "governo. Abra a cotação no Compras.gov, apague os itens que entraram e "
-        "recomece a cotação"
-        % (", ".join(str(n) for n in em_curso), razao.dados.get("id_cotacao")))
+        "a cotação %s não bate com os itens %s que este ciclo enviou: %s. O "
+        "POST não devolve id nenhum — eles vêm da leitura de volta —, então "
+        "sem reconciliar não dá para saber qual id é de qual item, e reenviar "
+        "duplicaria a lista no registro do governo. Abra a cotação no "
+        "Compras.gov, apague os itens que entraram e recomece a cotação"
+        % (razao.dados.get("id_cotacao"), ", ".join(str(n) for n in numeros),
+           "; ".join(problemas) or "a leitura de volta não trouxe todos"))
+
+
+def _itens_novos(sessao, razao, id_cotacao):
+    """
+    O que há na cotação e não estava antes do envio.
+
+    A cotação pode não estar vazia quando o ciclo começa: hoje o usuário as
+    monta à mão. Item que já estava lá não é deste ciclo, e reclamá-lo poria no
+    MCP a mediana de um item que ninguém pediu — pior ainda quando o item
+    alheio tem descrição, CATMAT e quantidade iguais aos de uma linha nossa,
+    caso em que a chave sozinha não os distingue. Por isso se lê a cotação
+    ANTES do POST também, e os ids vistos ali ficam no razão: o custo é uma
+    chamada a mais por lançamento, uma vez por execução e não por item.
+    """
+    previos = set(razao.dados.get("ids_previos") or ())
+    return [i for i in itens_lancados(sessao, id_cotacao)
+            if _id_da_resposta(i, "idItemCotacao") not in previos]
+
+
+def _recuperar_envio(sessao, razao, itens, em_curso):
+    """
+    Retomada com marca de envio: quem diz se os itens entraram é a cotação.
+
+    A marca é gravada antes do POST justamente para esta pergunta sobreviver à
+    queda. Com ela, a leitura de volta responde: os itens estão lá — casa os
+    ids e segue; não está nada lá — o POST não chegou a entrar, a marca cai e
+    o envio recomeça. Só o caso ambíguo (a leitura falha, ou traz parte da
+    lista, ou traz coisa que não reconcilia) para o ciclo, porque aí reenviar
+    pode duplicar a lista inteira numa cotação oficial.
+    """
+    por_num = {i["num"]: i for i in itens}
+    ausentes = [n for n in em_curso if n not in por_num]
+    if ausentes:
+        raise ErroDoCompras(
+            "o razão diz que os itens %s foram enviados à cotação %s, e eles "
+            "não estão mais no MCP: não dá para reconciliar o que não se sabe "
+            "o que era" % (", ".join(str(n) for n in ausentes),
+                           razao.dados.get("id_cotacao")))
+    numeros = sorted(em_curso)
+    corpos = corpos_dos_itens([por_num[n] for n in numeros])
+    novos = _itens_novos(sessao, razao, razao.dados["id_cotacao"])
+    if not novos:
+        # o POST não chegou a entrar: reenviar é seguro, e é o que se espera
+        _limpar_marca(razao)
+        return
+    pares, problemas = conciliar_itens(numeros, corpos, novos)
+    if problemas or len(pares) != len(numeros):
+        raise _nao_bateu(razao, numeros, problemas)
+    for num, id_item in pares.items():
+        razao.marcar(num, id_item=id_item, etapa="itens")
+    _limpar_marca(razao)
 
 
 def lancar_itens(sessao, razao, itens):
     """
-    Manda a lista inteira do MCP numa chamada e casa os ids devolvidos com os
-    itens pela ordem. Idempotente: item que já tem id no razão não é relançado.
+    Manda a lista inteira do MCP numa chamada e descobre os ids relendo a
+    cotação. Idempotente: item que já tem id no razão não é relançado.
 
-    Casar pela ordem é o que o backend permite, e por isso a contagem tem que
-    bater: com uma diferença, todo passo seguinte — CATMAT, fontes, composição,
-    mediana — cairia no item errado, e a mediana errada voltaria calada para o
-    MCP aprovado. Igual cuidado com id ausente no meio de uma contagem certa.
+    `POST /v1/itens-cotacao/cotacao/{id}` responde só
+    `{"mensagemPesquisaCompras": ...}` — nenhum id, nenhuma ordem. Os ids vêm
+    de `GET /v1/itens-cotacao/cotacao/{id}`, e casam com o que foi enviado pela
+    tripla (descrição, CATMAT, quantidade), que é exatamente o que se mandou.
+    Casar errado aqui poria o CATMAT, as fontes e a mediana de um item na linha
+    de outro do MCP aprovado, então o que não reconcilia para o ciclo.
 
-    Os números enviados ficam marcados no razão ANTES do POST. Se a resposta
-    não permitir casar os ids, a marca sobrevive à queda e a execução seguinte
-    se recusa a reenviar: os itens provavelmente entraram, e a lista duplicada
-    numa cotação oficial é o pior resultado que este script pode produzir.
-    Recusa do próprio servidor (4xx — token vencido no meio, que é o caso
-    normal aqui) apaga a marca: aí nada entrou e reenviar é o certo.
+    Os números enviados e os ids que a cotação já tinha vão para o razão ANTES
+    do POST. Isso é o que faz a retomada conseguir responder se o envio entrou,
+    em vez de só se recusar a repeti-lo.
 
     O corpo de cada item já foi conferido contra o contrato em
     `corpos_dos_itens`, que nomeia o item de onde veio cada reclamação — aqui
     só existe o array, e conferir de novo daria um erro que ninguém sabe onde
     consertar.
     """
+    em_curso = razao.dados.get("envio_em_curso")
+    if em_curso:
+        _recuperar_envio(sessao, razao, itens, em_curso)
     pendentes = [i for i in sorted(itens, key=lambda i: i["num"])
                  if not razao.item(i["num"])["id_item"]]
     if not pendentes:
         return
-    em_curso = razao.dados.get("envio_em_curso")
-    if em_curso:
-        raise _sem_reenviar(razao, em_curso)
+    numeros = [i["num"] for i in pendentes]
     corpos = corpos_dos_itens(pendentes)
-    razao.dados["envio_em_curso"] = [i["num"] for i in pendentes]
+    id_cotacao = razao.dados["id_cotacao"]
+    razao.dados["ids_previos"] = [_id_da_resposta(i, "idItemCotacao")
+                                  for i in itens_lancados(sessao, id_cotacao)]
+    razao.dados["envio_em_curso"] = numeros
     razao.salvar()
-    r = sessao.post("/v1/itens-cotacao/cotacao/%s" % razao.dados["id_cotacao"], corpos)
+    r = sessao.post("/v1/itens-cotacao/cotacao/%s" % id_cotacao, corpos)
     if not _ok(r):
         if _recusou(r):
-            razao.dados["envio_em_curso"] = []
-            razao.salvar()
+            _limpar_marca(razao)
         raise _falhou("lançar itens", r)
-    devolvidos = r["corpo"] if isinstance(r["corpo"], list) else []
-    if len(devolvidos) != len(pendentes):
-        raise ErroDoCompras(
-            "o Compras.gov devolveu %d ids para %d itens enviados: sem contagem "
-            "igual não dá para casar id com item pela ordem — confira a cotação "
-            "na tela antes de continuar" % (len(devolvidos), len(pendentes)))
-    ids = [_id_da_resposta(d, "idItemCotacao") for d in devolvidos]
-    faltando = [item["num"] for item, id_item in zip(pendentes, ids) if not id_item]
-    if faltando:
-        raise ErroDoCompras(
-            "o Compras.gov devolveu resposta sem id para o(s) item(ns) %s: "
-            "confira a cotação na tela antes de continuar"
-            % ", ".join(str(n) for n in faltando))
-    for item, id_item in zip(pendentes, ids):
-        razao.marcar(item["num"], id_item=id_item, etapa="itens")
-    razao.dados["envio_em_curso"] = []
-    razao.salvar()
+    pares, problemas = conciliar_itens(numeros, corpos,
+                                       _itens_novos(sessao, razao, id_cotacao))
+    if problemas or len(pares) != len(numeros):
+        raise _nao_bateu(razao, numeros, problemas)
+    for num, id_item in pares.items():
+        razao.marcar(num, id_item=id_item, etapa="itens")
+    _limpar_marca(razao)

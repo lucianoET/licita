@@ -170,7 +170,8 @@ contra o relógio.
 ```
 POST   /v1/cotacoes                                       (sem corpo) -> cria a cotação
 PUT    /v1/cotacoes/{id}/informacoes-basicas              {titulo<=100, observacao<=500}
-POST   /v1/itens-cotacao/cotacao/{id}                     [NovoItemCotacaoCommand, ...]  <- ARRAY
+POST   /v1/itens-cotacao/cotacao/{id}                     [NovoItemCotacaoCommand, ...]  <- ARRAY, resposta SEM ids
+GET    /v1/itens-cotacao/cotacao/{id}                     página Spring -> é daqui que saem os idItemCotacao
 PUT    /v1/itens-cotacao/{idItem}/{codigoItemCatalogo}/{tipoItem}    troca o CATMAT do item
 PUT    /v1/itens-cotacao/{idItem}                         unidade de fornecimento / quantidade
 POST   /v1/itens-cotacao-fonte-compra/item-cotacao/{idItem}   FiltroPesquisaComprasDTO -> busca as compras
@@ -195,6 +196,33 @@ codigo (CATMAT/CATSER) · descricao<=1000 · tipo enum M|S · quantidade
 siglaUnidadeFornecimento<=7 · nomeUnidadeFornecimento<=20
 capacidadeUnidadeMedida · siglaUnidadeMedida<=7 · nomeUnidadeMedida<=20
 ```
+
+**O POST dos itens não devolve id nenhum.** A resposta 200 é
+`PesquisaComprasRepresentation`, e a única propriedade dela é
+`mensagemPesquisaCompras` (string). Não há array, não há `idItemCotacao`, não
+há ordem — nada que ligue o que foi enviado ao que foi criado. Quem precisa do
+id de cada item (e a etapa 3 inteira precisa: CATMAT, fontes, composição e
+mediana são todos por `idItem`) **relê a cotação** e reconcilia:
+
+```
+GET /v1/itens-cotacao/cotacao/{id}?page=&size=   -> PageItemCotacaoListaRepresentation
+  content[]: ItemCotacaoListaRepresentation
+    idItemCotacao · idCotacao · codigo · descricao · quantidade · tipo
+    unidadeFornecimentoComposta · media · mediana · fontesCotacao[] · atualizado
+    dataHoraAtualizacao
+  totalElements · totalPages · number · size · first · last · numberOfElements
+```
+
+A reconciliação usada por `pesquisa_compras.lancar_itens` casa pela tripla
+(`descricao`, `codigo`, `quantidade`) — os mesmos campos enviados —, agrupando
+as chaves repetidas, porque duas linhas do MCP podem ser idênticas. Contagem
+diferente em qualquer grupo é erro, não palpite: casar errado põe a mediana de
+um item na linha de outro no MCP aprovado. Como a resposta é paginada, a
+leitura segue `totalElements`/`totalPages` até o fim — parar na página 0 faria
+os itens das outras páginas parecerem não ter entrado, e o ciclo os reenviaria.
+E como a cotação pode não estar vazia quando o ciclo começa (o usuário as monta
+à mão), a leitura é feita também ANTES do POST: item que já estava lá não é
+deste ciclo e não pode ser reclamado.
 
 `NovaCotacaoManualCommand` — é por aqui que o **preço de internet do MCP**
 entra como fonte (IN 65/2021 art. 5º, IV — sítios eletrônicos especializados):
@@ -248,6 +276,12 @@ descricaoOutrosExclusaoCotacao<=50
    ("Minhas cotações" / "Da minha UASG" / "Compartilhadas"), senão HTTP 400.
 5. `GET /v1/cotacoes/{id}` não existe (405) — as informações da cotação vêm
    de `GET /v1/cotacoes/{id}/informacoes-basicas`.
+6. **Os ids dos itens vêm da leitura de volta, não do POST** (ver acima). O
+   lançamento é, portanto, `GET` (o que já havia) → `POST` (a lista) → `GET`
+   (o que passou a haver) → reconciliação. É também o que torna a retomada
+   capaz de responder se um envio interrompido entrou ou não, em vez de só se
+   recusar a repeti-lo: `pesquisa_compras` grava no livro-razão, antes do POST,
+   os números enviados e os ids que a cotação já tinha.
 
 ### Verificado em 2026-09-18 (cotação 1445924, UASG 744030, nº 346/2026, Rascunho)
 
@@ -262,6 +296,13 @@ descricaoOutrosExclusaoCotacao<=50
 | `GET /v1/tabelas/preferencias-usuario` | 200 |
 | `GET /v1/uasgs-compras` | 200 |
 | `GET /v1/cotacoes` sem filtro | 400 (mensagem explicando o filtro obrigatório) |
+
+Nenhuma escrita foi exercida nessa verificação: a tabela é só de GETs, contra
+uma cotação vazia. As formas de resposta das escritas descritas acima
+(`PesquisaComprasRepresentation` no POST dos itens, inclusive) vêm do contrato
+`/v3/api-docs`, não de chamada observada. **Confirmar na primeira escrita real**
+e atualizar esta seção: se o POST dos itens algum dia passar a devolver os ids,
+a leitura de volta continua correta, apenas deixa de ser obrigatória.
 
 ### Fontes de preço e o inciso da IN 65/2021
 

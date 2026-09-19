@@ -55,6 +55,7 @@ LINHA_CABECALHO = 1
 OVERPRICE_PADRAO = 30
 STATUS_PENDENTE = "PENDENTE"
 STATUS_ALVO_PESQUISA = "ALVO DA PESQUISA"
+STATUS_COTADO = "COTADO"
 
 
 def _cel(ws, linha, col, valor, negrito=False, fmt=None):
@@ -385,6 +386,53 @@ def alvo_pela_pesquisa(caminho, buscador=None, uf=None):
                  (item["obs"] + " | " if item["obs"] else "") + _obs_mediana(len(fontes)))
         else:
             _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
+    _salvar(wb, caminho)
+    return caminho
+
+
+def sincronizar_pesquisa(caminho, resultados):
+    """
+    A volta do ciclo: grava no MCP o CATMAT e a mediana da cotação oficial.
+
+    resultados: {num_do_item: {"catmat": str|None, "mediana": float|None,
+                               "obs": str|None}}
+
+    Item com mediana vira COTADO; sem mediana, PENDENTE. Sincronizar só parte
+    dos itens é o caso normal — o token do Compras.gov vence no meio. Item
+    ausente do dicionário fica exatamente como estava: apagá-lo ou carimbá-lo
+    PENDENTE barraria a aprovação de um item que ninguém chegou a pesquisar.
+
+    CATMAT vazio não apaga o que já está na planilha: o CATMAT é a classificação
+    do item no catálogo e segue valendo para o TR mesmo quando a rodada não
+    achou preço na faixa. Mediana ausente, ao contrário, é apagada — valor velho
+    ao lado de STATUS PENDENTE afirmaria aos autos um preço que a pesquisa
+    oficial não confirma.
+
+    A descrição NUNCA é tocada: o CATMAT da pesquisa não reescreve o texto do
+    usuário. Δ% continua fórmula viva — gravar o valor calculado congelaria a
+    planilha.
+    """
+    wb = load_workbook(caminho)
+    ws = wb["ITENS"]
+    por_num = {item["num"]: linha for linha, item in _linhas_de_itens(ws)}
+    desconhecidos = [n for n in resultados if n not in por_num]
+    if desconhecidos:
+        raise ValueError("MCP não tem o item %s: a cotação e a planilha "
+                         "divergiram" % ", ".join(str(n) for n in desconhecidos))
+    for num, r in resultados.items():
+        linha = por_num[num]
+        catmat = r.get("catmat")
+        if catmat:
+            _cel(ws, linha, IDX["catmat"], str(catmat))
+        mediana = r.get("mediana")
+        if mediana is None:
+            _apagar(ws, linha, IDX["mediana"])
+            _cel(ws, linha, IDX["status"], STATUS_PENDENTE)
+        else:
+            _cel(ws, linha, IDX["mediana"], round(float(mediana), 2), fmt=FMT_R)
+            _cel(ws, linha, IDX["status"], STATUS_COTADO)
+        if r.get("obs"):
+            _cel(ws, linha, IDX["obs"], r["obs"])
     _salvar(wb, caminho)
     return caminho
 

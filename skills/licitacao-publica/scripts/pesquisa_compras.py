@@ -21,6 +21,7 @@ Uso:
 Sem dependências externas além das já usadas pelo repo.
 """
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -185,3 +186,55 @@ class Razao:
                 "%s etapa desconhecida %r; as do ciclo são: %s"
                 % (onde, etapa, ", ".join(ETAPAS)))
         return ETAPAS.index(etapa)
+
+
+# ---------------------------------------------------------------- montagem
+
+MAX_DESCRICAO = 1000
+MAX_SIGLA_UN = 7
+MAX_NOME_UN = 20
+TIPO_MATERIAL = "M"
+
+
+def _corta(texto, limite):
+    return (texto or "")[:limite] or None
+
+
+def _inteiro_para_cima(valor):
+    """A API só aceita quantidade inteira; para baixo compraria menos que o pedido."""
+    return int(math.ceil(float(valor)))
+
+
+def corpo_do_item(item):
+    """
+    NovoItemCotacaoCommand a partir de uma linha do MCP.
+
+    A descrição é sempre a do usuário (DESCRIÇÃO (TR)); a do pedido só entra
+    se a do TR estiver vazia, e nesse caso o MCP não deveria ter sido aprovado.
+    A quantidade e a unidade são as otimizadas quando existem — o item foi
+    convertido para embalagem e a cotação tem que refletir isso.
+    """
+    descricao = item.get("desc_tr") or item.get("desc_pedido")
+    if not descricao:
+        raise ValueError("item %s sem descrição: não dá para cotar"
+                         % item.get("num"))
+    unidade = item.get("un_otm") or item.get("un") or "UN"
+    quantidade = item.get("qtd_otm") or item.get("qtd") or 1
+    catmat = item.get("catmat")
+    return {
+        "codigo": int(str(catmat).strip()) if str(catmat or "").strip() else None,
+        "descricao": _corta(descricao, MAX_DESCRICAO),
+        "tipo": TIPO_MATERIAL,
+        "quantidade": _inteiro_para_cima(quantidade),
+        "siglaUnidadeFornecimento": _corta(unidade, MAX_SIGLA_UN),
+        "nomeUnidadeFornecimento": _corta(unidade, MAX_NOME_UN),
+    }
+
+
+def corpos_dos_itens(itens):
+    """
+    A lista inteira do MCP, na ordem do número do item — o POST recebe um
+    array. Item que não monta derruba a lista toda antes de qualquer escrita:
+    meia cotação é pior que nenhuma.
+    """
+    return [corpo_do_item(i) for i in sorted(itens, key=lambda i: i["num"])]

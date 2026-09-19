@@ -30,6 +30,13 @@ class SessaoFalsa:
     O valor pode ser uma lista de respostas, servidas uma por chamada, na
     ordem — é como se escreve uma cotação que muda entre uma leitura e outra.
     Esgotada a lista, a última resposta se repete.
+
+    Rota que o teste não declarou é FALHA DO TESTE, e não 200 com corpo vazio.
+    O padrão permissivo foi o que escondeu o laço permanente do 404 no "Compor":
+    um teste que modelava o backend REFAZENDO a lista de fontes ainda assim
+    respondia 200 ao PUT de um id que ele mesmo tinha apagado, e o ciclo passava.
+    Dublê que responde "sim" a pergunta que ninguém programou não é dublê do
+    backend — é dublê do que se espera dele.
     """
 
     def __init__(self, respostas=None, segundos=600):
@@ -54,7 +61,10 @@ class SessaoFalsa:
         casam = [c for c in self.respostas
                  if (c in alvo if " " in c else c in caminho)]
         if not casam:
-            return {"status": 200, "corpo": {}, "erro": None}
+            raise AssertionError(
+                "rota não declarada por este teste: %s. Declare-a em "
+                "`respostas` com o que o backend responderia — o dublê não "
+                "inventa 200." % alvo)
         chave = max(casam, key=len)
         resposta = self.respostas[chave]
         if isinstance(resposta, list):
@@ -512,7 +522,34 @@ FILTRO = pc.filtro_da_busca()
 GET_FONTES = "GET /v1/itens-cotacao-fonte/item-cotacao/"
 POST_BUSCA = "POST /v1/itens-cotacao-fonte-compra/item-cotacao/"
 PUT_CATMAT = "PUT /v1/itens-cotacao/11/"
+PUT_CATMAT_2 = "PUT /v1/itens-cotacao/12/"
 PUT_COMPOR = "PUT /v1/itens-cotacao-fonte/"
+PUT_RECALCULO = "PUT /v1/itens-cotacao/recalculo/"
+
+# as escritas que não devolvem corpo: troca de CATMAT, toggle "Compor",
+# recálculo. O contrato não promete corpo nenhum nelas
+SEM_CORPO = {"status": 200, "corpo": None, "erro": None}
+
+# o POST da busca responde `PesquisaComprasRepresentation` — só uma mensagem.
+# Os preços vêm da leitura das fontes, não dele
+BUSCA_FEITA = {"status": 200,
+               "corpo": {"mensagemPesquisaCompras": "pesquisa aplicada"},
+               "erro": None}
+
+
+def _sessao_da_busca(respostas=None):
+    """
+    Sessão dos testes da busca e da composição.
+
+    Declara as escritas que esse caminho SEMPRE faz — a troca de CATMAT no item
+    11, o POST da busca e o toggle "Compor" —, porque não declará-las só
+    transformaria todo teste daqui em erro de rota não prevista. Quem quer outra
+    resposta para uma delas a redeclara: vence a chave mais longa, e
+    `PUT_CATMAT` é o prefixo de todas as trocas do item 11.
+    """
+    base = {PUT_CATMAT: SEM_CORPO, PUT_COMPOR: SEM_CORPO, POST_BUSCA: BUSCA_FEITA}
+    base.update(respostas or {})
+    return SessaoFalsa(base)
 
 
 def _linhas_fonte(*precos, inicio=900, compoe=True):
@@ -694,7 +731,7 @@ def test_aplicar_catmat_e_buscar_fontes_grava_o_escolhido(tmp_path):
     cria nem se exclui item para experimentar. O que ficou tem que ficar no
     razão — é ele que volta para a planilha.
     """
-    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(1.4, 1.6, 1.8))})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(_linhas_fonte(1.4, 1.6, 1.8))})
     razao = _razao_no_item(tmp_path)
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: [])
@@ -714,7 +751,7 @@ def test_fontes_trazem_o_estado_do_checkbox_compor(tmp_path):
     cada fonte — chamada à toa gasta a janela de 10 min do token.
     """
     linhas = _linhas_fonte(1.5) + _linhas_fonte(1.6, inicio=901, compoe=False)
-    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(linhas)})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(linhas)})
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
                                       _item_parafuso(), filtro=FILTRO, sugerir=lambda d: [])
     assert [f["compoe"] for f in fontes] == [True, False]
@@ -737,7 +774,7 @@ def test_fonte_sem_o_campo_compor_conta_como_ligada(tmp_path):
     linhas = [{"idItemCotacaoFonte": 900, "precoUnitario": 1.5},
               {"idItemCotacaoFonte": 901, "precoUnitario": 1.6,
                "compoeConsolidacao": None}]
-    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(linhas)})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(linhas)})
     fontes = pc.fontes_do_item(sessao, 11)
     assert [f["compoe"] for f in fontes] == [True, True]
     # e a consequência: compor sobre elas não gasta chamada nenhuma
@@ -752,7 +789,7 @@ def test_busca_de_fontes_segue_a_paginacao(tmp_path):
     sobre parte dos preços do item — e é essa mediana que vira preço de
     referência no MCP aprovado e nos documentos do processo.
     """
-    sessao = SessaoFalsa({GET_FONTES: [
+    sessao = _sessao_da_busca({GET_FONTES: [
         _pagina_fontes(_linhas_fonte(1.5), total=2, paginas=2),
         _pagina_fontes(_linhas_fonte(1.6, inicio=901), total=2, paginas=2)]})
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
@@ -767,7 +804,7 @@ def test_leitura_de_fontes_incompleta_e_erro(tmp_path):
     seguinte: compor sobre o que chegou é fabricar a mediana a partir de meia
     lista, e ela vira o preço de referência do processo.
     """
-    sessao = SessaoFalsa({GET_FONTES: [
+    sessao = _sessao_da_busca({GET_FONTES: [
         _pagina_fontes(_linhas_fonte(1.5, 1.6), total=9, paginas=5),
         _pagina_fontes([], total=9, paginas=5)]})
     with pytest.raises(pc.ErroDoCompras) as e:
@@ -781,10 +818,17 @@ def test_candidato_ruim_e_descartado_e_o_proximo_e_tentado(tmp_path):
     CATMAT que nomeia outro artigo traz o preço daquele artigo. Fica-se com o
     primeiro código cujos preços caem na faixa do alvo, e o item termina com
     ele — não com o que trouxe preço qualquer.
+
+    A segunda leitura NÃO traz a fonte 900: este cenário é o do backend que
+    refaz a lista ao trocar o CATMAT. Então o "Compor" sobre a 900 responde 404,
+    e não 200 — era esse 200 de mentira, vindo do padrão do dublê, que escondia
+    o laço permanente do item.
     """
-    sessao = SessaoFalsa({GET_FONTES: [
-        _pagina_fontes(_linhas_fonte(99.0)),
-        _pagina_fontes(_linhas_fonte(1.5, 1.6, inicio=950))]})
+    sessao = _sessao_da_busca({
+        GET_FONTES: [_pagina_fontes(_linhas_fonte(99.0)),
+                     _pagina_fontes(_linhas_fonte(1.5, 1.6, inicio=950))],
+        "PUT /v1/itens-cotacao-fonte/900": {"status": 404, "corpo": None,
+                                            "erro": "Not Found"}})
     razao = _razao_no_item(tmp_path)
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
@@ -807,7 +851,7 @@ def test_fontes_do_candidato_anterior_nao_entram_na_conta(tmp_path):
     """
     velhas = _linhas_fonte(99.0)
     novas = _linhas_fonte(1.5, 1.6, inicio=950)
-    sessao = SessaoFalsa({GET_FONTES: [_pagina_fontes(velhas),
+    sessao = _sessao_da_busca({GET_FONTES: [_pagina_fontes(velhas),
                                        _pagina_fontes(velhas + novas)]})
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
                                       _item_parafuso(), filtro=FILTRO,
@@ -831,7 +875,7 @@ def test_fonte_que_sumiu_do_backend_nao_trava_o_item(tmp_path):
     """
     velhas = _linhas_fonte(99.0)
     novas = _linhas_fonte(1.5, 1.6, inicio=950)
-    sessao = SessaoFalsa({GET_FONTES: [_pagina_fontes(velhas),
+    sessao = _sessao_da_busca({GET_FONTES: [_pagina_fontes(velhas),
                                        _pagina_fontes(novas)],
                           "PUT /v1/itens-cotacao-fonte/900":
                               {"status": 404, "corpo": None, "erro": "Not Found"}})
@@ -852,7 +896,7 @@ def test_fonte_que_sumiu_nao_esconde_recusa_de_verdade(tmp_path):
     """
     velhas = _linhas_fonte(99.0)
     novas = _linhas_fonte(1.5, 1.6, inicio=950)
-    sessao = SessaoFalsa({GET_FONTES: [_pagina_fontes(velhas),
+    sessao = _sessao_da_busca({GET_FONTES: [_pagina_fontes(velhas),
                                        _pagina_fontes(novas)],
                           "PUT /v1/itens-cotacao-fonte/900":
                               {"status": 401, "corpo": None, "erro": "Unauthorized"}})
@@ -870,7 +914,7 @@ def test_nenhum_candidato_serve_deixa_o_item_sem_catmat(tmp_path):
     que uma pessoa o resolva. E os preços que a busca trouxe saem da composição
     — deixá-los ligados poria no registro oficial a mediana de outro artigo.
     """
-    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(500.0))})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(_linhas_fonte(500.0))})
     razao = _razao_no_item(tmp_path)
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: [])
@@ -890,7 +934,7 @@ def test_fonte_que_ja_esta_fora_da_composicao_nao_custa_chamada(tmp_path):
     Mesmo cenário do teste acima — nenhum candidato serve, tudo sai da
     composição —, só que as fontes já chegam com "Compor" desmarcado.
     """
-    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(
         _linhas_fonte(500.0, 600.0, compoe=False))})
     razao = _razao_no_item(tmp_path)
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
@@ -911,7 +955,7 @@ def test_retomada_nao_herda_as_fontes_da_tentativa_anterior(tmp_path):
     é só nesse caso que se paga a leitura a mais para separar o que já estava lá.
     """
     velhas = _linhas_fonte(1.5)      # na faixa do alvo, mas não é desta busca
-    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(velhas)})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(velhas)})
     razao = _razao_no_item(tmp_path)
     razao.marcar(1, candidatos_testados=["150413"])
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
@@ -926,7 +970,7 @@ def test_item_sem_tentativa_anterior_nao_paga_leitura_a_mais(tmp_path):
     de trocar o CATMAT custaria uma chamada por item dentro de uma janela de
     10 min, para responder o que o razão já responde.
     """
-    sessao = SessaoFalsa({GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
     pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
                              filtro=FILTRO, sugerir=lambda d: [])
     assert len(_gets(sessao)) == 1
@@ -937,7 +981,7 @@ def test_catmat_desconhecido_e_so_o_candidato_descartado(tmp_path):
     404 é o backend dizendo que aquele código não serve para o item. É recusa do
     candidato, não do ciclo: passa-se ao próximo sem gastar a busca de compras.
     """
-    sessao = SessaoFalsa({"PUT /v1/itens-cotacao/11/150413/":
+    sessao = _sessao_da_busca({"PUT /v1/itens-cotacao/11/150413/":
                           {"status": 404, "corpo": None, "erro": "Not Found"},
                           GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
     razao = _razao_no_item(tmp_path)
@@ -956,7 +1000,7 @@ def test_erro_na_troca_de_catmat_para_o_ciclo(tmp_path):
     mentira que vai para o MCP aprovado como célula vazia, e que o --continuar
     nem tentaria de novo, porque a etapa estaria dada por cumprida.
     """
-    sessao = SessaoFalsa({PUT_CATMAT: {"status": 401, "corpo": None,
+    sessao = _sessao_da_busca({PUT_CATMAT: {"status": 401, "corpo": None,
                                        "erro": "Unauthorized"}})
     razao = _razao_no_item(tmp_path)
     with pytest.raises(pc.ErroDoCompras) as e:
@@ -975,7 +1019,7 @@ def test_falha_na_busca_de_compras_para_o_ciclo(tmp_path):
     A tentativa já está no disco quando isso acontece: o item continua pendente,
     e a próxima execução sabe que as fontes que estiverem lá podem ser desta.
     """
-    sessao = SessaoFalsa({POST_BUSCA: {"status": 500, "corpo": None,
+    sessao = _sessao_da_busca({POST_BUSCA: {"status": 500, "corpo": None,
                                        "erro": "Server Error"}})
     razao = _razao_no_item(tmp_path)
     with pytest.raises(pc.ErroDoCompras) as e:
@@ -993,7 +1037,7 @@ def test_busca_sem_id_do_item_nao_vai_para_a_rede(tmp_path):
     Sem idItemCotacao a troca de CATMAT iria para /v1/itens-cotacao/None: o
     ciclo escreveria em endereço nenhum e leria fontes de item nenhum.
     """
-    sessao = SessaoFalsa()
+    sessao = _sessao_da_busca()
     razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
     with pytest.raises(pc.ErroDoCompras):
         pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
@@ -1013,7 +1057,7 @@ def test_aplicar_composicao_desliga_so_as_fontes_de_fora(tmp_path):
     Tirar preço da composição é o checkbox "Compor", reversível — não a exclusão
     lógica, que exige motivo. Só sai o que a escolha deixou de fora.
     """
-    sessao = SessaoFalsa()
+    sessao = _sessao_da_busca()
     razao = _razao_no_item(tmp_path, etapa="manual")
     resultado = pc.aplicar_composicao(sessao, razao, 1, _fontes_da_composicao(),
                                       alvo=1.6)
@@ -1025,7 +1069,7 @@ def test_aplicar_composicao_desliga_so_as_fontes_de_fora(tmp_path):
 
 def test_aplicar_composicao_nao_mexe_no_que_ja_esta_certo(tmp_path):
     """Chamada à toa gasta a janela de 10 min do token."""
-    sessao = SessaoFalsa()
+    sessao = _sessao_da_busca()
     razao = _razao_no_item(tmp_path, etapa="manual")
     fontes = [{"id": 901, "preco": 1.5}, {"id": 902, "preco": 1.6},
               {"id": 903, "preco": 1.7}]
@@ -1039,7 +1083,7 @@ def test_aplicar_composicao_religa_fonte_que_ficou_de_fora(tmp_path):
     candidato. Se a escolhida continuar desligada, a mediana do sistema não é a
     que o razão grava — e é a do razão que vai para o MCP aprovado.
     """
-    sessao = SessaoFalsa()
+    sessao = _sessao_da_busca()
     razao = _razao_no_item(tmp_path, etapa="manual")
     fontes = [{"id": 901, "preco": 1.5, "compoe": False},
               {"id": 902, "preco": 1.6, "compoe": True},
@@ -1056,7 +1100,7 @@ def test_aplicar_composicao_guarda_o_delta_para_quem_revisa(tmp_path):
     `delta_pct`: ele tem que voltar na resposta e ficar no razão, senão o item
     passa calado e sua mediana entra no MCP aprovado como preço de referência.
     """
-    sessao = SessaoFalsa()
+    sessao = _sessao_da_busca()
     razao = _razao_no_item(tmp_path, etapa="manual")
     fontes = [{"id": 901, "preco": 1.0}, {"id": 902, "preco": 2.0},
               {"id": 903, "preco": 3.0}]
@@ -1072,7 +1116,7 @@ def test_sem_fontes_nao_ha_composicao_a_aplicar(tmp_path):
     Item sem fonte nenhuma não tem o que compor. Marcá-lo como composto o daria
     por resolvido, e o --continuar o pularia para sempre.
     """
-    sessao = SessaoFalsa()
+    sessao = _sessao_da_busca()
     razao = _razao_no_item(tmp_path, etapa="manual")
     assert pc.aplicar_composicao(sessao, razao, 1, [], alvo=1.6) is None
     assert sessao.chamadas == []
@@ -1085,7 +1129,7 @@ def test_falha_ao_desligar_fonte_para_o_ciclo(tmp_path):
     mediana gravada iria para o MCP aprovado como preço de referência de uma
     composição que ninguém aplicou.
     """
-    sessao = SessaoFalsa({PUT_COMPOR: {"status": 500, "corpo": None,
+    sessao = _sessao_da_busca({PUT_COMPOR: {"status": 500, "corpo": None,
                                        "erro": "Server Error"}})
     razao = _razao_no_item(tmp_path, etapa="manual")
     with pytest.raises(pc.ErroDoCompras) as e:
@@ -1191,6 +1235,13 @@ def _respostas_do_ciclo(so_o_item_2=False):
         GET_ITENS: [VAZIA, _pagina([PARAFUSO, PORCA])],
         GET_FONTES: fontes,
         POST_MANUAL: [_manual(951)] if so_o_item_2 else [_manual(950), _manual(951)],
+        # as escritas do item: troca de CATMAT (item 11 e item 12), toggle
+        # "Compor" e recálculo. Nenhuma devolve corpo
+        PUT_CATMAT: SEM_CORPO,
+        PUT_CATMAT_2: SEM_CORPO,
+        PUT_COMPOR: SEM_CORPO,
+        PUT_RECALCULO: SEM_CORPO,
+        POST_BUSCA: BUSCA_FEITA,
         # a mediana oficial de cada item, na resposta do PUT do método: é ela
         # que vai para a planilha, e aqui ela confere com a que o ciclo compôs
         "PUT /v1/itens-cotacao/11/metodo/": _item_do_backend(1.55, id_item=11),
@@ -1243,6 +1294,10 @@ def _sessao_de_um_item(linhas_de_fonte, mediana=1.0):
                                                 150413, 10)])],
         GET_FONTES: _pagina_fontes(linhas_de_fonte),
         POST_MANUAL: _manual(950),
+        PUT_CATMAT: SEM_CORPO,
+        PUT_COMPOR: SEM_CORPO,
+        PUT_RECALCULO: SEM_CORPO,
+        POST_BUSCA: BUSCA_FEITA,
         "PUT /v1/itens-cotacao/11/metodo/": _item_do_backend(mediana),
     })
 
@@ -1979,11 +2034,16 @@ def test_resposta_que_nao_e_pdf_nao_vira_arquivo(tmp_path):
     Um 200 com corpo vazio, JSON de erro ou zero byte gravado como .pdf vira um
     anexo que parece existir e não abre — pior que anexo nenhum, porque ninguém
     vai conferir de novo.
+
+    O 200 vazio era servido pelo padrão permissivo do dublê: o cenário do teste
+    vinha do dublê, e não do teste. Agora está escrito.
     """
     sessao = SessaoFalsa({"valorTotal": {"status": 200,
                                          "corpo": {"valorTotalCotacao": 10.0,
                                                    "possuiItemSemMetodo": False},
-                                         "erro": None}})
+                                         "erro": None},
+                          "relatorio/pdf": {"status": 200, "corpo": {},
+                                            "erro": None}})
     fecho = pc.fechar(sessao, 777, str(tmp_path / "MCP.xlsx"))
     assert fecho["pdf"] is None
     assert not (tmp_path / "MCP.cotacao.pdf").exists()
@@ -1995,8 +2055,11 @@ def test_valor_total_que_falha_nao_afirma_que_esta_tudo_certo(tmp_path):
     'não há' daria ao usuário permissão calada para concluir uma pesquisa oca:
     o desconhecido tem que aparecer como desconhecido.
     """
+    # o token vencido derruba as duas leituras do fecho, não só a primeira
     sessao = SessaoFalsa({"valorTotal": {"status": 401, "corpo": None,
-                                         "erro": "Unauthorized"}})
+                                         "erro": "Unauthorized"},
+                          "relatorio/pdf": {"status": 401, "corpo": None,
+                                            "erro": "Unauthorized"}})
     fecho = pc.fechar(sessao, 777, str(tmp_path / "MCP.xlsx"))
     assert fecho["sem_metodo"] is None
     assert fecho["valor_total"] is None

@@ -1420,7 +1420,7 @@ git commit -m "etapa 3: composição pelos extremos, com piso de 3 fontes"
 
 ### Task 5: Fonte manual — o preço de internet do MCP na cotação
 
-O preço de loja entra como fonte `S` (Sítios Eletrônicos Especializados, IN 65/2021 art. 5º III), com o link em `referencia`.
+O preço de loja entra como fonte `S` (Sítios Eletrônicos Especializados, IN SEGES/ME 65/2021 art. 5º III), com o link da loja em `referencia`: o inciso é como o sistema registra de onde veio o preço, e a referência é o que deixa um auditor conferi-lo. O preço lançado é o `preco_web`, nunca o `alvo` — o alvo é o preço web mais o overprice e vira o teto dos documentos do processo, e lançá-lo como cotação de mercado seria inventar preço. A quantidade e a descrição não são remontadas aqui: a fonte manual chama `_quantidade_a_cotar` e `_descricao_do_tr`, os mesmos ajudantes do corpo do item, porque as duas requisições descrevem a mesma linha do MCP no mesmo registro oficial — reimplementá-las faria a fonte aceitar a quantidade inventada e o texto de anúncio da requisição que o corpo do item já recusa, e a divergência só apareceria depois, no registro do governo. E `preco_web` zero, negativo ou não numérico para o item nomeando-o em vez de seguir para o sistema: o contrato aceita `0` e `-1,5` calado, e esse preço não ficaria só na fonte — ele entra na composição, puxa a mediana, e a mediana volta para o MCP aprovado na Task 6.
 
 **Files:**
 - Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
@@ -1428,7 +1428,7 @@ O preço de loja entra como fonte `S` (Sítios Eletrônicos Especializados, IN 6
 
 - [ ] **Step 1: Write the failing tests**
 
-Acrescente ao fim de `tests/test_pesquisa_montagem.py`:
+Acrescente `import datetime` ao topo de `tests/test_pesquisa_montagem.py` (a data de hoje é o valor esperado de um dos testes) e, ao fim do arquivo:
 
 ```python
 
@@ -1446,6 +1446,7 @@ def test_fonte_manual_entra_como_sitio_eletronico():
 
 
 def test_link_da_loja_vai_em_referencia():
+    """Sem o link no corpo, o preço deixa de ser conferível por quem audita."""
     corpo = pc.corpo_da_fonte_manual(_item())
     assert corpo["referencia"] == "https://loja.com/parafuso"
 
@@ -1467,6 +1468,7 @@ def test_item_sem_link_nao_vira_fonte_manual():
 
 
 def test_item_sem_preco_web_nao_vira_fonte_manual():
+    """Sem preço não há cotação a lançar: o contrato exige precoUnitario."""
     with pytest.raises(ValueError) as e:
         pc.corpo_da_fonte_manual(_item(preco_web=None, num=5))
     assert "item 5" in str(e.value)
@@ -1484,19 +1486,131 @@ def test_link_longo_e_cortado_em_500():
     assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
 
 
-def test_sem_data_web_usa_a_data_de_hoje():
-    corpo = pc.corpo_da_fonte_manual(_item(data_web=None), hoje="19/09/2026")
-    assert corpo["dataCotacao"] == "19/09/2026"
+def test_sem_data_web_usa_a_data_da_execucao():
+    """
+    A data é escolhida pelo chamador, não pelo relógio de dentro da função: é
+    o que deixa o ciclo repetir a mesma cotação com a mesma data. A data do
+    teste é propositalmente diferente da de hoje — com a de hoje, uma função
+    que ignorasse o parâmetro passaria igual.
+    """
+    corpo = pc.corpo_da_fonte_manual(_item(data_web=None), hoje="15/03/2026")
+    assert corpo["dataCotacao"] == "15/03/2026"
+
+
+def test_data_da_cotacao_e_a_da_coleta_do_preco():
+    """
+    Com data no MCP, é ela que vale: o preço foi coletado naquele dia, e datá-lo
+    de hoje diria à pesquisa oficial que a coleta é mais recente do que foi.
+    """
+    assert pc.corpo_da_fonte_manual(_item(), hoje="15/03/2026")["dataCotacao"] \
+        == "18/09/2026"
+
+
+def test_sem_data_nenhuma_cai_no_dia_de_hoje_e_passa_no_contrato():
+    """dataCotacao é obrigatória: deixá-la vazia reprovaria o corpo no contrato."""
+    corpo = pc.corpo_da_fonte_manual(_item(data_web=None))
+    assert corpo["dataCotacao"] == datetime.date.today().strftime("%d/%m/%Y")
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_item_sem_loja_ainda_passa_no_contrato():
+    """'marca' não é obrigatória; item sem loja não pode travar o lançamento."""
+    corpo = pc.corpo_da_fonte_manual(_item(loja=None))
+    assert corpo["marca"] is None
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
+
+
+def test_nome_da_fonte_nao_usa_o_texto_do_pedido():
+    """
+    Mesma regra de `corpo_do_item`: o texto do pedido é anúncio de loja, que
+    ninguém aprovou, e a fonte manual entra no mesmo registro oficial. Sem
+    DESCRIÇÃO (TR) o item para aqui, em vez de nomear a fonte com propaganda.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(desc_tr=None,
+                                       desc_pedido="PROMOÇÃO!! frete grátis",
+                                       num=3))
+    assert "item 3" in str(e.value)
+
+
+def test_quantidade_da_fonte_e_a_mesma_do_item():
+    """
+    A fonte é cotação DAQUELA quantidade; divergir do item faz o sistema
+    comparar preço de 3 caixas com preço de outra coisa.
+    """
+    assert pc.corpo_da_fonte_manual(_item())["quantidade"] == 3
+    assert pc.corpo_da_fonte_manual(
+        _item(qtd_otm=None))["quantidade"] == 250
+
+
+def test_fonte_manual_sem_quantidade_nenhuma_e_recusada():
+    """Quantidade inventada entraria calada no registro oficial (item 9)."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(qtd_otm=None, qtd=None, num=9))
+    assert "item 9" in str(e.value)
+
+
+def test_preco_web_zerado_ou_negativo_e_recusado_nomeando_o_item():
+    """
+    Preço 0 ou negativo é célula corrompida, e o contrato aceita os dois calado:
+    entrariam na composição e puxariam a mediana devolvida ao MCP.
+    """
+    for ruim in (0, -1.5, "0"):
+        with pytest.raises(ValueError) as e:
+            pc.corpo_da_fonte_manual(_item(preco_web=ruim, num=6))
+        assert "item 6" in str(e.value)
+
+
+def test_preco_web_nao_numerico_e_erro_nomeando_o_item():
+    """Célula com "sob consulta" ou "1,25": o erro nu do float() não diz a linha."""
+    with pytest.raises(ValueError) as e:
+        pc.corpo_da_fonte_manual(_item(preco_web="sob consulta", num=7))
+    assert "item 7" in str(e.value)
+    assert "sob consulta" in str(e.value)
+
+
+def test_data_web_so_com_espacos_cai_para_a_data_da_execucao():
+    """Célula com espaço em branco é célula vazia: data em branco na cotação."""
+    corpo = pc.corpo_da_fonte_manual(_item(data_web="  "), hoje="15/03/2026")
+    assert corpo["dataCotacao"] == "15/03/2026"
+
+
+def test_marca_longa_e_cortada_em_80():
+    """'marca' também tem limite no contrato, e o corpo inteiro é recusado se estourar."""
+    corpo = pc.corpo_da_fonte_manual(_item(loja="Ferragens " * 30))
+    assert len(corpo["marca"]) == 80
+    assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q -k fonte_manual`
-Expected: falhas com `has no attribute 'corpo_da_fonte_manual'`
+Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
+Expected: 20 falhas, todas com `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_da_fonte_manual'`. Os 27 testes da Task 3 continuam passando.
 
 - [ ] **Step 3: Write the implementation**
 
-Acrescente `import datetime` ao topo de `pesquisa_compras.py` e a função depois de `corpos_dos_itens`:
+Acrescente `import datetime` ao topo de `pesquisa_compras.py`.
+
+Extraia a regra da descrição de `corpo_do_item` para um ajudante — o bloco da Task 3 mostra a versão anterior, com a regra inline. Trocar aquelas quatro linhas por `descricao = _descricao_do_tr(item)` não muda comportamento nem mensagem de erro, e é o que permite a fonte manual aplicar a mesma regra sem copiá-la:
+
+```python
+def _descricao_do_tr(item):
+    """
+    A descrição aprovada pelo usuário, sem os espaços da célula.
+
+    Não existe reserva: a do pedido é rastro da requisição — texto de anúncio
+    de loja, que ninguém aprovou. Sem DESCRIÇÃO (TR) o item para aqui, nomeado,
+    em vez de levar esse texto para o registro oficial. Vale para o item da
+    cotação e para a fonte manual, que entram no mesmo lugar.
+    """
+    descricao = (item.get("desc_tr") or "").strip()
+    if not descricao:
+        raise ValueError("item %s sem descrição (TR): não dá para cotar"
+                         % item.get("num"))
+    return descricao
+```
+
+Depois, a seção da fonte manual, entre `corpos_dos_itens` e a composição:
 
 ```python
 MAX_NOME_FONTE = 150
@@ -1504,32 +1618,63 @@ MAX_MARCA = 80
 MAX_REFERENCIA = 500
 
 
+def _preco_web_do_item(item):
+    """
+    O preço de loja do MCP como número positivo.
+
+    Ausente, não numérico, zero ou negativo param o item nomeando-o. O contrato
+    aceita 0 e -1,5 calado, e esse preço não ficaria só na fonte: entra na
+    composição, puxa a mediana e a mediana volta para o MCP aprovado. O
+    ValueError nu do float() não diria qual linha da planilha consertar.
+    """
+    bruto = item.get("preco_web")
+    if bruto is None or str(bruto).strip() == "":
+        raise ValueError("item %s sem preço de loja: não há fonte manual a lançar"
+                         % item.get("num"))
+    try:
+        preco = float(bruto)
+    except (TypeError, ValueError):
+        raise ValueError("item %s com preço de loja inválido (%r): não dá para "
+                         "lançar a fonte" % (item.get("num"), bruto))
+    if preco <= 0:
+        raise ValueError("item %s com preço de loja %r: valor não positivo não é "
+                         "cotação" % (item.get("num"), bruto))
+    return preco
+
+
 def corpo_da_fonte_manual(item, hoje=None):
     """
     NovaCotacaoManualCommand com o preço de internet do MCP.
 
-    Entra como fonte 'S' — Sítios Eletrônicos Especializados, IN 65/2021
-    art. 5º III — com o link da loja em 'referencia'. É o que faz o MCP e a
-    cotação contarem a mesma história.
+    Entra como fonte 'S' — Sítios Eletrônicos Especializados, IN SEGES/ME
+    65/2021 art. 5º III — com o link da loja em 'referencia'. O inciso é como o
+    sistema registra de onde veio o preço, e a referência é o que deixa um
+    auditor conferi-lo: juntos, são o que faz o MCP e a cotação contarem a mesma
+    história. 'C' não serve de substituto: é a compra homologada que o próprio
+    Compras.gov insere.
 
-    O preço lançado é o PREÇO WEB, nunca o preço-alvo: o alvo é preço com
-    overprice, e lançá-lo como cotação seria inventar preço de mercado.
+    O preço lançado é o PREÇO WEB, nunca o preço-alvo: o alvo é o preço web mais
+    o overprice e vira o teto dos documentos do processo; lançá-lo como cotação
+    de mercado seria inventar preço.
+
+    `hoje` é a data da execução, usada só quando o MCP não trouxe a data da
+    coleta. A do MCP tem precedência: foi o dia em que aquele preço existiu, e
+    datar a fonte de hoje diria à pesquisa que a coleta é mais recente do que é.
     """
-    if item.get("preco_web") in (None, ""):
-        raise ValueError("item %s sem preço de loja: não há fonte manual a lançar"
-                         % item.get("num"))
+    preco = _preco_web_do_item(item)
     if not (item.get("link") or "").strip():
         raise ValueError("item %s sem link da loja: fonte sem referência não se "
                          "sustenta e o contrato a exige" % item.get("num"))
-    descricao = item.get("desc_tr") or item.get("desc_pedido") or ""
+    data = item.get("data_web")
+    data = data.strip() if isinstance(data, str) else data
     return {
-        "nome": _corta(descricao, MAX_NOME_FONTE),
+        "nome": _corta(_descricao_do_tr(item), MAX_NOME_FONTE),
         "marca": _corta(item.get("loja"), MAX_MARCA),
-        "quantidade": _inteiro_para_cima(item.get("qtd_otm") or item.get("qtd") or 1),
-        "precoUnitario": float(item["preco_web"]),
-        "dataCotacao": item.get("data_web") or hoje
-                       or datetime.date.today().strftime("%d/%m/%Y"),
-        "referencia": _corta(item.get("link"), MAX_REFERENCIA),
+        "quantidade": _quantidade_a_cotar(item),
+        "precoUnitario": preco,
+        "dataCotacao": (data or hoje
+                        or datetime.date.today().strftime("%d/%m/%Y")),
+        "referencia": _corta(item.get("link").strip(), MAX_REFERENCIA),
         "fonte": cs.FONTE_INTERNET,
     }
 ```
@@ -1537,11 +1682,33 @@ def corpo_da_fonte_manual(item, hoje=None):
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
-Expected: 23 passed
+Expected: 47 passed
+
+Depois, a suíte inteira a partir da raiz do repo: `python3 -m pytest -q` → 486 passed, 7 skipped.
 
 - [ ] **Step 5: Verify by mutation**
 
-Troque `float(item["preco_web"])` por `float(item["alvo"])` — `test_preco_e_o_preco_web_nao_o_alvo` tem que falhar. Troque `cs.FONTE_INTERNET` por `"C"` — `test_fonte_manual_entra_como_sitio_eletronico` e o teste do contrato têm que falhar. Desfaça.
+Uma de cada vez, desfazendo em seguida:
+
+| mutação | teste que tem que falhar |
+|---|---|
+| `"precoUnitario": preco` → `"precoUnitario": float(item["alvo"])` | `test_preco_e_o_preco_web_nao_o_alvo` |
+| `"fonte": cs.FONTE_INTERNET` → `"fonte": "C"` | `test_fonte_manual_entra_como_sitio_eletronico` |
+| em `_descricao_do_tr`, `item.get("desc_tr")` → `item.get("desc_tr") or item.get("desc_pedido")` | `test_nome_da_fonte_nao_usa_o_texto_do_pedido` **e** `test_sem_descricao_do_tr_o_pedido_nao_serve_de_reserva`, da Task 3 |
+| apagar `or hoje` de `dataCotacao` | `test_sem_data_web_usa_a_data_da_execucao` e `test_data_web_so_com_espacos_cai_para_a_data_da_execucao` |
+| `"dataCotacao": (data or hoje` → `"dataCotacao": (hoje or data` | `test_data_da_cotacao_e_a_da_coleta_do_preco` |
+| `_quantidade_a_cotar(item)` → `_inteiro_para_cima(item.get("qtd_otm") or item.get("qtd") or 1)` | `test_fonte_manual_sem_quantidade_nenhuma_e_recusada` |
+| `if preco <= 0:` → `if False:` | `test_preco_web_zerado_ou_negativo_e_recusado_nomeando_o_item` |
+| `if not (item.get("link") or "").strip():` → `if False:` | `test_item_sem_link_nao_vira_fonte_manual` |
+| `MAX_NOME_FONTE = 500`, `MAX_MARCA = 200`, `MAX_REFERENCIA = 1000` | `test_nome_longo_e_cortado_em_150`, `test_marca_longa_e_cortada_em_80` e `test_link_longo_e_cortado_em_500` |
+
+Trocar `cs.FONTE_INTERNET` por `"C"` **não** derruba `test_fonte_manual_e_corpo_valido_do_contrato`: `"C"` está no enum de `NovaCotacaoManualCommand` e `conferir_corpo` aprova calado. O contrato sabe quais letras existem, não qual delas é o inciso daquele preço — é exatamente por isso que o teste do inciso é separado, e não redundante com o do contrato. Quem enxugar a suíte apagando-o deixa a classificação da fonte sem guarda nenhuma, e um preço de sítio eletrônico lançado como compra homologada passa despercebido até a auditoria.
+
+O `hoje` dos testes é uma data propositalmente diferente da do dia (`15/03/2026`). Com a data de hoje na chamada, a mutação que apaga `or hoje` sobreviveria: `datetime.date.today()` devolveria justamente o valor esperado, e o teste passaria sem provar que o parâmetro é lido.
+
+A mutação do link precisa trocar também `item.get("link").strip()` por `(item.get("link") or "").strip()` na montagem do corpo; sem isso o teste falha por `AttributeError` em vez de falhar pelo motivo que ele nomeia, e a mutação não prova nada.
+
+A terceira mutação derruba um teste da Task 3 junto: é a prova de que o ajudante é realmente compartilhado, e não uma segunda cópia da mesma regra.
 
 - [ ] **Step 6: Commit**
 

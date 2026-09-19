@@ -623,7 +623,7 @@ git commit -m "etapa 3: livro-razão da cotação, que é o que torna o ciclo re
 - Modify: `skills/licitacao-publica/scripts/pesquisa_compras.py`
 - Test: `tests/test_pesquisa_montagem.py`
 
-A quantidade é recusada com o mesmo rigor da descrição — e por um motivo a mais: quantidade ausente, zerada ou negativa caindo num valor padrão entraria calada no registro oficial de pesquisa de preços, enquanto a descrição ausente ao menos estoura.
+Descrição e quantidade são recusadas com o mesmo rigor: a DESCRIÇÃO (TR) é a única que vai para a cotação — a do pedido é rastro da requisição e não serve de reserva —, e não existe quantidade padrão. Faltando qualquer uma das duas, ou vindo a quantidade zerada, negativa ou não numérica, o item para nomeando a linha do MCP, em vez de levar para um registro oficial de pesquisa de preços um texto ou um número que o usuário nunca aprovou.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -660,10 +660,29 @@ def test_item_vira_corpo_valido_do_contrato():
 
 
 def test_descricao_enviada_e_a_do_usuario_nao_a_do_pedido():
-    """O CATMAT da pesquisa nunca reescreve a descrição; o pedido é só rastro."""
+    """
+    Com as duas colunas preenchidas, vai a do TR — o pedido é só rastro.
+
+    Este teste sozinho não prova que o pedido nunca é enviado: ele só cobre o
+    caso em que a do TR existe. O caso que faltava está logo abaixo.
+    """
     corpo = pc.corpo_do_item(_item())
     assert corpo["descricao"].startswith("Parafuso sextavado M6")
     assert "anúncio" not in corpo["descricao"]
+
+
+def test_sem_descricao_do_tr_o_pedido_nao_serve_de_reserva():
+    """
+    O caso que os outros testes de descrição não cobrem: eles zeram as duas
+    colunas, e por isso passavam mesmo quando a do pedido era reserva. Sem
+    DESCRIÇÃO (TR), o texto do anúncio da loja é o que iria para a pesquisa de
+    preços oficial — texto que o usuário nunca aprovou. Tem que parar.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(desc_tr=None,
+                               desc_pedido="PROMOÇÃO!! parafuso 10un frete grátis",
+                               num=8))
+    assert "item 8" in str(e.value)
 
 
 def test_quantidade_e_unidade_sao_as_otimizadas():
@@ -762,12 +781,28 @@ def test_catmat_fracionado_e_erro_nomeando_o_item():
         pc.corpo_do_item(_item(catmat="150413.5", num=5))
     assert "item 5" in str(e.value)
     assert "150413.5" in str(e.value)
+
+
+def test_quantidade_nao_numerica_e_erro_nomeando_o_item_e_a_coluna():
+    """
+    Célula com "a definir", "250 UN" ou "1,5": o erro nu do float() não diz
+    qual linha nem qual coluna do MCP o operador tem que consertar.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(qtd_otm="a definir", num=6))
+    assert "item 6" in str(e.value)
+    assert "qtd_otm" in str(e.value)
+
+
+def test_quantidade_so_com_espacos_cai_para_a_do_pedido():
+    """Célula com espaço em branco é célula vazia, não quantidade inválida."""
+    assert pc.corpo_do_item(_item(qtd_otm="   "))["quantidade"] == 250
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
-Expected: 18 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_do_item'`
+Expected: 21 failures, `AttributeError: module 'pesquisa_compras' has no attribute 'corpo_do_item'`
 
 - [ ] **Step 3: Write the implementation**
 
@@ -795,20 +830,26 @@ def _quantidade_a_cotar(item):
     """
     Quantidade da cotação: a otimizada quando preenchida, senão a do pedido.
 
-    Não existe valor padrão. Quantidade inventada entra calada num registro
-    oficial de pesquisa de preços — falha pior que a descrição ausente, que ao
-    menos estoura —, então ausência, zero nas duas colunas e negativo são
-    recusados nomeando o item. Zero na coluna otimizada é célula não
-    preenchida e cai para a do pedido; negativo é dado corrompido em qualquer
-    uma das duas, e não cai para lugar nenhum: a unidade otimizada continuaria
-    valendo, e a cotação sairia com a quantidade do pedido na embalagem errada.
+    Não existe valor padrão: quantidade inventada entraria calada num registro
+    oficial de pesquisa de preços. Ausência nas duas colunas, zero nas duas,
+    negativo e valor não numérico são recusados nomeando o item e a coluna —
+    o erro nu do float() não diria qual linha do MCP consertar nem qual célula.
+    Zero na coluna otimizada é célula não preenchida e cai para a do pedido;
+    negativo é dado corrompido em qualquer uma das duas, e não cai para lugar
+    nenhum: a unidade otimizada continuaria valendo, e a cotação sairia com a
+    quantidade do pedido na embalagem errada.
     """
     escolhida = None
     for chave in ("qtd_otm", "qtd"):
         bruto = item.get(chave)
-        if bruto is None or bruto == "":
+        if bruto is None or str(bruto).strip() == "":
             continue
-        valor = float(bruto)
+        try:
+            valor = float(bruto)
+        except (TypeError, ValueError):
+            raise ValueError(
+                "item %s com quantidade inválida em %s (%r): não dá para cotar"
+                % (item.get("num"), chave, bruto))
         if valor < 0:
             raise ValueError(
                 "item %s com quantidade negativa em %s (%s): não dá para cotar"
@@ -848,14 +889,19 @@ def corpo_do_item(item):
     """
     NovoItemCotacaoCommand a partir de uma linha do MCP.
 
-    A descrição é sempre a do usuário (DESCRIÇÃO (TR)); a do pedido só entra
-    se a do TR estiver vazia, e nesse caso o MCP não deveria ter sido aprovado.
+    A descrição é a do usuário (DESCRIÇÃO (TR)) e só ela. A do pedido é rastro
+    da requisição — texto de anúncio de loja, que ninguém aprovou — e não serve
+    de reserva: sem DESCRIÇÃO (TR) o item para aqui, nomeado, em vez de levar
+    para um registro oficial um texto que o usuário nunca leu. O MCP aprovado
+    não chega nesse estado (a validação reprova e a assinatura protege a
+    coluna), mas esta função é pública e é o último ponto antes do POST.
+
     A quantidade e a unidade são as otimizadas quando existem — o item foi
     convertido para embalagem e a cotação tem que refletir isso.
     """
-    descricao = item.get("desc_tr") or item.get("desc_pedido")
+    descricao = item.get("desc_tr")
     if not descricao:
-        raise ValueError("item %s sem descrição: não dá para cotar"
+        raise ValueError("item %s sem descrição (TR): não dá para cotar"
                          % item.get("num"))
     unidade = item.get("un_otm") or item.get("un") or "UN"
     return {
@@ -880,7 +926,7 @@ def corpos_dos_itens(itens):
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `cd /home/luc/DEV_Licita && python3 -m pytest tests/test_pesquisa_montagem.py -q`
-Expected: 18 passed
+Expected: 21 passed
 
 - [ ] **Step 5: Verify by mutation**
 
@@ -888,11 +934,13 @@ Uma de cada vez, desfazendo em seguida:
 
 | mutação | teste que tem que falhar |
 |---|---|
-| `item.get("desc_tr") or item.get("desc_pedido")` → `item.get("desc_pedido") or item.get("desc_tr")` | `test_descricao_enviada_e_a_do_usuario_nao_a_do_pedido` |
+| `descricao = item.get("desc_tr")` → `item.get("desc_tr") or item.get("desc_pedido")` | `test_sem_descricao_do_tr_o_pedido_nao_serve_de_reserva` |
 | `math.ceil` → `math.floor` | `test_quantidade_fracionada_vira_inteiro_para_cima` |
 | o `raise` de quantidade ausente → `escolhida = 1` | `test_item_sem_quantidade_nenhuma_e_erro_nomeando_o_item` |
 | `if valor > 0 and escolhida is None` → `if escolhida is None` | `test_quantidade_otimizada_zerada_cai_para_a_do_pedido` |
 | `if valor < 0` → `if valor < -1000` | `test_quantidade_negativa_e_recusada_nomeando_o_item` |
+| o `try/except` do `float(bruto)` → `valor = float(bruto)` nu | `test_quantidade_nao_numerica_e_erro_nomeando_o_item_e_a_coluna` |
+| `str(bruto).strip() == ""` → `bruto == ""` | `test_quantidade_so_com_espacos_cai_para_a_do_pedido` |
 | `float(bruto)` → `float(int(bruto))` em `_catmat_inteiro` | `test_catmat_com_casa_decimal_da_planilha_vira_inteiro` |
 | `if numero is None or not numero.is_integer()` → `if numero is None` | `test_catmat_fracionado_e_erro_nomeando_o_item` |
 

@@ -210,20 +210,26 @@ def _quantidade_a_cotar(item):
     """
     Quantidade da cotação: a otimizada quando preenchida, senão a do pedido.
 
-    Não existe valor padrão. Quantidade inventada entra calada num registro
-    oficial de pesquisa de preços — falha pior que a descrição ausente, que ao
-    menos estoura —, então ausência, zero nas duas colunas e negativo são
-    recusados nomeando o item. Zero na coluna otimizada é célula não
-    preenchida e cai para a do pedido; negativo é dado corrompido em qualquer
-    uma das duas, e não cai para lugar nenhum: a unidade otimizada continuaria
-    valendo, e a cotação sairia com a quantidade do pedido na embalagem errada.
+    Não existe valor padrão: quantidade inventada entraria calada num registro
+    oficial de pesquisa de preços. Ausência nas duas colunas, zero nas duas,
+    negativo e valor não numérico são recusados nomeando o item e a coluna —
+    o erro nu do float() não diria qual linha do MCP consertar nem qual célula.
+    Zero na coluna otimizada é célula não preenchida e cai para a do pedido;
+    negativo é dado corrompido em qualquer uma das duas, e não cai para lugar
+    nenhum: a unidade otimizada continuaria valendo, e a cotação sairia com a
+    quantidade do pedido na embalagem errada.
     """
     escolhida = None
     for chave in ("qtd_otm", "qtd"):
         bruto = item.get(chave)
-        if bruto is None or bruto == "":
+        if bruto is None or str(bruto).strip() == "":
             continue
-        valor = float(bruto)
+        try:
+            valor = float(bruto)
+        except (TypeError, ValueError):
+            raise ValueError(
+                "item %s com quantidade inválida em %s (%r): não dá para cotar"
+                % (item.get("num"), chave, bruto))
         if valor < 0:
             raise ValueError(
                 "item %s com quantidade negativa em %s (%s): não dá para cotar"
@@ -263,14 +269,19 @@ def corpo_do_item(item):
     """
     NovoItemCotacaoCommand a partir de uma linha do MCP.
 
-    A descrição é sempre a do usuário (DESCRIÇÃO (TR)); a do pedido só entra
-    se a do TR estiver vazia, e nesse caso o MCP não deveria ter sido aprovado.
+    A descrição é a do usuário (DESCRIÇÃO (TR)) e só ela. A do pedido é rastro
+    da requisição — texto de anúncio de loja, que ninguém aprovou — e não serve
+    de reserva: sem DESCRIÇÃO (TR) o item para aqui, nomeado, em vez de levar
+    para um registro oficial um texto que o usuário nunca leu. O MCP aprovado
+    não chega nesse estado (a validação reprova e a assinatura protege a
+    coluna), mas esta função é pública e é o último ponto antes do POST.
+
     A quantidade e a unidade são as otimizadas quando existem — o item foi
     convertido para embalagem e a cotação tem que refletir isso.
     """
-    descricao = item.get("desc_tr") or item.get("desc_pedido")
+    descricao = item.get("desc_tr")
     if not descricao:
-        raise ValueError("item %s sem descrição: não dá para cotar"
+        raise ValueError("item %s sem descrição (TR): não dá para cotar"
                          % item.get("num"))
     unidade = item.get("un_otm") or item.get("un") or "UN"
     return {

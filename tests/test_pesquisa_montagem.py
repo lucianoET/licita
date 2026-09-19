@@ -28,10 +28,29 @@ def test_item_vira_corpo_valido_do_contrato():
 
 
 def test_descricao_enviada_e_a_do_usuario_nao_a_do_pedido():
-    """O CATMAT da pesquisa nunca reescreve a descrição; o pedido é só rastro."""
+    """
+    Com as duas colunas preenchidas, vai a do TR — o pedido é só rastro.
+
+    Este teste sozinho não prova que o pedido nunca é enviado: ele só cobre o
+    caso em que a do TR existe. O caso que faltava está logo abaixo.
+    """
     corpo = pc.corpo_do_item(_item())
     assert corpo["descricao"].startswith("Parafuso sextavado M6")
     assert "anúncio" not in corpo["descricao"]
+
+
+def test_sem_descricao_do_tr_o_pedido_nao_serve_de_reserva():
+    """
+    O caso que os outros testes de descrição não cobrem: eles zeram as duas
+    colunas, e por isso passavam mesmo quando a do pedido era reserva. Sem
+    DESCRIÇÃO (TR), o texto do anúncio da loja é o que iria para a pesquisa de
+    preços oficial — texto que o usuário nunca aprovou. Tem que parar.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(desc_tr=None,
+                               desc_pedido="PROMOÇÃO!! parafuso 10un frete grátis",
+                               num=8))
+    assert "item 8" in str(e.value)
 
 
 def test_quantidade_e_unidade_sao_as_otimizadas():
@@ -130,3 +149,19 @@ def test_catmat_fracionado_e_erro_nomeando_o_item():
         pc.corpo_do_item(_item(catmat="150413.5", num=5))
     assert "item 5" in str(e.value)
     assert "150413.5" in str(e.value)
+
+
+def test_quantidade_nao_numerica_e_erro_nomeando_o_item_e_a_coluna():
+    """
+    Célula com "a definir", "250 UN" ou "1,5": o erro nu do float() não diz
+    qual linha nem qual coluna do MCP o operador tem que consertar.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.corpo_do_item(_item(qtd_otm="a definir", num=6))
+    assert "item 6" in str(e.value)
+    assert "qtd_otm" in str(e.value)
+
+
+def test_quantidade_so_com_espacos_cai_para_a_do_pedido():
+    """Célula com espaço em branco é célula vazia, não quantidade inválida."""
+    assert pc.corpo_do_item(_item(qtd_otm="   "))["quantidade"] == 250

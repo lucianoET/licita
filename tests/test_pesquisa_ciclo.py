@@ -32,6 +32,7 @@ class SessaoFalsa:
 
     def __init__(self, respostas=None, segundos=600):
         self.chamadas = []
+        self.baixados = []
         self.respostas = respostas or {}
         self._servidas = {}
         self._segundos = segundos
@@ -68,6 +69,12 @@ class SessaoFalsa:
 
     def put(self, c, corpo, params=None):
         return self.pedir(c, "PUT", params=params, corpo=corpo)
+
+    def baixar(self, caminho, params=None):
+        # os params do download ficam à parte: `chamadas` só guarda o corpo, e
+        # `detalhado` é obrigatório no contrato do relatório em PDF
+        self.baixados.append((caminho, params))
+        return self.pedir(caminho, "GET", params=params)
 
     def compor_fonte(self, id_fonte, compor):
         return self.put("/v1/itens-cotacao-fonte/%s" % id_fonte, bool(compor))
@@ -1326,3 +1333,542 @@ def test_filtro_da_busca_chega_ao_post_de_cada_item(tmp_path, mcp_falso):
                    sugerir=_sugere)
     assert [c[2] for c in sessao.chamadas if "fonte-compra" in c[1]] == \
         [filtro, filtro]
+
+
+# ------------------------------------------------------------ CLI e relatório
+
+def _resumo(itens, id_cotacao=777, razao="/tmp/MCP.cotacao.json", parou_em=None):
+    return {"id_cotacao": id_cotacao, "itens": itens, "razao": razao,
+            "parou_em": parou_em}
+
+
+def _cotado(catmat="150413", mediana=1.6, delta_pct=-1.8, obs=None):
+    return {"catmat": catmat, "mediana": mediana, "delta_pct": delta_pct,
+            "obs": obs}
+
+
+def _sessao_falsa_no_lugar(monkeypatch, sessao):
+    """Põe um dublê no lugar do `Sessao.do_arquivo` — nenhum token é lido."""
+    monkeypatch.setattr(pc.cs.Sessao, "do_arquivo",
+                        classmethod(lambda cls, *a, **k: sessao))
+    return sessao
+
+
+def test_relatorio_mostra_item_mediana_e_delta():
+    """
+    O relatório por item é o que o usuário lê antes de concluir a cotação na
+    tela. Sem o número da cotação ele não a reencontra; sem a linha do item
+    pendente ele conclui uma pesquisa com buraco.
+    """
+    linhas = pc.relatorio({
+        "id_cotacao": 777,
+        "itens": {1: {"catmat": "150413", "mediana": 1.6, "obs": None},
+                  2: {"catmat": None, "mediana": None, "obs": "sem preço na faixa"}},
+        "razao": "/tmp/MCP.cotacao.json"})
+    texto = "\n".join(linhas)
+    assert "777" in texto
+    # a linha do item, e não o texto todo: "PENDENTE" também aparece no bloco
+    # do que precisa de gente, e procurá-lo solto deixaria passar uma tabela
+    # que grafa o item sem mediana com um traço qualquer
+    linha_1 = [l for l in linhas if l.startswith("1 ")]
+    linha_2 = [l for l in linhas if l.startswith("2 ")]
+    assert linha_1 and "150413" in linha_1[0] and "1.6" in linha_1[0]
+    assert linha_2 and "PENDENTE" in linha_2[0]
+    assert "sem preço na faixa" in linha_2[0]
+
+
+def test_relatorio_junta_num_bloco_os_itens_a_revisar():
+    """
+    Numa tabela de 80 linhas o olho não acha os 4 itens que precisam de gente.
+    O relatório termina nomeando-os: é a única parte que vira tarefa.
+    """
+    linhas = pc.relatorio(_resumo({
+        1: _cotado(),
+        2: _cotado(catmat=None, mediana=None, delta_pct=None,
+                   obs=pc.OBS_SEM_CATMAT),
+        3: _cotado(catmat="333333", mediana=4.2, delta_pct=-60.0,
+                   obs="mediana fora da tolerância do preço-alvo (-60.0%)"),
+        4: _cotado(mediana=2.0, delta_pct=3.0)}))
+    texto = "\n".join(linhas)
+    assert "A REVISAR" in texto
+    pendentes = [l for l in linhas if "sem mediana" in l]
+    fora = [l for l in linhas if "fora da tolerância" in l and "A REVISAR" not in l]
+    assert pendentes and pendentes[0].strip().endswith("2")
+    assert fora and fora[-1].strip().endswith("3")
+
+
+def test_relatorio_denuncia_o_delta_grande_mesmo_sem_observacao():
+    """
+    `aviso` só é preenchido quando a composição desce a 2 fontes. O item cujos
+    preços nunca chegaram perto do preço-alvo volta com a composição inteira,
+    SEM aviso — quem o denuncia é o Δ%. Um relatório que só olhasse a coluna de
+    observação deixaria esse item passar calado para dentro da pesquisa
+    oficial.
+    """
+    linhas = pc.relatorio(_resumo({1: {"catmat": "1", "mediana": 4.2,
+                                       "delta_pct": -60.0, "obs": None}}))
+    texto = "\n".join(linhas)
+    assert "A REVISAR" in texto
+    assert "-60.0" in texto
+
+
+def test_relatorio_sem_pendencia_diz_que_nao_ha_nada_a_revisar():
+    """
+    Avisar sempre é não avisar nunca: se o bloco "A REVISAR" aparecesse também
+    na execução limpa, o usuário pararia de lê-lo.
+    """
+    texto = "\n".join(pc.relatorio(_resumo({1: _cotado(), 2: _cotado(delta_pct=5.0)})))
+    assert "A REVISAR" not in texto
+    assert "nada a revisar" in texto
+
+
+# ------------------------------------------------------------------ fechamento
+
+def _sessao_do_fecho(total=1234.56, sem_metodo=False, pdf=b"%PDF-1.4 relatorio",
+                     status_pdf=200):
+    return SessaoFalsa({
+        "valorTotal": {"status": 200,
+                       "corpo": {"valorTotalCotacao": total,
+                                 "possuiItemSemMetodo": sem_metodo},
+                       "erro": None},
+        "relatorio/pdf": {"status": status_pdf,
+                          "corpo": pdf if status_pdf == 200 else None,
+                          "erro": None if status_pdf == 200 else "Server Error"},
+    })
+
+
+def test_fechar_le_o_valor_total_e_salva_o_pdf_ao_lado_do_mcp(tmp_path):
+    """
+    O fecho é o que o usuário anexa ao processo: o valor total confere o que
+    entrou e o PDF é a peça de comprovação da pesquisa. Salvo ao lado do MCP,
+    ele fica junto do mapa que o originou.
+    """
+    sessao = _sessao_do_fecho()
+    fecho = pc.fechar(sessao, 777, str(tmp_path / "MCP.xlsx"))
+    # a rota exata: o dublê casa por trecho, e "valorTotal" sozinho também
+    # casaria com um caminho de outro recurso
+    assert ("GET", "/v1/itens-cotacao/cotacao/777/valorTotal", None) \
+        in sessao.chamadas
+    assert fecho["valor_total"] == 1234.56
+    assert fecho["sem_metodo"] is False
+    pdf = tmp_path / "MCP.cotacao.pdf"
+    assert fecho["pdf"] == pdf
+    assert pdf.read_bytes() == b"%PDF-1.4 relatorio"
+
+
+def test_fechar_manda_o_detalhado_que_o_contrato_exige(tmp_path):
+    """
+    `detalhado` é `required: true` em GET /v1/cotacoes/{id}/relatorio/pdf — o
+    plano e a spec não o mencionam, e sem ele o backend responde 400. Detalhado
+    é o que traz as fontes por item, que é justamente o que se precisa
+    comprovar.
+    """
+    sessao = _sessao_do_fecho()
+    pc.fechar(sessao, 777, str(tmp_path / "MCP.xlsx"))
+    assert sessao.baixados == [("/v1/cotacoes/777/relatorio/pdf",
+                                {"detalhado": "true"})]
+
+
+def test_fechar_avisa_quando_ha_item_sem_metodo(tmp_path):
+    """
+    Item sem método de cálculo não entra no valor total. Concluir a pesquisa
+    nesse estado entrega ao processo um valor que não cobre a lista inteira —
+    é o defeito que o `possuiItemSemMetodo` existe para denunciar, e ele tem
+    que chegar ao bloco do que precisa de gente.
+    """
+    fecho = pc.fechar(_sessao_do_fecho(sem_metodo=True), 777,
+                      str(tmp_path / "MCP.xlsx"))
+    assert fecho["sem_metodo"] is True
+    texto = "\n".join(pc.relatorio(_resumo({1: _cotado()}), fecho))
+    assert "A REVISAR" in texto
+    assert "sem método" in texto
+
+
+def test_pdf_que_nao_veio_nao_derruba_o_fecho(tmp_path):
+    """
+    A cotação já está no sistema do governo quando o PDF é pedido. Derrubar a
+    execução por causa do anexo apagaria da tela o relatório por item — e o
+    PDF se rebaixa de novo a qualquer hora, o rascunho não.
+    """
+    fecho = pc.fechar(_sessao_do_fecho(status_pdf=500), 777,
+                      str(tmp_path / "MCP.xlsx"))
+    assert fecho["pdf"] is None
+    assert fecho["valor_total"] == 1234.56
+    assert not (tmp_path / "MCP.cotacao.pdf").exists()
+    assert any("PDF" in l for l in fecho["linhas"])
+
+
+def test_resposta_que_nao_e_pdf_nao_vira_arquivo(tmp_path):
+    """
+    Um 200 com corpo vazio, JSON de erro ou zero byte gravado como .pdf vira um
+    anexo que parece existir e não abre — pior que anexo nenhum, porque ninguém
+    vai conferir de novo.
+    """
+    sessao = SessaoFalsa({"valorTotal": {"status": 200,
+                                         "corpo": {"valorTotalCotacao": 10.0,
+                                                   "possuiItemSemMetodo": False},
+                                         "erro": None}})
+    fecho = pc.fechar(sessao, 777, str(tmp_path / "MCP.xlsx"))
+    assert fecho["pdf"] is None
+    assert not (tmp_path / "MCP.cotacao.pdf").exists()
+
+
+def test_valor_total_que_falha_nao_afirma_que_esta_tudo_certo(tmp_path):
+    """
+    Sem ler o valorTotal não se sabe se há item sem método. Tratar a falha como
+    'não há' daria ao usuário permissão calada para concluir uma pesquisa oca:
+    o desconhecido tem que aparecer como desconhecido.
+    """
+    sessao = SessaoFalsa({"valorTotal": {"status": 401, "corpo": None,
+                                         "erro": "Unauthorized"}})
+    fecho = pc.fechar(sessao, 777, str(tmp_path / "MCP.xlsx"))
+    assert fecho["sem_metodo"] is None
+    assert fecho["valor_total"] is None
+    texto = "\n".join(pc.relatorio(_resumo({1: _cotado()}), fecho))
+    assert "A REVISAR" in texto
+    assert "valor total" in texto
+
+
+# ------------------------------------------------------------------- a CLI
+
+def test_cli_sem_sessao_orienta_a_captura(tmp_path, monkeypatch, capsys):
+    """
+    O token vive 600 s e não há rota de renovação: o usuário bate nesta parede
+    em toda sessão de trabalho. A saída tem que dizer o comando, não o nome da
+    exceção.
+    """
+    def sem_sessao(*a, **k):
+        raise pc.cs.SemSessao("nenhum token guardado")
+
+    monkeypatch.setattr(pc.cs.Sessao, "do_arquivo", classmethod(sem_sessao))
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--criar"])
+    assert codigo == 1
+    assert "--capturar" in capsys.readouterr().err
+
+
+def test_cli_token_vencido_tambem_orienta_a_captura(tmp_path, monkeypatch, capsys):
+    """
+    Token guardado mas vencido é outra exceção e o mesmo conserto. Tratar só a
+    ausência deixaria o caso mais comum — o token de ontem — sair como
+    traceback.
+    """
+    def vencido(*a, **k):
+        raise pc.cs.SessaoExpirada("token vencido ha 120 s")
+
+    monkeypatch.setattr(pc.cs.Sessao, "do_arquivo", classmethod(vencido))
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--criar"])
+    assert codigo == 1
+    assert "--capturar" in capsys.readouterr().err
+
+
+def test_cli_status_le_o_razao_sem_tocar_na_rede(tmp_path, capsys):
+    """
+    --status é o comando de quem acabou de ver o token vencer: ele tem que
+    responder sem token e sem rede nenhuma.
+    """
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    razao.marcar(1, id_item=11, etapa="pronto", mediana=1.6, catmat="150413")
+    razao.salvar()
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"])
+    saida = capsys.readouterr().out
+    assert codigo == 0
+    assert "777" in saida and "pronto" in saida
+
+
+def test_cli_status_sem_razao_diz_que_nao_comecou(tmp_path, capsys):
+    """
+    Sem razão não há cotação deste MCP. Dizê-lo é o que impede o usuário de
+    procurar no Compras.gov um número que não existe.
+    """
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"])
+    assert codigo == 1
+    assert "não começou" in capsys.readouterr().out
+
+
+def test_cli_status_nao_mexe_no_razao_nem_pede_token(tmp_path, monkeypatch, capsys):
+    """
+    `Razao.item()` cria a entrada ao ser lido. Um --status que passasse por ele
+    e salvasse deixaria no razão itens fantasmas, que o --continuar seguinte
+    trataria como trabalho pendente de verdade — chamadas de escrita no sistema
+    do governo por itens que ninguém pediu.
+    """
+    def sem_rede(*a, **k):
+        raise AssertionError("--status não pode pedir sessão")
+
+    monkeypatch.setattr(pc.cs.Sessao, "do_arquivo", classmethod(sem_rede))
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    razao.marcar(1, id_item=11, etapa="pronto", mediana=1.6, catmat="150413")
+    razao.salvar()
+    antes = razao.caminho.read_bytes()
+    assert pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"]) == 0
+    assert razao.caminho.read_bytes() == antes
+
+
+def test_cli_status_diz_quantos_itens_faltam(tmp_path, capsys):
+    """
+    A pergunta do --status é "quanto falta". Uma lista de etapas sem a conta
+    obriga o usuário a somá-la à mão num razão de 80 itens.
+    """
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    razao.marcar(1, id_item=11, etapa="pronto", mediana=1.6, catmat="150413")
+    razao.marcar(2, id_item=12, etapa="itens")
+    razao.marcar(3, id_item=13, etapa="fontes")
+    razao.salvar()
+    assert pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"]) == 0
+    saida = capsys.readouterr().out
+    assert "2" in saida and "--continuar" in saida
+
+
+def test_cli_status_com_razao_ilegivel_nao_sai_como_traceback(tmp_path, capsys):
+    """
+    --status é o que se roda quando algo deu errado; um razão corrompido ali
+    não pode virar traceback. E o recado não é "apague e recomece": sem o
+    id_cotacao o --continuar abre outra cotação e relança todos os itens no
+    registro do governo.
+    """
+    pc.caminho_do_razao(tmp_path / "MCP.xlsx").write_text("{lixo",
+                                                          encoding="utf-8")
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"])
+    saida = capsys.readouterr().out
+    assert codigo == 1
+    assert "à mão" in saida and "Traceback" not in saida
+
+
+def test_cli_completo_relata_fecha_e_deixa_o_concluir_com_o_usuario(
+        tmp_path, monkeypatch, capsys):
+    """
+    A execução feliz: tabela por item, valor total, PDF — e a frase que diz que
+    concluir a cotação é ato do usuário, na tela. O script para no rascunho
+    pronto; concluir por conta própria assinaria uma pesquisa que ninguém
+    revisou.
+    """
+    arquivo = tmp_path / "MCP.xlsx"
+    resumo = _resumo({1: _cotado(), 2: _cotado(catmat="222222", mediana=0.95,
+                                               delta_pct=-8.7)},
+                     razao=str(pc.caminho_do_razao(arquivo)))
+    monkeypatch.setattr(pc, "rodar_ciclo", lambda *a, **k: resumo)
+    _sessao_falsa_no_lugar(monkeypatch, _sessao_do_fecho())
+    codigo = pc.main(["--arquivo", str(arquivo), "--criar"])
+    saida = capsys.readouterr().out
+    assert codigo == 0
+    assert "777" in saida and "150413" in saida
+    assert "1234.56" in saida or "1.234,56" in saida
+    assert (tmp_path / "MCP.cotacao.pdf").exists()
+    assert "conclua" in saida.lower()
+
+
+def test_cli_interrompido_relata_o_parcial_e_manda_capturar(
+        tmp_path, monkeypatch, capsys):
+    """
+    A interrupção é o caso normal, não a exceção: 600 s de token. O resumo vem
+    dentro do SessaoAcabando justamente para ser relatado — descartá-lo faria o
+    usuário recapturar o token sem saber o que entrou nem o que ficou pendente.
+    E não se fecha a cotação com o token no fim: seriam duas chamadas para
+    tomar 401.
+    """
+    arquivo = tmp_path / "MCP.xlsx"
+    resumo = _resumo({1: _cotado(),
+                      2: _cotado(catmat=None, mediana=None, delta_pct=None,
+                                 obs=pc.OBS_SEM_CATMAT)},
+                     razao=str(pc.caminho_do_razao(arquivo)), parou_em=2)
+
+    def para(*a, **k):
+        raise pc.SessaoAcabando(
+            "o token não dura mais um item: o ciclo parou antes do item 2. "
+            "Rode compras_sessao.py --capturar e depois --continuar", resumo)
+
+    monkeypatch.setattr(pc, "rodar_ciclo", para)
+    sessao = _sessao_falsa_no_lugar(monkeypatch, _sessao_do_fecho())
+    codigo = pc.main(["--arquivo", str(arquivo), "--criar"])
+    saida, erro = capsys.readouterr()
+    assert codigo == 1
+    assert "150413" in saida and "PENDENTE" in saida
+    assert "--continuar" in erro
+    assert sessao.chamadas == []
+
+
+def test_cli_lista_todos_os_itens_que_nao_montam(tmp_path, monkeypatch, capsys):
+    """
+    `corpos_dos_itens` para no PRIMEIRO item ruim e o nomeia pelo número do
+    item. Num MCP de 80 linhas com 8 defeitos são 8 execuções — e cada uma
+    custa uma captura de token de 600 s — para descobrir o que já estava todo
+    na planilha. A CLI relê o MCP e lista todos de uma vez, pela LINHA, que é o
+    que o usuário procura no Excel.
+    """
+    itens = [
+        {"num": 1, "linha": 8, "desc_tr": "Parafuso sextavado M6", "un": "UN",
+         "qtd": 10, "un_otm": None, "qtd_otm": None, "catmat": "150413"},
+        {"num": 2, "linha": 9, "desc_tr": "", "un": "UN", "qtd": 5,
+         "un_otm": None, "qtd_otm": None, "catmat": None},
+        {"num": 3, "linha": 10, "desc_tr": "Porca sextavada M6", "un": "UN",
+         "qtd": None, "un_otm": None, "qtd_otm": None, "catmat": None},
+    ]
+    monkeypatch.setattr(pc, "mp", McpFalso(itens=itens))
+
+    def ruim(*a, **k):
+        raise ValueError("item 2 sem descrição (TR): não dá para cotar")
+
+    monkeypatch.setattr(pc, "rodar_ciclo", ruim)
+    _sessao_falsa_no_lugar(monkeypatch, SessaoFalsa())
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--criar"])
+    erro = capsys.readouterr().err
+    assert codigo == 1
+    assert "linha 9" in erro and "linha 10" in erro
+    assert "linha 8" not in erro
+
+
+def test_cli_continuar_sem_razao_nao_abre_cotacao_nova(tmp_path, monkeypatch,
+                                                       capsys):
+    """
+    --continuar é retomar. Sem razão não há o que retomar, e seguir em frente
+    abriria uma cotação NOVA na conta do usuário — o contrário do que ele
+    pediu, num registro oficial que este script não desfaz.
+    """
+    def nao(*a, **k):
+        raise AssertionError("o ciclo não pode rodar sem razão no --continuar")
+
+    monkeypatch.setattr(pc, "rodar_ciclo", nao)
+    _sessao_falsa_no_lugar(monkeypatch, SessaoFalsa())
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--continuar"])
+    assert codigo == 1
+    assert "--criar" in capsys.readouterr().err
+
+
+def test_cli_criar_sobre_razao_existente_avisa_que_esta_retomando(
+        tmp_path, monkeypatch, capsys):
+    """
+    --criar sobre cotação já começada não abre outra (o razão a torna
+    idempotente), mas o usuário precisa saber disso: quem digita --criar espera
+    começar do zero, e calar deixaria-o achando que o número na tela é de uma
+    cotação nova.
+    """
+    arquivo = tmp_path / "MCP.xlsx"
+    razao = pc.Razao.abrir(arquivo, "a")
+    razao.dados["id_cotacao"] = 777
+    razao.salvar()
+    monkeypatch.setattr(pc, "rodar_ciclo",
+                        lambda *a, **k: _resumo({1: _cotado()},
+                                                razao=str(razao.caminho)))
+    _sessao_falsa_no_lugar(monkeypatch, _sessao_do_fecho())
+    assert pc.main(["--arquivo", str(arquivo), "--criar"]) == 0
+    assert "retomando" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("erro, trecho", [
+    (lambda: pc.McpNaoAprovado("o MCP não está em condição de virar cotação: "
+                               "falta aprovação"), "falta aprovação"),
+    (lambda: pc.McpAlterado("o MCP mudou depois que a cotação começou"),
+     "o MCP mudou"),
+    (lambda: pc.ErroDoCompras("lançar itens: HTTP 500 Server Error"), "HTTP 500"),
+])
+def test_cli_erro_do_ciclo_sai_com_recado_e_sem_traceback(
+        tmp_path, monkeypatch, capsys, erro, trecho):
+    """
+    Toda parada do ciclo tem que virar texto em português e código 1. Exceção
+    que escapa sai como traceback: o usuário não sabe se a cotação entrou, e o
+    reflexo de rodar de novo é o que duplica item no registro do governo.
+    """
+    def levanta(*a, **k):
+        raise erro()
+
+    monkeypatch.setattr(pc, "rodar_ciclo", levanta)
+    _sessao_falsa_no_lugar(monkeypatch, SessaoFalsa())
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--criar"])
+    saida = capsys.readouterr()
+    assert codigo == 1
+    assert trecho in saida.err
+    assert "Traceback" not in saida.err
+
+
+@pytest.mark.parametrize("erro", [
+    lambda: pc.RazaoIlegivel(pc._recado_ilegivel("/tmp/MCP.cotacao.json",
+                                                 "não é JSON válido")),
+    lambda: pc.EtapaDesconhecida("o item 3 do razão está na etapa desconhecida "
+                                 "'meio'"),
+])
+def test_cli_razao_quebrado_manda_recuperar_a_mao(tmp_path, monkeypatch, capsys,
+                                                  erro):
+    """
+    Razão ilegível ou de outra versão não se conserta apagando: sem ele o
+    --continuar perde o id_cotacao, abre outra cotação e relança todos os itens
+    no registro do governo. A saída tem que mandar recuperar pelo número da
+    cotação, à mão.
+    """
+    def levanta(*a, **k):
+        raise erro()
+
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    razao.salvar()
+    monkeypatch.setattr(pc, "rodar_ciclo", levanta)
+    _sessao_falsa_no_lugar(monkeypatch, SessaoFalsa())
+    codigo = pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--continuar"])
+    erro_texto = capsys.readouterr().err
+    assert codigo == 1
+    assert "à mão" in erro_texto and "Traceback" not in erro_texto
+
+
+def test_cli_status_aponta_o_item_a_revisar_dias_depois(tmp_path, capsys):
+    """
+    Quando o usuário volta, o relatório da execução que cotou já rolou para
+    fora do terminal; o --status é o que ele tem. Um item PRONTO com Δ% de -60%
+    tem que aparecer ali como tarefa, e não só como número numa coluna de 80
+    linhas. Item ainda em andamento fica de fora: nele, falta de mediana é
+    trabalho pendente, não defeito.
+    """
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 777
+    razao.marcar(1, id_item=11, etapa="pronto", catmat="150413", mediana=1.6,
+                 delta_pct=-1.8)
+    razao.marcar(2, id_item=12, etapa="pronto", catmat="333333", mediana=4.2,
+                 delta_pct=-60.0)
+    razao.marcar(3, id_item=13, etapa="fontes", catmat="204561")
+    razao.salvar()
+    assert pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"]) == 0
+    saida = capsys.readouterr().out
+    revisar = [l for l in saida.splitlines() if "fora da tolerância" in l]
+    assert revisar and revisar[-1].strip().endswith("2")
+    assert "sem mediana" not in saida
+
+
+def test_relatorio_de_execucao_interrompida_se_declara_parcial():
+    """
+    A mesma tabela sai na execução completa e na interrompida. Sem marca de
+    parcial, um relatório redirigido para arquivo afirma sobre a cotação
+    inteira o que vale só para o pedaço cotado — e a cotação segue no
+    Compras.gov com itens que nunca foram tocados.
+    """
+    parcial = "\n".join(pc.relatorio(_resumo({1: _cotado()}, parou_em=5)))
+    completa = "\n".join(pc.relatorio(_resumo({1: _cotado()})))
+    assert "PARCIAL" in parcial and "item 5" in parcial
+    assert "PARCIAL" not in completa
+
+
+def test_relatorio_sem_item_nenhum_nao_diz_que_esta_tudo_certo():
+    """
+    "nada a revisar" sobre uma lista vazia é falso sossego: não há item bom, há
+    ausência de item — e a cotação, essa, existe no Compras.gov.
+    """
+    texto = "\n".join(pc.relatorio(_resumo({})))
+    assert "nada a revisar" not in texto
+    assert "item nenhum" in texto
+
+
+def test_itens_impedidos_tambem_confere_o_contrato(tmp_path, monkeypatch):
+    """
+    `corpos_dos_itens` reprova pelo contrato além de pela montagem, e a lista
+    que a CLI mostra tem que cobrir os dois motivos: um item barrado só pelo
+    contrato ficaria fora dela, e o usuário consertaria a planilha inteira sem
+    entender por que o ciclo continua parando nele.
+    """
+    monkeypatch.setattr(pc, "mp", McpFalso(itens=[
+        {"num": 1, "linha": 8, "desc_tr": "Parafuso sextavado M6", "un": "UN",
+         "qtd": 10, "un_otm": None, "qtd_otm": None, "catmat": "150413"}]))
+    monkeypatch.setattr(pc.cs, "conferir_corpo",
+                        lambda schema, corpo: ["campo 'codigo' fora do contrato"])
+    problemas = pc.itens_impedidos(str(tmp_path / "MCP.xlsx"))
+    assert len(problemas) == 1
+    assert "linha 8" in problemas[0] and "fora do contrato" in problemas[0]

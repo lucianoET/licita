@@ -1375,3 +1375,397 @@ def rodar_ciclo(sessao, caminho_mcp, filtro=None, sugerir=None):
             "compras_sessao.py --capturar e depois --continuar"
             % (parou_em, razao.caminho), resumo)
     return resumo
+
+
+# ---------------------------------------------------------------- fechamento
+
+PDF_DETALHADO = "true"   # `detalhado` é required no contrato; é ele que traz
+                         # as fontes item a item, que é o que se comprova
+
+
+def caminho_do_pdf(caminho_mcp):
+    """`<mcp sem extensão>.cotacao.pdf`, ao lado da planilha e do razão."""
+    p = Path(caminho_mcp)
+    return p.with_name(p.stem + ".cotacao.pdf")
+
+
+def _reais(valor):
+    """1234.5 -> '1.234,50'. Grafia brasileira, que é a da tela do Compras.gov."""
+    return "{:,.2f}".format(valor).translate(str.maketrans({",": ".", ".": ","}))
+
+
+def _linha_valor(valor):
+    return "valor total da cotação: R$ %s" % _reais(valor)
+
+
+def fechar(sessao, id_cotacao, caminho_mcp):
+    """
+    O fim do ciclo: valor total da cotação e relatório em PDF ao lado do MCP.
+
+    `GET /v1/itens-cotacao/cotacao/{id}/valorTotal` devolve
+    `ValorTotalRepresentation` — `valorTotalCotacao` e `possuiItemSemMetodo`.
+    A segunda é a que importa: item sem método de cálculo NÃO entra no valor
+    total, e concluir a pesquisa nesse estado entrega ao processo um valor que
+    não cobre a lista inteira. É o caso do item que terminou sem CATMAT, que
+    este ciclo deixa de propósito para uma pessoa resolver.
+
+    `GET /v1/cotacoes/{id}/relatorio/pdf` exige o parâmetro `detalhado`
+    (`required: true` no contrato — a spec e o plano o omitem). O corpo vem em
+    application/pdf, então a chamada é `Sessao.baixar`: `Sessao.pedir`
+    decodifica como texto e devolveria um arquivo que não abre.
+
+    Nada aqui levanta. Quando esta função roda, a cotação já está montada no
+    sistema do governo: derrubar a execução por causa de um GET apagaria da
+    tela o relatório por item, que é o que o usuário precisa ler. O que não deu
+    para saber sai dito como não sabido — `sem_metodo` volta None, e não False,
+    porque "não li" não é "não há".
+
+    Devolve {"linhas", "valor_total", "sem_metodo", "pdf"}.
+    """
+    linhas, valor, sem_metodo = [], None, None
+    r = sessao.get("/v1/itens-cotacao/cotacao/%s/valorTotal" % id_cotacao)
+    corpo = r["corpo"] if isinstance(r.get("corpo"), dict) else {}
+    if _ok(r) and isinstance(corpo.get("valorTotalCotacao"), (int, float)):
+        valor = float(corpo["valorTotalCotacao"])
+        sem_metodo = bool(corpo.get("possuiItemSemMetodo"))
+        linhas.append(_linha_valor(valor))
+    else:
+        linhas.append("não deu para ler o valor total da cotação (HTTP %s %s)"
+                      % (r.get("status"), r.get("erro") or ""))
+
+    destino = caminho_do_pdf(caminho_mcp)
+    pdf = None
+    r = sessao.baixar("/v1/cotacoes/%s/relatorio/pdf" % id_cotacao,
+                      {"detalhado": PDF_DETALHADO})
+    if _ok(r) and isinstance(r.get("corpo"), bytes) and r["corpo"]:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(r["corpo"])
+        pdf = destino
+        linhas.append("relatório em PDF: %s" % destino)
+    else:
+        linhas.append("o relatório em PDF não veio (HTTP %s %s); baixe-o na tela "
+                      "do Compras.gov — a cotação em si está montada"
+                      % (r.get("status"), r.get("erro") or ""))
+    return {"linhas": linhas, "valor_total": valor, "sem_metodo": sem_metodo,
+            "pdf": pdf}
+
+
+# ---------------------------------------------------------------- relatório
+
+def _ordem(num):
+    """
+    Ordena por número de item, com o não numérico no fim.
+
+    `sorted` cru quebra com `int` e `str` misturados, e o relatório é a última
+    coisa que pode derrubar a execução: a cotação já está no sistema.
+    """
+    try:
+        return (0, float(num), "")
+    except (TypeError, ValueError):
+        return (1, 0.0, str(num))
+
+
+def _texto_mediana(mediana):
+    """
+    Preço com duas casas, que é como preço se lê; mais casas só quando o valor
+    as tem. `%g` cru põe "12" ao lado de "1.62" na mesma coluna de preço.
+    """
+    if mediana is None:
+        return "PENDENTE"
+    return "%.2f" % mediana if round(mediana, 2) == round(mediana, 4) \
+        else "%g" % mediana
+
+
+def _texto_delta(delta):
+    return "-" if delta is None else "%+.1f" % delta
+
+
+def _fora_da_tolerancia(delta):
+    return delta is not None and abs(delta) > TOLERANCIA_ALVO * 100
+
+
+def _a_revisar(resumo, fecho=None):
+    """
+    O que precisa de gente, nomeando os itens.
+
+    Item sem mediana e item com Δ% estourado são coisas diferentes e vão em
+    linhas diferentes: o primeiro não tem preço nenhum na pesquisa, o segundo
+    tem preço que não se parece com o preço-alvo. Misturá-los faria o usuário
+    procurar a mesma coisa nos dois.
+
+    `obs` não serve de critério único. `escolher_composicao` só preenche
+    `aviso` ao descer a 2 fontes; o item cujos preços nunca alcançaram o alvo
+    volta com a composição inteira e pode voltar sem observação nenhuma —
+    quem o denuncia é o Δ%.
+    """
+    itens = resumo.get("itens") or {}
+    pendentes, fora, notados = [], [], []
+    for num in sorted(itens, key=_ordem):
+        r = itens[num]
+        if r.get("mediana") is None:
+            pendentes.append(str(num))
+        elif _fora_da_tolerancia(r.get("delta_pct")):
+            fora.append(str(num))
+        elif r.get("obs"):
+            notados.append(str(num))
+    avisos = []
+    if fecho and fecho.get("sem_metodo") is True:
+        avisos.append("há item sem método de cálculo na cotação: ele NÃO entra "
+                      "no valor total, e concluir assim entrega pesquisa pela "
+                      "metade")
+    if fecho and fecho.get("sem_metodo") is None:
+        avisos.append("não deu para ler o valor total nem saber se há item sem "
+                      "método: confira na tela antes de concluir")
+
+    if not itens:
+        # "nada a revisar" sobre lista vazia é falso sossego: não há item bom,
+        # há ausência de item, e é isso que o usuário precisa ir olhar
+        return ["não há item nenhum neste relatório: confira o MCP e a cotação."]
+    if not (pendentes or fora or notados or avisos):
+        return ["nada a revisar: os %d itens saíram com mediana dentro da "
+                "tolerância do preço-alvo." % len(itens)]
+    quantos = len(set(pendentes) | set(fora) | set(notados))
+    linhas = ["A REVISAR — %d de %d itens:" % (quantos, len(itens))]
+    if pendentes:
+        linhas.append("  sem mediana (PENDENTE), resolver na tela: %s"
+                      % ", ".join(pendentes))
+    if fora:
+        linhas.append("  mediana fora da tolerância do preço-alvo: %s"
+                      % ", ".join(fora))
+    if notados:
+        linhas.append("  com observação na tabela acima: %s" % ", ".join(notados))
+    for aviso in avisos:
+        linhas.append("  " + aviso)
+    return linhas
+
+
+def relatorio(resumo, fecho=None):
+    """
+    Linhas do relatório por item — é o que o usuário lê antes de concluir.
+
+    A tabela é o dado; o bloco final é a tarefa. Numa lista de 80 itens o olho
+    não acha os quatro que precisam de gente, e por isso eles saem nomeados no
+    fim, depois do valor total: é a última coisa na tela antes da frase que
+    lembra que concluir a cotação é ato do usuário.
+    """
+    itens = resumo.get("itens") or {}
+    cabecalho = "cotação %s | razão em %s" % (resumo.get("id_cotacao"),
+                                              resumo.get("razao"))
+    if resumo.get("parou_em") is not None:
+        # a mesma tabela sai na execução completa e na interrompida; sem esta
+        # marca, o relatório salvo num arquivo não diz que é parcial, e a lista
+        # de itens que "não têm mediana" incluiria os que nem chegaram a ser
+        # cotados
+        cabecalho += " | PARCIAL: o token acabou antes do item %s" \
+            % resumo["parou_em"]
+    linhas = [cabecalho, "",
+              "%-5s %-10s %-10s %8s  %s"
+              % ("item", "CATMAT", "mediana", "Δ%", "observação")]
+    for num in sorted(itens, key=_ordem):
+        r = itens[num]
+        linhas.append(("%-5s %-10s %-10s %8s  %s"
+                       % (num, r.get("catmat") or "-",
+                          _texto_mediana(r.get("mediana")),
+                          _texto_delta(r.get("delta_pct")),
+                          r.get("obs") or "")).rstrip())
+    if fecho:
+        linhas.append("")
+        linhas.extend(fecho["linhas"])
+    linhas.append("")
+    linhas.extend(_a_revisar(resumo, fecho))
+    return linhas
+
+
+# ------------------------------------------------- o MCP que não dá para cotar
+
+def itens_impedidos(caminho_mcp):
+    """
+    TODOS os itens do MCP que não montam, com a linha da planilha.
+
+    `corpos_dos_itens` para no primeiro item ruim, e tem que parar: ela roda no
+    caminho da escrita, onde meia cotação é pior que nenhuma. Mas um MCP de 80
+    linhas com oito defeitos custaria oito execuções para revelá-los, e cada
+    execução custa uma captura de token de 600 s — para descobrir o que já
+    estava todo na planilha antes da primeira chamada.
+
+    Esta função é o outro lado: roda só depois que o ciclo já parou, relê o MCP
+    do disco (nenhuma rede, nenhuma escrita) e devolve a lista inteira. Nomeia
+    pela LINHA além do número do item, porque é a linha que o usuário procura
+    no Excel — a mensagem de `corpos_dos_itens` só tem o número.
+    """
+    try:
+        itens = mp.ler_mcp(caminho_mcp)["itens"]
+    except Exception as e:
+        # captura larga de propósito: esta função só roda depois que o ciclo já
+        # parou, e existe para enriquecer um recado. Deixar escapar aqui uma
+        # falha de leitura da planilha trocaria o erro que o usuário precisa ver
+        # por outro, que não tem nada a ver com o item que derrubou o ciclo
+        return ["não deu para reler o MCP para listar os demais itens: %s" % e]
+    problemas = []
+    for item in sorted(itens, key=lambda i: _ordem(i.get("num"))):
+        onde = "linha %s" % item.get("linha")
+        try:
+            corpo = corpo_do_item(item)
+        except ValueError as e:
+            problemas.append("%s: %s" % (onde, e))
+            continue
+        for p in cs.conferir_corpo("NovoItemCotacaoCommand", corpo):
+            problemas.append("%s: item %s reprovado pelo contrato: %s"
+                             % (onde, item.get("num"), p))
+    return problemas
+
+
+# ---------------------------------------------------------------------- CLI
+
+RECADO_CAPTURA = "Rode: python3 compras_sessao.py --capturar"
+RECADO_CONCLUIR = ("rascunho pronto. Concluir a cotação NÃO é deste script: "
+                   "revise item a item na tela do Compras.gov e conclua você "
+                   "mesmo.")
+
+
+def _status(caminho_mcp, saida=None):
+    """
+    O razão como está no disco. Não toca na rede e não escreve nada.
+
+    A leitura é do JSON cru, e não por `Razao.abrir`: aquela exige a assinatura
+    do MCP (logo, abrir a planilha) e `Razao.item` cria a entrada ao ser lida —
+    um --status que passasse por ali deixaria no razão itens fantasmas, que o
+    --continuar seguinte trataria como trabalho pendente de verdade.
+
+    Razão ilegível sai como recado, não como traceback: --status é justamente o
+    comando de quem já viu algo dar errado.
+    """
+    # o padrão é resolvido na chamada, e não na assinatura: ligado ao sys.stdout
+    # do momento em que o módulo foi importado, o --status escreveria num
+    # descritor que já não é a tela de quem rodou o comando
+    saida = sys.stdout if saida is None else saida
+    caminho = caminho_do_razao(caminho_mcp)
+    if not caminho.exists():
+        print("a cotação deste MCP ainda não começou (sem %s). Rode --criar."
+              % caminho.name, file=saida)
+        return 1
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+        if not isinstance(dados, dict) or not isinstance(dados.get("itens"), dict):
+            raise ValueError("não tem a forma de um razão")
+    except (ValueError, OSError) as e:
+        print(_recado_ilegivel(caminho, "não pôde ser lido (%s)" % e), file=saida)
+        return 1
+
+    itens = dados.get("itens") or {}
+    print("cotação %s | razão em %s | %d itens"
+          % (dados.get("id_cotacao"), caminho, len(itens)), file=saida)
+    print("%-5s %-10s %-10s %-10s %8s"
+          % ("item", "etapa", "CATMAT", "mediana", "Δ%"), file=saida)
+    faltam, prontos = [], {}
+    for num in sorted(itens, key=_ordem):
+        item = itens[num] or {}
+        etapa = item.get("etapa") or "?"
+        if etapa == ETAPAS[-1]:
+            prontos[num] = _resultado_do_item(item)
+        else:
+            faltam.append(str(num))
+        print("%-5s %-10s %-10s %-10s %8s"
+              % (num, etapa, item.get("catmat") or "-",
+                 _texto_mediana(item.get("mediana")),
+                 _texto_delta(item.get("delta_pct"))), file=saida)
+    if faltam:
+        print("%s para o rascunho ficar pronto: %s. Rode --continuar com token "
+              "novo." % ("falta 1 item" if len(faltam) == 1
+                         else "faltam %d itens" % len(faltam),
+                         ", ".join(faltam)), file=saida)
+    # o bloco do que precisa de gente sai também aqui, e não só na execução que
+    # cotou: o usuário volta a este comando dias depois, quando a tela daquela
+    # execução já rolou para fora do terminal. Só os itens prontos entram — no
+    # item ainda em andamento, falta mediana é trabalho pendente, não defeito
+    if prontos:
+        for linha in _a_revisar({"itens": prontos}):
+            print(linha, file=saida)
+    return 0
+
+
+def main(argv=None):
+    import argparse
+    p = argparse.ArgumentParser(
+        description="Ciclo MCP -> cotação no Compras.gov -> MCP.",
+        epilog="O script para no rascunho pronto: concluir a cotação é ato do "
+               "usuário, na tela.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--arquivo", required=True, help="caminho do .xlsx do MCP aprovado")
+    # as três ações se excluem: --criar --continuar juntos não têm leitura
+    # honesta, e adivinhar qual vale é adivinhar sobre registro oficial
+    acao = p.add_mutually_exclusive_group()
+    acao.add_argument("--criar", action="store_true",
+                      help="começa a cotação no Compras.gov a partir do MCP")
+    acao.add_argument("--continuar", action="store_true",
+                      help="retoma de onde o razão parou (token novo)")
+    acao.add_argument("--status", action="store_true",
+                      help="mostra o razão; não toca na rede")
+    a = p.parse_args(argv)
+
+    if a.status or not (a.criar or a.continuar):
+        return _status(a.arquivo)
+
+    razao_existe = caminho_do_razao(a.arquivo).exists()
+    if a.continuar and not razao_existe:
+        # seguir aqui abriria uma cotação NOVA na conta do usuário, que é o
+        # contrário de retomar — e este script não desfaz registro oficial
+        print("a cotação deste MCP ainda não começou (sem %s): não há o que "
+              "continuar. Rode --criar." % caminho_do_razao(a.arquivo).name,
+              file=sys.stderr)
+        return 1
+    if a.criar and razao_existe:
+        print("a cotação deste MCP já começou (%s): retomando de onde parou, "
+              "sem abrir outra." % caminho_do_razao(a.arquivo).name)
+
+    try:
+        sessao = cs.Sessao.do_arquivo()
+    except (cs.SemSessao, cs.SessaoExpirada) as e:
+        print("%s\n%s" % (e, RECADO_CAPTURA), file=sys.stderr)
+        return 1
+
+    try:
+        resumo = rodar_ciclo(sessao, a.arquivo)
+    except SessaoAcabando as e:
+        # o caso normal: 600 s de token. O que já foi cotado está no resumo da
+        # exceção e no MCP; fechar a cotação agora só tomaria 401
+        if e.resumo:
+            for linha in relatorio(e.resumo):
+                print(linha)
+        print("\n%s\n%s" % (e, RECADO_CAPTURA), file=sys.stderr)
+        return 1
+    except McpNaoAprovado as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    except McpAlterado as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    except RazaoIlegivel as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    except EtapaDesconhecida as e:
+        print("%s\nRecupere à mão, pelo número da cotação no Compras.gov: "
+              "apagar o razão faria o --continuar abrir outra cotação e "
+              "duplicar os itens no registro do governo." % e, file=sys.stderr)
+        return 1
+    except ErroDoCompras as e:
+        print("o Compras.gov recusou: %s" % e, file=sys.stderr)
+        return 1
+    except ValueError as e:
+        problemas = itens_impedidos(a.arquivo) or [str(e)]
+        print("o MCP tem item que não dá para cotar:", file=sys.stderr)
+        for problema in problemas:
+            print("  %s" % problema, file=sys.stderr)
+        print("Conserte essas linhas na planilha e rode --continuar: o que já "
+              "entrou na cotação não é refeito.", file=sys.stderr)
+        return 1
+
+    fecho = fechar(sessao, resumo["id_cotacao"], a.arquivo)
+    for linha in relatorio(resumo, fecho):
+        print(linha)
+    print("\n%s" % RECADO_CONCLUIR)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

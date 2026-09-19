@@ -105,7 +105,8 @@ def test_do_arquivo_reclama_quando_o_token_venceu(tmp_path, monkeypatch):
 
 class _Resposta:
     def __init__(self, corpo, status=200):
-        self._corpo = corpo.encode("utf-8")
+        # bytes passam crus: o relatório em PDF não é texto e não se codifica
+        self._corpo = corpo if isinstance(corpo, bytes) else corpo.encode("utf-8")
         self.status = status
 
     def read(self):
@@ -178,6 +179,42 @@ def test_erro_http_vira_dado_e_nao_excecao(monkeypatch):
     r = cs.Sessao("t").get("/v1/cotacoes/1")
     assert r["status"] == 403
     assert r["corpo"] == {"message": "sem permissao"}
+
+
+def test_baixar_devolve_os_bytes_crus(monkeypatch):
+    """
+    O relatório da cotação vem em application/pdf. `pedir` decodifica a
+    resposta como UTF-8 com 'replace' e ainda tenta lê-la como JSON: um PDF
+    passado por ali volta com cada byte inválido trocado por U+FFFD, e o
+    arquivo salvo não abre. `baixar` existe para não mexer no que veio.
+    """
+    pdf = b"%PDF-1.4\n\xff\xd8\x00\x80fim"
+    vistas = _capturar_requisicao(monkeypatch, _Resposta(pdf))
+    r = cs.Sessao("t").baixar("/v1/cotacoes/7/relatorio/pdf",
+                              {"detalhado": "true"})
+    assert r["status"] == 200
+    assert r["corpo"] == pdf
+    assert vistas[0].get_method() == "GET"
+    assert vistas[0].get_header("Authorization") == "Bearer t"
+    assert vistas[0].full_url.endswith("/v1/cotacoes/7/relatorio/pdf?detalhado=true")
+
+
+def test_baixar_nao_levanta_por_http(monkeypatch):
+    """
+    Mesmo contrato dos outros métodos: erro é dado, não exceção. O ciclo trata
+    o PDF que não veio como aviso — a cotação já está no sistema do governo, e
+    derrubar a execução por causa do anexo apagaria o relatório por item que o
+    usuário precisa ler.
+    """
+    import io
+
+    def falso(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 500, "Server Error", {},
+                                     io.BytesIO(b"falhou"))
+
+    monkeypatch.setattr(cs.urllib.request, "urlopen", falso)
+    r = cs.Sessao("t").baixar("/v1/cotacoes/7/relatorio/pdf")
+    assert r["status"] == 500 and r["corpo"] is None
 
 
 def test_falha_de_transporte_vira_status_zero(monkeypatch):

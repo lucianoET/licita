@@ -300,6 +300,26 @@ descricaoOutrosExclusaoCotacao<=50
    capaz de responder se um envio interrompido entrou ou não, em vez de só se
    recusar a repeti-lo: `pesquisa_compras` grava no livro-razão, antes do POST,
    os números enviados e os ids que a cotação já tinha.
+7. **O relatório em PDF exige `detalhado`.**
+   `GET /v1/cotacoes/{id}/relatorio/pdf` tem `detalhado` (boolean) como
+   parâmetro de consulta **`required: true`** no contrato — a spec da etapa 3 o
+   omite. Sem ele a chamada é 400 e o processo fica sem o anexo que comprova a
+   pesquisa. `pesquisa_compras.fechar` manda `detalhado=true`, que é o que traz
+   as fontes item a item.
+8. **O PDF não passa por `Sessao.pedir`.** A resposta é `application/pdf`, e
+   `pedir` decodifica como UTF-8 com `replace` antes de tentar JSON: cada byte
+   inválido viraria U+FFFD e o arquivo salvo não abriria. Daí
+   `Sessao.baixar`, que devolve os bytes crus e só em 2xx — corpo de erro
+   gravado como `.pdf` é anexo que parece existir e não abre.
+9. **`possuiItemSemMetodo` é o alarme do fecho.**
+   `GET /v1/itens-cotacao/cotacao/{id}/valorTotal` devolve
+   `ValorTotalRepresentation` (`valorTotalCotacao`, `possuiItemSemMetodo`).
+   Item sem método de cálculo **não entra** no valor total — é o caso do item
+   que terminou sem CATMAT servível, que o ciclo deixa de propósito para uma
+   pessoa. Concluir a pesquisa nesse estado entrega ao processo um valor que
+   não cobre a lista inteira, e por isso a CLI o destaca no bloco "A REVISAR".
+   Falha de leitura desse GET devolve `sem_metodo=None`, e não `False`: "não
+   li" não é "não há".
 
 ### Verificado em 2026-09-18 (cotação 1445924, UASG 744030, nº 346/2026, Rascunho)
 

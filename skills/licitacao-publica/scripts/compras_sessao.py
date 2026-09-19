@@ -299,11 +299,9 @@ class Sessao:
         restante = self.segundos
         return restante is None or restante > folga
 
-    def pedir(self, caminho, metodo="GET", params=None, corpo=None, base=None):
-        """
-        Devolve sempre um dict {status, corpo, erro} — nunca levanta por HTTP.
-        status 0 significa falha de transporte (o motivo vai em 'erro').
-        """
+    def _montar(self, caminho, metodo, params, corpo, base,
+                aceita="application/json, text/plain, */*"):
+        """A requisição autenticada, sem executá-la — comum a `pedir` e `baixar`."""
         url = (base or self.base) + caminho
         if params:
             limpos = {k: v for k, v in params.items() if v is not None and v != ""}
@@ -312,14 +310,22 @@ class Sessao:
         dados = None if corpo is None else json.dumps(corpo).encode("utf-8")
         cabecalhos = {
             "Authorization": "Bearer " + self.access,
-            "Accept": "application/json, text/plain, */*",
+            "Accept": aceita,
             "Origin": ORIGEM,
             "Referer": REFERER,
             "User-Agent": "dev-licita/1.0",
         }
         if dados is not None:
             cabecalhos["Content-Type"] = "application/json"
-        req = urllib.request.Request(url, data=dados, method=metodo, headers=cabecalhos)
+        return urllib.request.Request(url, data=dados, method=metodo,
+                                      headers=cabecalhos)
+
+    def pedir(self, caminho, metodo="GET", params=None, corpo=None, base=None):
+        """
+        Devolve sempre um dict {status, corpo, erro} — nunca levanta por HTTP.
+        status 0 significa falha de transporte (o motivo vai em 'erro').
+        """
+        req = self._montar(caminho, metodo, params, corpo, base)
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 texto = r.read().decode("utf-8", "replace")
@@ -328,6 +334,31 @@ class Sessao:
         except urllib.error.HTTPError as e:
             texto = (e.read() or b"").decode("utf-8", "replace")
             return {"status": e.code, "corpo": _json_ou_texto(texto), "erro": e.reason}
+        except Exception as e:
+            return {"status": 0, "corpo": None, "erro": str(e)}
+
+    def baixar(self, caminho, params=None, base=None,
+               aceita="application/pdf, application/octet-stream, */*"):
+        """
+        GET que devolve os BYTES da resposta, sem decodificar nem interpretar.
+
+        `pedir` lê a resposta como UTF-8 com 'replace' e ainda tenta JSON: um
+        PDF passado por ali volta com cada byte inválido trocado por U+FFFD, e
+        o arquivo salvo não abre. É o caso do relatório da cotação
+        (`GET /v1/cotacoes/{id}/relatorio/pdf`, 200 em application/pdf).
+
+        Mesmo contrato dos demais métodos: {status, corpo, erro}, nunca levanta
+        por HTTP. Só o 2xx traz bytes em 'corpo'; erro devolve None, porque um
+        corpo de erro gravado como .pdf é anexo que parece existir e não abre.
+        """
+        req = self._montar(caminho, "GET", params, None, base, aceita=aceita)
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                return {"status": getattr(r, "status", r.getcode()),
+                        "corpo": r.read(), "erro": None}
+        except urllib.error.HTTPError as e:
+            e.read()
+            return {"status": e.code, "corpo": None, "erro": e.reason}
         except Exception as e:
             return {"status": 0, "corpo": None, "erro": str(e)}
 

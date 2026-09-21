@@ -161,6 +161,11 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-19
-Stopped at: Etapa 3 do fluxo concluída (11 tasks do plano `docs/superpowers/plans/2026-09-19-pesquisa-compras-ciclo.md`, suíte verde). Nada foi escrito ainda no Compras.gov real. Próxima sessão: o teste de fumaça com uma cotação pequena, que responde as 4 perguntas de `docs/apis_governo.md` § "Resta confirmar em execução"; depois, a spec da etapa 4.
+Last session: 2026-09-21
+Stopped at: Etapa 3 validada ao vivo (cotação 1447174, 3 itens, conta real UASG 744030) e `--painel` no ar — `<MCP>.painel.html`, razão + planilha numa página só de leitura, sem regra duplicada em JS. 687 testes verdes.
+Pendências abertas, em ordem de urgência:
+1. **Apagar as cotações de teste 1446911 e 1447174** (`DELETE /v1/cotacoes/{id}`) — autorizado pelo usuário; o token venceu antes. Precisa de `compras_sessao.py --capturar` novo.
+2. **Bug do otimizador de embalagem do `srp_main`**: "rolo com 20 m" é lido como 20 unidades. A quantidade otimizada é exatamente a que entra no registro oficial — consertar ANTES do primeiro MCP de verdade.
+3. **Reaprovar os MCPs existentes**: `CAMPOS_ASSINADOS` passou a incluir `un_otm` e `qtd_otm` (commit b9e8980), o que invalida todo carimbo anterior.
+4. Etapa 4 (DFD/ETP/TR a partir do MCP aprovado) — a menos urgente para o usuário.
 Resume file: None

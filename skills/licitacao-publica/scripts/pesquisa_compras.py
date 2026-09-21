@@ -429,6 +429,39 @@ def _preco_web_do_item(item):
     return preco
 
 
+FORMATOS_DE_DATA = ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d/%m/%y")
+
+
+def _data_iso(bruta, num=None):
+    """
+    A data da coleta no formato que o backend aceita: ISO **com hora**.
+
+    Descoberto na primeira execução real (2026-09-21): `21/09/2026` e
+    `2026-09-21` são recusados com HTTP 400 seco — erro de desserialização, sem
+    a chave `mensagem` que as regras de negócio trazem, então não há o que ler
+    na resposta. Só `2026-09-21T00:00:00` passa.
+
+    A hora é zero de propósito: o MCP registra o dia da coleta, não a hora, e
+    inventar um horário seria precisão que o dado não tem.
+    """
+    if isinstance(bruta, datetime.datetime):
+        return bruta.replace(microsecond=0).isoformat()
+    if isinstance(bruta, datetime.date):
+        return datetime.datetime.combine(bruta, datetime.time()).isoformat()
+    texto = str(bruta or "").strip()
+    if not texto:
+        raise ValueError("item %s sem data de coleta do preço" % num)
+    if "T" in texto:                      # já veio ISO com hora
+        return texto
+    for formato in FORMATOS_DE_DATA:
+        try:
+            return datetime.datetime.strptime(texto, formato).isoformat()
+        except ValueError:
+            continue
+    raise ValueError("item %s com data de coleta em formato que não reconheço "
+                     "(%r): use dd/mm/aaaa na coluna DATA WEB" % (num, texto))
+
+
 def corpo_da_fonte_manual(item, hoje=None):
     """
     NovaCotacaoManualCommand com o preço de internet do MCP.
@@ -459,8 +492,9 @@ def corpo_da_fonte_manual(item, hoje=None):
         "marca": _corta(item.get("loja"), MAX_MARCA),
         "quantidade": _quantidade_a_cotar(item),
         "precoUnitario": preco,
-        "dataCotacao": (data or hoje
-                        or datetime.date.today().strftime("%d/%m/%Y")),
+        "dataCotacao": _data_iso(data or hoje or
+                                 datetime.date.today().strftime("%d/%m/%Y"),
+                                 item.get("num")),
         "referencia": _corta(item.get("link").strip(), MAX_REFERENCIA),
         "fonte": cs.FONTE_INTERNET,
     }
@@ -589,9 +623,36 @@ def _recusou(resposta):
     return 400 <= resposta["status"] < 500
 
 
+def _motivo_do_backend(corpo):
+    """
+    O que o Compras.gov disse, quando disse alguma coisa.
+
+    Regra de negócio recusada vem em `mensagem` ("Um período precisa ser
+    especificado para a execução da pesquisa"); erro de desserialização vem no
+    formato do Spring, com `error` e sem explicação. Os dois valem repetir: sem
+    eles, um 400 obriga a reproduzir a chamada à mão para descobrir o motivo —
+    e cada tentativa custa uma janela de 600 s.
+    """
+    if isinstance(corpo, dict):
+        for chave in ("mensagem", "message", "error"):
+            texto = corpo.get(chave)
+            if texto:
+                return str(texto)
+        formulario = corpo.get("erros") or corpo.get("errors")
+        if isinstance(formulario, list) and formulario:
+            return "; ".join(
+                str(e.get("mensagem") or e.get("message") or e)
+                for e in formulario[:5])
+    elif isinstance(corpo, str) and corpo.strip():
+        return corpo.strip()[:300]
+    return ""
+
+
 def _falhou(rotulo, resposta):
-    return ErroDoCompras("%s: HTTP %s %s" % (rotulo, resposta["status"],
-                                             resposta.get("erro") or ""))
+    partes = [p for p in (resposta.get("erro"),
+                          _motivo_do_backend(resposta.get("corpo"))) if p]
+    return ErroDoCompras("%s: HTTP %s%s" % (rotulo, resposta["status"],
+                                            " — " + " | ".join(partes) if partes else ""))
 
 
 def _id_da_resposta(corpo, chave):

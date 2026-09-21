@@ -333,7 +333,7 @@ def test_sem_data_web_usa_a_data_da_execucao():
     que ignorasse o parâmetro passaria igual.
     """
     corpo = pc.corpo_da_fonte_manual(_item(data_web=None), hoje="15/03/2026")
-    assert corpo["dataCotacao"] == "15/03/2026"
+    assert corpo["dataCotacao"] == "2026-03-15T00:00:00"
 
 
 def test_data_da_cotacao_e_a_da_coleta_do_preco():
@@ -342,13 +342,14 @@ def test_data_da_cotacao_e_a_da_coleta_do_preco():
     de hoje diria à pesquisa oficial que a coleta é mais recente do que foi.
     """
     assert pc.corpo_da_fonte_manual(_item(), hoje="15/03/2026")["dataCotacao"] \
-        == "18/09/2026"
+        == "2026-09-18T00:00:00"
 
 
 def test_sem_data_nenhuma_cai_no_dia_de_hoje_e_passa_no_contrato():
     """dataCotacao é obrigatória: deixá-la vazia reprovaria o corpo no contrato."""
     corpo = pc.corpo_da_fonte_manual(_item(data_web=None))
-    assert corpo["dataCotacao"] == datetime.date.today().strftime("%d/%m/%Y")
+    assert corpo["dataCotacao"] == datetime.datetime.combine(
+        datetime.date.today(), datetime.time()).isoformat()
     assert cs.conferir_corpo("NovaCotacaoManualCommand", corpo) == []
 
 
@@ -411,7 +412,7 @@ def test_preco_web_nao_numerico_e_erro_nomeando_o_item():
 def test_data_web_so_com_espacos_cai_para_a_data_da_execucao():
     """Célula com espaço em branco é célula vazia: data em branco na cotação."""
     corpo = pc.corpo_da_fonte_manual(_item(data_web="  "), hoje="15/03/2026")
-    assert corpo["dataCotacao"] == "15/03/2026"
+    assert corpo["dataCotacao"] == "2026-03-15T00:00:00"
 
 
 def test_marca_longa_e_cortada_em_80():

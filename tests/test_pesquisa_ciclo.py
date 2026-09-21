@@ -2518,3 +2518,47 @@ def test_janela_maior_que_um_ano_e_recusada_antes_de_gastar_o_token():
 def test_janela_de_doze_meses_passa():
     """O teto é 12, não 11: a borda tem que ser aceita."""
     assert pc.filtro_da_busca(meses=12)["quantidadeTempo"] == 12
+
+
+def test_erro_do_backend_repete_a_mensagem_de_regra_de_negocio():
+    """
+    Sem o texto do servidor, um 400 obriga a reproduzir a chamada à mão para
+    saber o motivo — e cada tentativa custa uma captura de token de 600 s.
+    """
+    e = pc._falhou("buscar compras do item 2",
+                   {"status": 400, "erro": "Bad Request",
+                    "corpo": {"mensagem": "Um período precisa ser especificado "
+                                          "para a execução da pesquisa"}})
+    assert "400" in str(e) and "período precisa ser especificado" in str(e)
+
+
+def test_erro_do_backend_repete_o_formato_do_spring_quando_nao_ha_mensagem():
+    """Erro de desserialização vem sem `mensagem`; o pouco que há ainda ajuda."""
+    e = pc._falhou("lançar a fonte manual do item 2",
+                   {"status": 400, "erro": None,
+                    "corpo": {"timestamp": 1, "status": 400,
+                              "error": "Bad Request", "path": "/x"}})
+    assert "Bad Request" in str(e)
+
+
+def test_erro_sem_corpo_nenhum_ainda_diz_o_status():
+    e = pc._falhou("definir método do item 3",
+                   {"status": 500, "erro": None, "corpo": None})
+    assert "500" in str(e) and "método do item 3" in str(e)
+
+
+def test_data_de_coleta_vai_em_iso_com_hora():
+    """
+    O backend recusa `21/09/2026` e `2026-09-21` com 400 seco (observado
+    2026-09-21); só ISO com hora passa. A hora é zero porque o MCP registra o
+    dia da coleta, não a hora.
+    """
+    assert pc._data_iso("21/09/2026", 1) == "2026-09-21T00:00:00"
+    assert pc._data_iso("2026-09-21", 1) == "2026-09-21T00:00:00"
+    assert pc._data_iso("2026-09-21T13:45:00", 1) == "2026-09-21T13:45:00"
+
+
+def test_data_de_coleta_ilegivel_nomeia_o_item_e_a_coluna():
+    with pytest.raises(ValueError) as e:
+        pc._data_iso("setembro", 7)
+    assert "item 7" in str(e.value) and "DATA WEB" in str(e.value)

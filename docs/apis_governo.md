@@ -557,7 +557,7 @@ filtro com a forma **de leitura**, diferente da de escrita: `unidadeTempo` volta
 como objeto `{"codigo": "M", "descricao": "Meses"}`, não como a string `"M"`.
 Quem reaproveitar esse retorno como corpo de uma nova busca precisa converter.
 
-### Resta confirmar
+### Resta confirmar — RESPONDIDAS em 2026-09-21, ver a seção seguinte
 
 As três perguntas abaixo precisam de um item que a busca **encontre**: no teste,
 o CATMAT 150413 não trouxe nenhuma compra na janela de 12 meses, e sem fonte
@@ -573,3 +573,69 @@ nenhuma as três ficam sem resposta.
 3. A `mediana` que o `PUT .../metodo/MEDIANA` devolve já é a de depois do
    recálculo? Comparar com um `GET /v1/itens-cotacao/{id}` feito após o
    `PUT .../recalculo/{id}` no mesmo item.
+
+### O ciclo completo rodou (2026-09-21, cotação 1447174, 3 itens)
+
+MCP de teste com preços de loja reais. **As cinco perguntas em aberto estão
+respondidas**, e três coisas novas apareceram.
+
+| item | CATMAT | alvo | mediana | Δ% | desfecho |
+|---|---|---|---|---|---|
+| 1 fita isolante | — | 54,33 | — | — | PENDENTE: 4 candidatos testados, nenhum trouxe preço na faixa |
+| 2 parafuso M6x40 inox | 406114 | 18,46 | **17,45** | −5,5 % | COTADO |
+| 3 lâmpada LED 9 W | 348843 | 5,07 | 14,60 | **+188 %** | COTADO, sinalizado A REVISAR |
+
+O item 2 é o caso completo e vale destrinchar. A busca trouxe 6 compras
+homologadas (`fonte.codigo` **"C"**), o preço de loja entrou como fonte manual
+(`"S"`), a composição cortou **só o extremo alto** (22,78) e a mediana de
+[8,10 · 8,80 · **14,20** · 20,70 · 21,11 · 21,11] deu 17,45 — o mesmo número
+que o `PUT .../metodo/MEDIANA` devolveu e o mesmo que foi para a planilha.
+
+O item 3 é o outro caso que importa: o CATMAT casou com uma lâmpada melhor que
+a pedida, a mediana saiu a 188 % do alvo, e o script **não engoliu** — gravou e
+pôs no bloco A REVISAR. É para isso que o `delta_pct` existe.
+
+### Pergunta 1 — trocar o CATMAT **não** apaga as fontes
+
+Experimento direto no item 2, que tinha 9 fontes: `PUT .../{outro}/M` → 200, e
+`GET` logo depois, **sem nova busca**, devolveu as mesmas 9. Portanto testar
+candidato em sequência acumula, e o mecanismo de `vistas` de
+`buscar_fontes_do_item` — contar só as fontes que ainda não tinham sido vistas,
+e desligar da composição as do candidato recusado — **não é precaução: é o que
+impede a mediana de se formar com preços de outro artigo**.
+
+### Pergunta 5 — a mediana oficial bate com a calculada
+
+17,45 nos dois lados, numa composição de **6 fontes** (contagem par). Era o
+caso que preocupava: `statistics.median` faz a média das duas centrais, e um
+`median()` que pegasse a inferior daria 14,20. O backend concorda com o Python.
+A conferência continua no código — um acordo observado não é um contrato.
+
+### `dataCotacao` quer ISO **com hora**
+
+| enviado | resposta |
+|---|---|
+| `21/09/2026` | **400** seco (formato do Spring, sem `mensagem`) |
+| `2026-09-21` | **400** seco |
+| `2026-09-21T00:00:00` | **200** |
+| campo ausente | **200** (é opcional, apesar de `required` no contrato) |
+
+A hora vai zerada: o MCP registra o dia da coleta, não a hora. `_data_iso`
+converte de `dd/mm/aaaa` e recusa o que não reconhece nomeando o item.
+
+### Erro de regra de negócio vem com `mensagem`; erro de formato, não
+
+Recusa de regra (`"Um período precisa ser especificado..."`) chega em
+`{"mensagem": ...}`. Erro de desserialização chega no formato do Spring
+(`timestamp`, `status`, `error`, `path`) e **não diz o que está errado** — foi
+preciso reproduzir a chamada variando um campo de cada vez para achar a data.
+`_falhou` passou a repetir os dois no erro, porque sem isso cada 400 custa uma
+captura de token de 600 s só para descobrir o motivo.
+
+### Confirmado ao vivo
+
+- `POST /v1/itens-cotacao-fonte-manual/...` devolve `{"idItemCotacaoFonteCriado": N}`.
+- `PUT /v1/itens-cotacao-fonte/{id}` com corpo **`false`** (booleano puro) → 200: é o "Compor".
+- Fontes recém-buscadas nascem com `compoeConsolidacao: true`, `fonte.codigo: "C"`.
+- `sugerir_catmat` funciona dentro do ciclo: o item 1 recebeu 4 candidatos e os
+  recusou pela faixa do alvo; o item 2 aceitou o primeiro.

@@ -1970,17 +1970,10 @@ def _status(caminho_mcp, saida=None):
     # do momento em que o módulo foi importado, o --status escreveria num
     # descritor que já não é a tela de quem rodou o comando
     saida = sys.stdout if saida is None else saida
-    caminho = caminho_do_razao(caminho_mcp)
-    if not caminho.exists():
-        print("a cotação deste MCP ainda não começou (sem %s). Rode --criar."
-              % caminho.name, file=saida)
-        return 1
     try:
-        dados = json.loads(caminho.read_text(encoding="utf-8"))
-        if not isinstance(dados, dict) or not isinstance(dados.get("itens"), dict):
-            raise ValueError("não tem a forma de um razão")
-    except (ValueError, OSError) as e:
-        print(_recado_ilegivel(caminho, "não pôde ser lido (%s)" % e), file=saida)
+        caminho, dados = _ler_razao_cru(caminho_mcp)
+    except (SemCotacao, RazaoIlegivel) as e:
+        print(str(e), file=saida)
         return 1
 
     itens = dados.get("itens") or {}
@@ -2026,6 +2019,545 @@ def _status(caminho_mcp, saida=None):
     return 0
 
 
+# ------------------------------------------------------------ painel de revisão
+
+class SemCotacao(Exception):
+    """Não há razão no disco: a cotação deste MCP ainda não começou."""
+
+
+# etapa de item que está na planilha e ainda não entrou no razão. Não é o mesmo
+# que item sem mediana: ali falta preço, aqui falta trabalho
+ETAPA_NAO_LANCADO = "não lançado"
+
+ATENCAO_PENDENTE = "pendente"
+ATENCAO_FORA = "fora"
+ATENCAO_OBS = "obs"
+ATENCAO_OK = "ok"
+ATENCAO_ANDAMENTO = "andamento"
+
+ROTULO_ATENCAO = {
+    ATENCAO_PENDENTE: "sem mediana",
+    ATENCAO_FORA: "fora do alvo",
+    ATENCAO_OBS: "com observação",
+    ATENCAO_OK: "ok",
+    ATENCAO_ANDAMENTO: "em andamento",
+}
+
+
+def caminho_do_painel(caminho_mcp):
+    """`<mcp sem extensão>.painel.html`, ao lado da planilha, do razão e do PDF."""
+    p = Path(caminho_mcp)
+    return p.with_name(p.stem + ".painel.html")
+
+
+def _ler_razao_cru(caminho_mcp):
+    """
+    O razão como está no disco, sem `Razao.abrir`.
+
+    Único leitor cru do módulo: `--status` e `--painel` leem o mesmo arquivo com
+    o mesmo cuidado. `Razao.abrir` exige a assinatura do MCP (logo, abrir a
+    planilha) e `Razao.item` CRIA a entrada ao ser lida — um comando de leitura
+    que passasse por ali deixaria no razão itens fantasmas, que o `--continuar`
+    seguinte trataria como trabalho pendente de verdade.
+    """
+    caminho = caminho_do_razao(caminho_mcp)
+    if not caminho.exists():
+        raise SemCotacao("a cotação deste MCP ainda não começou (sem %s). "
+                         "Rode --criar." % caminho.name)
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+        if not isinstance(dados, dict) or not isinstance(dados.get("itens"), dict):
+            raise ValueError("não tem a forma de um razão")
+    except (ValueError, OSError) as e:
+        raise RazaoIlegivel(_recado_ilegivel(caminho,
+                                             "não pôde ser lido (%s)" % e))
+    return caminho, dados
+
+
+def _atencao(estado, resultado):
+    """
+    O que a linha pede de gente — o MESMO critério de `_a_revisar`, por item.
+
+    Item que ainda não chegou ao fim do ciclo sai em andamento, e não pendente:
+    ali falta trabalho do `--continuar`, não falta preço na pesquisa. Misturar
+    os dois mandaria o usuário resolver na tela do Compras.gov um item que
+    ainda nem foi lançado lá.
+    """
+    if (estado.get("etapa") or "") != ETAPAS[-1]:
+        return ATENCAO_ANDAMENTO
+    if resultado.get("mediana") is None:
+        return ATENCAO_PENDENTE
+    if _fora_da_tolerancia(resultado.get("delta_pct")):
+        return ATENCAO_FORA
+    if resultado.get("obs"):
+        return ATENCAO_OBS
+    return ATENCAO_OK
+
+
+def _sem_planilha(problema=None):
+    return {"linha": None, "grupo": None, "alvo": None, "status_mcp": None,
+            "desc": None, "un": None, "qtd": None, "problema": problema}
+
+
+def _campos_da_planilha(item):
+    """
+    Descrição, unidade, quantidade e alvo como a cotação os usa.
+
+    A unidade e a quantidade saem de `_unidade_a_cotar` e `_quantidade_a_cotar`,
+    as mesmas de `corpo_do_item`: é a coluna OTIMIZADA que virou item no
+    Compras.gov, e mostrar a do pedido esconderia justamente o erro de
+    embalagem que esta página existe para pegar.
+
+    As três levantam ValueError em linha torta, e aqui isso é diagnóstico, não
+    interrupção: o painel é leitura, e uma linha ruim não pode apagar da tela as
+    outras trinta e nove.
+    """
+    campos = _sem_planilha()
+    campos.update({"linha": item.get("linha"), "grupo": item.get("grupo"),
+                   "alvo": item.get("alvo"), "status_mcp": item.get("status")})
+    problemas = []
+    for chave, funcao in (("desc", _descricao_do_tr),
+                          ("un", _unidade_a_cotar),
+                          ("qtd", _quantidade_a_cotar)):
+        try:
+            campos[chave] = funcao(item)
+        except ValueError as e:
+            problemas.append(str(e))
+    campos["problema"] = "; ".join(problemas) or None
+    return campos
+
+
+def dados_do_painel(caminho_mcp):
+    """
+    Tudo o que o painel mostra, calculado AQUI.
+
+    O HTML só desenha. É a regra da página: o que a tela diz sobre um registro
+    oficial de pesquisa de preços sai das mesmas funções que o terminal usa
+    (`_resultado_do_item`, `_fora_da_tolerancia`, `_a_revisar`), e não de uma
+    segunda implementação em JavaScript. Painel e terminal discordarem sobre
+    quais itens faltam revisar é pior que não ter painel.
+
+    Não toca na rede e não escreve nada. Planilha ilegível não derruba a
+    página — sai como aviso, porque o razão sozinho já diz mediana e Δ%.
+    """
+    caminho_razao, razao = _ler_razao_cru(caminho_mcp)
+    estados = razao.get("itens") or {}
+
+    avisos = []
+    por_num, mcp_lido = {}, False
+    try:
+        itens_mcp = mp.ler_mcp(caminho_mcp)["itens"]
+    except Exception as e:
+        # captura larga de propósito: openpyxl falha de muitas formas (arquivo
+        # aberto no LibreOffice, aba renomeada, cabeçalho mexido) e nenhuma
+        # delas justifica negar ao usuário a revisão do que já foi cotado
+        avisos.append("não deu para abrir a planilha %s (%s): a página mostra "
+                      "só o que está no razão — sem descrição, unidade nem "
+                      "preço-alvo" % (Path(caminho_mcp).name, e))
+    else:
+        mcp_lido = True
+        por_num = {str(i.get("num")): i for i in itens_mcp}
+        gravada, agora = razao.get("assinatura_mcp"), mp.assinatura_itens(itens_mcp)
+        if gravada != agora:
+            # o `--continuar` recusaria este par; o painel não pode recusar,
+            # porque é ele que o usuário abre para entender o que houve. Mas
+            # desenhar descrição e alvo de uma planilha editada depois da
+            # cotação, calado, é mostrar um processo que não existe
+            avisos.append("o MCP mudou depois que a cotação começou (assinatura "
+                          "%s no razão, %s na planilha): a descrição e o "
+                          "preço-alvo abaixo podem não ser os que foram cotados"
+                          % (gravada, agora))
+
+    linhas, prontos, filtros = [], {}, []
+    for num in sorted(set(estados) | set(por_num), key=_ordem):
+        estado = estados.get(num) or {}
+        item = por_num.get(num)
+        if item is not None:
+            campos = _campos_da_planilha(item)
+        elif mcp_lido:
+            campos = _sem_planilha("o item está no razão e não está na "
+                                   "planilha: linha apagada depois da cotação?")
+        else:
+            campos = _sem_planilha()
+
+        if estado:
+            resultado = _resultado_do_item(estado)
+            etapa = estado.get("etapa") or "?"
+        else:
+            # `_resultado_do_item` sobre item que nunca foi lançado diria
+            # "nenhum CATMAT candidato deu preço" — acusação de um trabalho que
+            # ainda não foi feito
+            resultado = {"catmat": None, "mediana": None, "delta_pct": None,
+                         "obs": None}
+            etapa = ETAPA_NAO_LANCADO
+        if etapa == ETAPAS[-1]:
+            prontos[num] = resultado
+        filtro = estado.get("filtro")
+        if filtro and filtro not in filtros:
+            filtros.append(filtro)
+
+        campos.update({
+            "num": num,
+            "etapa": etapa,
+            "catmat": resultado["catmat"],
+            "catmat_no_sistema": estado.get("catmat_no_sistema"),
+            "candidatos": list(estado.get("candidatos_testados") or []),
+            "mediana": resultado["mediana"],
+            "delta_pct": resultado["delta_pct"],
+            "obs": resultado["obs"],
+            "fontes": len(estado.get("composicao") or []),
+            "fonte_manual": bool(estado.get("id_fonte_manual")),
+            "atencao": _atencao(estado, resultado),
+        })
+        linhas.append(campos)
+
+    contagem = {chave: 0 for chave in ROTULO_ATENCAO}
+    for linha in linhas:
+        contagem[linha["atencao"]] += 1
+
+    return {
+        "mcp": Path(caminho_mcp).name,
+        "razao": str(caminho_razao),
+        "id_cotacao": razao.get("id_cotacao"),
+        "url_cotacao": url_da_cotacao(razao.get("id_cotacao")),
+        "gerado_em": datetime.datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "filtros": [texto_do_filtro(f) for f in filtros],
+        "avisos": avisos,
+        # o bloco do terminal, palavra por palavra. Só os itens prontos entram:
+        # no item em andamento, falta de mediana é trabalho pendente
+        "a_revisar": _a_revisar({"itens": prontos}) if prontos else [],
+        "contagem": contagem,
+        "rotulos": ROTULO_ATENCAO,
+        "itens": linhas,
+    }
+
+
+def _json_para_script(dados):
+    """
+    JSON que pode morar dentro de <script> sem fechar a tag.
+
+    A descrição vem da planilha e é texto do usuário: um `</script>` numa célula
+    — colado de um anúncio de loja, o que acontece — fecharia a tag e deixaria
+    a página em branco. O escape é de sintaxe de HTML, não de JSON: `<\\/` é o
+    mesmo caractere para o parser de JavaScript.
+    """
+    bruto = json.dumps(dados, ensure_ascii=False)
+    return (bruto.replace("</", "<\\/")
+                 .replace(" ", "\\u2028")
+                 .replace(" ", "\\u2029"))
+
+
+def html_do_painel(dados):
+    """A página inteira: um arquivo, sem rede, sem dependência externa."""
+    return MOLDE_PAINEL.replace("__DADOS__", _json_para_script(dados))
+
+
+def gerar_painel(caminho_mcp):
+    """Escreve `<mcp>.painel.html` ao lado da planilha e devolve o caminho."""
+    destino = caminho_do_painel(caminho_mcp)
+    destino.write_text(html_do_painel(dados_do_painel(caminho_mcp)),
+                       encoding="utf-8")
+    return destino
+
+
+def _painel(caminho_mcp, saida=None):
+    """O `--painel` do CLI. Não toca na rede e não escreve na planilha."""
+    saida = sys.stdout if saida is None else saida
+    try:
+        destino = gerar_painel(caminho_mcp)
+    except (SemCotacao, RazaoIlegivel) as e:
+        print(str(e), file=saida)
+        return 1
+    except OSError as e:
+        print("não deu para escrever o painel: %s" % e, file=saida)
+        return 1
+    print("painel em %s" % destino, file=saida)
+    print("abra com o navegador (duplo clique no arquivo).", file=saida)
+    return 0
+
+# O molde da página. Um arquivo só, sem <script src> e sem folha de estilo de
+# fora: o painel é aberto por file:// numa máquina da OM, onde CDN bloqueado
+# deixaria a tela em branco exatamente onde ela precisa funcionar. O JavaScript
+# daqui filtra, ordena e desenha — nenhuma conta, nenhum critério. Tudo o que a
+# página AFIRMA sobre a pesquisa vem pronto de `dados_do_painel`.
+MOLDE_PAINEL = """<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de revisão da cotação</title>
+<style>
+:root{
+  --tinta:#1a1a1a; --fraca:#5d6470; --linha:#d7dbe0; --fundo:#f4f6f8;
+  --papel:#ffffff; --pendente:#b3261e; --fora:#a15c00; --obs:#1a5fb4; --ok:#1c7430;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);
+     font:14px/1.5 Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%}
+.folha{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:20px;margin:0 0 2px}
+.sub{color:var(--fraca);font-size:13px;margin:0 0 18px}
+.sub a{color:var(--obs)}
+.cartao{background:var(--papel);border:1px solid var(--linha);border-radius:6px;
+        padding:14px 16px;margin-bottom:16px}
+.aviso{border-left:4px solid var(--pendente)}
+.aviso p{margin:0 0 8px;font-weight:bold}
+.aviso p:last-child{margin-bottom:0}
+.revisar p{margin:0 0 4px;white-space:pre-wrap}
+.revisar p:first-child{font-weight:bold}
+.revisar p:last-child{margin-bottom:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chip{border:1px solid var(--linha);background:var(--papel);border-radius:999px;
+      padding:5px 12px;font:inherit;color:var(--tinta);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--tinta);color:var(--papel);
+                           border-color:var(--tinta)}
+.chip .n{color:var(--fraca);margin-left:6px}
+.chip[aria-pressed="true"] .n{color:#c9ced6}
+.busca{width:100%;padding:8px 10px;border:1px solid var(--linha);border-radius:4px;
+       font:inherit;margin-bottom:12px;background:var(--papel);color:var(--tinta)}
+.rolo{overflow-x:auto;background:var(--papel);border:1px solid var(--linha);
+      border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px 10px;text-align:left;vertical-align:top;
+      border-bottom:1px solid var(--linha)}
+th{background:#eef1f4;font-weight:bold;white-space:nowrap;position:sticky;top:0}
+th.ord{cursor:pointer}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:#f7f9fb}
+tr.pendente td:first-child{box-shadow:inset 3px 0 var(--pendente)}
+tr.fora td:first-child{box-shadow:inset 3px 0 var(--fora)}
+tr.obs td:first-child{box-shadow:inset 3px 0 var(--obs)}
+tr.ok td:first-child{box-shadow:inset 3px 0 var(--ok)}
+tr.andamento td:first-child{box-shadow:inset 3px 0 var(--fraca)}
+.sit{font-weight:bold;white-space:nowrap}
+.sit.pendente{color:var(--pendente)} .sit.fora{color:var(--fora)}
+.sit.obs{color:var(--obs)} .sit.ok{color:var(--ok)}
+.sit.andamento{color:var(--fraca)}
+.desc{min-width:220px;max-width:340px}
+.nota{color:var(--fraca);font-size:12px;max-width:300px}
+.prob{color:var(--pendente);font-size:12px;font-weight:bold}
+.vazio{padding:24px;text-align:center;color:var(--fraca)}
+.rodape{color:var(--fraca);font-size:12px;margin-top:16px}
+@media print{
+  body{background:#fff} .chips,.busca{display:none}
+  .rolo,.cartao{border:none} th{position:static}
+  tr td:first-child{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="folha">
+  <h1 id="titulo">Painel de revisão</h1>
+  <p class="sub" id="sub"></p>
+  <div id="avisos"></div>
+  <div id="revisar"></div>
+  <input class="busca" id="busca" type="search"
+         placeholder="filtrar por descrição, CATMAT ou número do item">
+  <div class="chips" id="chips"></div>
+  <div class="rolo">
+    <table>
+      <thead><tr>
+        <th class="n ord" data-ord="num">Item</th>
+        <th class="n">Linha</th>
+        <th class="desc">Descrição (TR)</th>
+        <th>UN</th>
+        <th class="n">Qtd</th>
+        <th class="n ord" data-ord="alvo">Preço-alvo</th>
+        <th class="n">CATMAT</th>
+        <th class="n ord" data-ord="mediana">Mediana</th>
+        <th class="n ord" data-ord="delta_pct">&#916;%</th>
+        <th class="n">Fontes</th>
+        <th>Situação</th>
+        <th class="nota">Observação</th>
+      </tr></thead>
+      <tbody id="corpo"></tbody>
+    </table>
+  </div>
+  <div id="nada"></div>
+  <p class="rodape" id="rodape"></p>
+</div>
+<script id="dados" type="application/json">__DADOS__</script>
+<script>
+(function(){
+  "use strict";
+  var D = JSON.parse(document.getElementById("dados").textContent);
+  var itens = D.itens || [];
+  var filtro = "todos", busca = "", ordem = null, invertida = false;
+
+  function txt(v){ return (v === null || v === undefined) ? "" : String(v); }
+  function reais(v){
+    if (v === null || v === undefined) return "";
+    return v.toLocaleString("pt-BR", {minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2});
+  }
+  function quantia(v){
+    // quantidade não é preço: 5 rolos se escrevem "5", não "5,00"
+    if (v === null || v === undefined) return "";
+    return v.toLocaleString("pt-BR", {maximumFractionDigits: 3});
+  }
+  function delta(v){
+    if (v === null || v === undefined) return "";
+    return (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  }
+  function el(tag, classe, texto){
+    var e = document.createElement(tag);
+    if (classe) { e.className = classe; }
+    if (texto !== undefined) { e.textContent = texto; }
+    return e;
+  }
+
+  function cabecalho(){
+    document.getElementById("titulo").textContent =
+      "Revisão da cotação " + txt(D.id_cotacao) + " — " + txt(D.mcp);
+    var sub = document.getElementById("sub");
+    sub.appendChild(document.createTextNode(
+      itens.length + " itens · gerado em " + txt(D.gerado_em)));
+    if (D.filtros && D.filtros.length) {
+      sub.appendChild(document.createTextNode(
+        " · busca de compras: " + D.filtros.join(" / ")));
+    }
+    if (D.url_cotacao) {
+      sub.appendChild(document.createTextNode(" · "));
+      var a = el("a", null, "abrir a cotação no Compras.gov");
+      a.href = D.url_cotacao;
+      a.target = "_blank";
+      a.rel = "noopener";
+      sub.appendChild(a);
+    }
+    document.title = "Revisão da cotação " + txt(D.id_cotacao);
+  }
+
+  function blocos(){
+    if (D.avisos && D.avisos.length) {
+      var c = el("div", "cartao aviso");
+      D.avisos.forEach(function(a){ c.appendChild(el("p", null, a)); });
+      document.getElementById("avisos").appendChild(c);
+    }
+    if (D.a_revisar && D.a_revisar.length) {
+      var r = el("div", "cartao revisar");
+      D.a_revisar.forEach(function(l){ r.appendChild(el("p", null, l)); });
+      document.getElementById("revisar").appendChild(r);
+    }
+  }
+
+  function chips(){
+    var caixa = document.getElementById("chips");
+    var lista = [["todos", "todos"]];
+    ["pendente", "fora", "obs", "andamento", "ok"].forEach(function(k){
+      if (D.contagem && D.contagem[k]) { lista.push([k, D.rotulos[k]]); }
+    });
+    lista.forEach(function(par){
+      var b = el("button", "chip");
+      b.type = "button";
+      b.appendChild(document.createTextNode(par[1]));
+      var n = par[0] === "todos" ? itens.length : D.contagem[par[0]];
+      b.appendChild(el("span", "n", String(n)));
+      b.setAttribute("aria-pressed", par[0] === filtro ? "true" : "false");
+      b.addEventListener("click", function(){
+        filtro = par[0];
+        Array.prototype.forEach.call(caixa.children, function(o){
+          o.setAttribute("aria-pressed", o === b ? "true" : "false");
+        });
+        desenhar();
+      });
+      caixa.appendChild(b);
+    });
+  }
+
+  function ordenar(){
+    document.querySelectorAll("th.ord").forEach(function(th){
+      th.addEventListener("click", function(){
+        var chave = th.getAttribute("data-ord");
+        invertida = (ordem === chave) ? !invertida : false;
+        ordem = chave;
+        desenhar();
+      });
+    });
+  }
+
+  function visiveis(){
+    var lista = itens.filter(function(i){
+      if (filtro !== "todos" && i.atencao !== filtro) { return false; }
+      if (!busca) { return true; }
+      var alvo = [i.num, i.desc, i.catmat, i.catmat_no_sistema, i.linha]
+                   .map(txt).join(" ").toLowerCase();
+      return alvo.indexOf(busca) >= 0;
+    });
+    if (ordem) {
+      lista = lista.slice().sort(function(a, b){
+        var x = a[ordem], y = b[ordem];
+        if (x === null || x === undefined) { return 1; }
+        if (y === null || y === undefined) { return -1; }
+        if (ordem === "num") { x = parseFloat(x) || 0; y = parseFloat(y) || 0; }
+        return x < y ? -1 : (x > y ? 1 : 0);
+      });
+      if (invertida) { lista.reverse(); }
+    }
+    return lista;
+  }
+
+  function celula(tr, classe, texto, titulo){
+    var td = el("td", classe, texto);
+    if (titulo) { td.title = titulo; }
+    tr.appendChild(td);
+    return td;
+  }
+
+  function desenhar(){
+    var corpo = document.getElementById("corpo");
+    corpo.textContent = "";
+    var lista = visiveis();
+    lista.forEach(function(i){
+      var tr = el("tr", i.atencao);
+      celula(tr, "n", txt(i.num));
+      celula(tr, "n", txt(i.linha));
+      celula(tr, "desc", i.desc === null ? "(sem descrição na planilha)"
+                                         : txt(i.desc));
+      celula(tr, null, txt(i.un));
+      celula(tr, "n", quantia(i.qtd));
+      celula(tr, "n", reais(i.alvo));
+      celula(tr, "n", txt(i.catmat) || txt(i.catmat_no_sistema),
+             i.candidatos && i.candidatos.length
+               ? "CATMAT testados: " + i.candidatos.join(", ") : "");
+      celula(tr, "n", i.mediana === null ? "PENDENTE" : reais(i.mediana));
+      celula(tr, "n", delta(i.delta_pct));
+      celula(tr, "n", i.fontes ? String(i.fontes) + (i.fonte_manual ? "*" : "")
+                               : "");
+      celula(tr, "sit " + i.atencao, D.rotulos[i.atencao] || i.atencao,
+             i.etapa ? "etapa: " + i.etapa : "");
+      var nota = el("td", "nota");
+      if (i.problema) { nota.appendChild(el("div", "prob", i.problema)); }
+      if (i.obs) { nota.appendChild(el("div", null, i.obs)); }
+      tr.appendChild(nota);
+      corpo.appendChild(tr);
+    });
+    var nada = document.getElementById("nada");
+    nada.textContent = "";
+    if (!lista.length) {
+      nada.appendChild(el("div", "vazio", "nenhum item com esse filtro."));
+    }
+    document.getElementById("rodape").textContent =
+      "razão: " + txt(D.razao) + " · a coluna Fontes traz quantas compras "
+      + "compõem a mediana; * marca o item que tem a fonte manual do preço de "
+      + "internet. Concluir a cotação é ato seu, na tela do Compras.gov.";
+  }
+
+  document.getElementById("busca").addEventListener("input", function(e){
+    busca = e.target.value.trim().toLowerCase();
+    desenhar();
+  });
+
+  cabecalho();
+  blocos();
+  chips();
+  ordenar();
+  desenhar();
+})();
+</script>
+</body>
+</html>"""
+
+
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser(
@@ -2043,6 +2575,9 @@ def main(argv=None):
                       help="retoma de onde o razão parou (token novo)")
     acao.add_argument("--status", action="store_true",
                       help="mostra o razão; não toca na rede")
+    acao.add_argument("--painel", action="store_true",
+                      help="escreve <mcp>.painel.html com razão e planilha "
+                           "juntos; não toca na rede")
     # o filtro da busca de compras. O padrão é a janela de um ano da IN SEGES/ME
     # 65/2021, art. 5º, §1º — não há opção de rodar sem filtro, porque não há
     # pesquisa legítima sem janela
@@ -2054,6 +2589,8 @@ def main(argv=None):
                    help="restringe a busca de compras a uma UF (ex.: RJ)")
     a = p.parse_args(argv)
 
+    if a.painel:
+        return _painel(a.arquivo)
     if a.status or not (a.criar or a.continuar):
         return _status(a.arquivo)
 

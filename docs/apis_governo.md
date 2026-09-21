@@ -639,3 +639,21 @@ captura de token de 600 s só para descobrir o motivo.
 - Fontes recém-buscadas nascem com `compoeConsolidacao: true`, `fonte.codigo: "C"`.
 - `sugerir_catmat` funciona dentro do ciclo: o item 1 recebeu 4 candidatos e os
   recusou pela faixa do alvo; o item 2 aceitou o primeiro.
+
+### O frontend tem uma rota só com id (lido do bundle, 2026-09-21)
+
+`main.<hash>.js` do `pesquisa-precos-frontend` declara **nove rotas**, e apenas
+uma recebe parâmetro:
+
+```
+'', 'acesso-nao-autorizado', 'arealogada', 'iniciar-sessao', 'loginfake',
+'manter-cotacao-basica/:id', 'pesquisa', 'relatorio', 'sessao-encerrada'
+```
+
+`manter-itens`, `manter-consolidacao` e `manter-compras-gov-br` **não são
+rotas**: são componentes dentro de `manter-cotacao-basica`, abertos por aba e
+modal, com o item guardado em `sessionStorage`. Logo **não existe endereço por
+item** — quem quiser levar o usuário a um item específico só pode levá-lo à
+cotação. O relatório, o `--status` e o `--painel` linkam a cotação e nomeiam o
+item; inventar `.../item/{id}` daria 404 ou, pior, a tela errada.
+

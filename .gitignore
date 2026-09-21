@@ -19,3 +19,6 @@ examples/samples/ETP7440*.pdf
 compras_sessao.json
 *.jwt
 _fumaca/
+
+# páginas geradas pelo --painel (derivadas do razão + planilha)
+*.painel.html

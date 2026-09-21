@@ -206,6 +206,7 @@ python $P/compras_sessao.py --capturar                       # token do navegado
 python $P/pesquisa_compras.py --arquivo MCP_ELETRICA_2026.xlsx --criar
 python $P/pesquisa_compras.py --arquivo MCP_ELETRICA_2026.xlsx --continuar
 python $P/pesquisa_compras.py --arquivo MCP_ELETRICA_2026.xlsx --status
+python $P/pesquisa_compras.py --arquivo MCP_ELETRICA_2026.xlsx --painel
 ```
 
 ### O token acaba no meio — isso é o funcionamento normal
@@ -224,6 +225,33 @@ motivo; `--criar` sobre razão existente apenas retoma.)
 
 `--status` lê o razão do disco: **não toca na rede e não pede token**. É o comando para olhar dias
 depois em que pé está a cotação.
+
+### `--painel` — a revisão numa página
+
+`--painel` escreve `<MCP>.painel.html` ao lado da planilha e sai. Também **não toca na rede e não
+pede token**: abre o razão e o `.xlsx`, junta os dois e mostra item a item a descrição (TR), a
+unidade e a quantidade **que foram para a cotação** (as colunas OTIM. quando preenchidas), o
+preço-alvo, o CATMAT, a mediana, o Δ%, quantas fontes compõem a mediana e o que precisa de gente —
+com filtro por situação, busca e link para a cotação no Compras.gov.
+
+É a mesma informação do terminal em forma de tabela, e para uma lista de 3 itens o terminal basta.
+Vale a pena num MCP de 40 ou 80 linhas, onde o bloco `A REVISAR` nomeia oito itens e o olho tem de
+achar cada um deles.
+
+**A página não calcula nada.** Situação, mediana, Δ%, observação e o bloco `A REVISAR` saem prontos
+de `dados_do_painel`, que chama as mesmas funções do relatório (`_resultado_do_item`,
+`_fora_da_tolerancia`, `_a_revisar`). O JavaScript filtra, ordena e desenha. Uma segunda
+implementação da regra em JS poria painel e terminal para discordar sobre o que concluir — sobre
+registro oficial de pesquisa de preços.
+
+O painel avisa em vermelho, no topo, quando a assinatura do MCP na planilha **não bate** com a
+gravada no razão: a descrição e o preço-alvo na tela não seriam os que foram cotados. Planilha
+aberta no LibreOffice ou apagada não derruba a página — sai o aviso e o razão sozinho ainda mostra
+mediana e Δ%. Linha que não dá para cotar (sem DESCRIÇÃO (TR), por exemplo) aparece nomeada, em vez
+de interromper a leitura.
+
+O arquivo é autocontido: nenhum `<script src>`, nenhuma folha de estilo de fora. Abre por duplo
+clique numa máquina da OM sem internet, e imprime.
 
 ### O que o script faz
 

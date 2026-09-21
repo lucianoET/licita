@@ -1088,6 +1088,10 @@ def _tirar_da_composicao(sessao, fontes):
 # é a mesma regra que faz o sistema marcar `compraMaisDeAno` nas fontes que
 # estouram a janela: ele sabe, e só não filtra porque ninguém pediu.
 JANELA_PADRAO_MESES = 12
+# Teto imposto pelo próprio backend, não escolha nossa: janela maior responde
+# HTTP 400 "A pesquisa deve ser aplicada nas compras concluídas até 12 meses /
+# 365 dias." (observado em 2026-09-21). Coincide com a IN 65/2021, art. 5º §1º.
+JANELA_MAXIMA_MESES = 12
 UNIDADE_TEMPO_MES = "M"      # o enum do contrato é D|M
 SCHEMA_FILTRO = "FiltroPesquisaComprasDTO"
 
@@ -1139,6 +1143,15 @@ def filtro_da_busca(meses=JANELA_PADRAO_MESES, uf=None):
     if janela <= 0:
         raise ValueError("a janela da pesquisa tem que ser de pelo menos 1 mês "
                          "(recebi %r)" % (meses,))
+    if janela > JANELA_MAXIMA_MESES:
+        # O backend recusa: "A pesquisa deve ser aplicada nas compras concluídas
+        # até 12 meses / 365 dias." (observado em 2026-09-21, HTTP 400). O teto
+        # é o da IN 65/2021 art. 5º §1º, e recusar aqui é mais barato do que
+        # gastar uma chamada do token para ouvir a mesma coisa do servidor.
+        raise ValueError("a janela da pesquisa não passa de %d meses: o "
+                         "Compras.gov recusa período maior (IN SEGES/ME 65/2021, "
+                         "art. 5º, §1º). Recebi %r"
+                         % (JANELA_MAXIMA_MESES, meses))
     filtro = {"quantidadeTempo": janela, "unidadeTempo": UNIDADE_TEMPO_MES}
     sigla = str(uf or "").strip().upper()
     if sigla:

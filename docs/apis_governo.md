@@ -482,3 +482,94 @@ E uma quinta, que não sai do mesmo teste:
   mesmo. Nesse caso a retomada relê as fontes do item e o preço duplicado entra
   na composição: aparece no rascunho que o usuário revisa, mas puxa a mediana.
   Hoje não há recuperação para isso, só a revisão na tela.
+
+---
+
+## Observado na primeira execução real (2026-09-21, cotação 1446911, UASG 744030)
+
+Três das cinco perguntas em aberto foram respondidas contra o sistema de
+verdade, e duas coisas novas apareceram. **O que está aqui foi visto, não
+inferido do contrato.**
+
+### `POST /v1/cotacoes` devolve a cotação inteira
+
+Sem corpo na requisição. 200 com `{idCotacao, uasg, ano, numero, status:{codigo,
+descricao}, idCotacaoOrigem, numeroCotacaoOrigem, anoCotacaoOrigem, uasgOrigem,
+editor, titulo, observacao}`. `status.codigo` nasce `"R"` (Rascunho) e `titulo`/
+`observacao` nascem `null` — daí o `PUT .../informacoes-basicas` logo em seguida.
+
+### `POST /v1/itens-cotacao/cotacao/{id}` confirma: nenhum id na resposta
+
+200 com `{"mensagemPesquisaCompras": ""}`. A leitura de volta é o único jeito de
+saber o `idItemCotacao` de cada linha — não é precaução, é a única via.
+
+### A leitura de volta devolve o texto **byte a byte** (pergunta 2, respondida)
+
+Mandado e recebido, sem uma diferença:
+
+```
+enviado:  "TESTE FUMACA A — item sem CATMAT, com acentuação e  espaços  duplos"
+recebido: "TESTE FUMACA A — item sem CATMAT, com acentuação e  espaços  duplos"
+```
+
+Acento, travessão e espaço duplo preservados. `codigo: null` continua `null` (o
+backend **não** atribui CATMAT a item que foi sem ele); `codigo: 150413` volta
+como inteiro; `quantidade` volta inteira. **A reconciliação pela tripla
+(descrição, código, quantidade) é segura.**
+
+Um detalhe que não afeta a tripla: `unidadeFornecimentoComposta` volta montada a
+partir do `nomeUnidadeFornecimento`, com espaço à direita — mandando
+`siglaUnidadeFornecimento: "CX"` e `nomeUnidadeFornecimento: "CAIXA"`, volta
+`"CAIXA "`. Não use esse campo para casar item.
+
+### `PUT /v1/itens-cotacao/{id}/{catmat}/{tipo}` exige corpo (pergunta 3, respondida)
+
+| corpo | resposta |
+|---|---|
+| `[]` | **200**, corpo `[]` |
+| nenhum | **400** Bad Request |
+
+Resolve a divergência entre as três fontes: a rota **é** a troca de CATMAT (o
+código muda e a leitura de volta confirma), e o `requestBody` obrigatório do
+contrato é real. Mandar sem corpo, como o plano previa, reprovaria todo
+candidato de todo item — e, com o `continue` que o plano também previa, a
+planilha inteira voltaria com CATMAT vazio, sem um erro sequer.
+
+### A busca de compras recusa filtro vazio e janela maior que um ano
+
+| filtro | resposta |
+|---|---|
+| `{}` | **400** `{"mensagem": "Um período precisa ser especificado para a execução da pesquisa"}` |
+| `{"quantidadeTempo": 60, "unidadeTempo": "M"}` | **400** `{"mensagem": "A pesquisa deve ser aplicada nas compras concluídas até 12 meses / 365 dias."}` |
+| `{"quantidadeTempo": 12, "unidadeTempo": "M"}` | **200** `{"mensagemPesquisaCompras": null}` |
+
+Duas consequências:
+
+1. O filtro vazio que o código mandava antes de `b7f388a` **não era só um
+   problema de conformidade — era um 400 em todo item.** A etapa 3 não teria
+   funcionado uma vez sequer.
+2. Os 12 meses da IN 65/2021 art. 5º §1º são **teto imposto pelo backend**, não
+   só regra jurídica. `JANELA_MAXIMA_MESES` recusa localmente para não gastar
+   chamada da janela de 600 s ouvindo o servidor dizer o mesmo.
+
+`GET /v1/itens-cotacao-fonte-compra/item-cotacao/{id}/ultimo-filtro` devolve o
+filtro com a forma **de leitura**, diferente da de escrita: `unidadeTempo` volta
+como objeto `{"codigo": "M", "descricao": "Meses"}`, não como a string `"M"`.
+Quem reaproveitar esse retorno como corpo de uma nova busca precisa converter.
+
+### Resta confirmar
+
+As três perguntas abaixo precisam de um item que a busca **encontre**: no teste,
+o CATMAT 150413 não trouxe nenhuma compra na janela de 12 meses, e sem fonte
+nenhuma as três ficam sem resposta.
+
+1. Trocar o CATMAT (ou repetir a busca) apaga as fontes já encontradas? Com
+   fontes na mão: anotar os `idItemCotacaoFonte`, trocar o código e reler **sem**
+   buscar de novo. Lista vazia ⇒ apaga; mesmos ids ⇒ não apaga. O código está
+   escrito para funcionar dos dois jeitos, e `_tirar_da_composicao` já tolera o
+   404 que o caso "apaga" produz.
+2. Qual o estado padrão de "Compor" da fonte manual recém-lançada? O ciclo
+   afirma o estado com um PUT em vez de supor, ao custo de uma chamada por item.
+3. A `mediana` que o `PUT .../metodo/MEDIANA` devolve já é a de depois do
+   recálculo? Comparar com um `GET /v1/itens-cotacao/{id}` feito após o
+   `PUT .../recalculo/{id}` no mesmo item.

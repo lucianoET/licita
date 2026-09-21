@@ -18,3 +18,4 @@ examples/samples/ETP7440*.pdf
 # credencial de sessão do Compras.gov (nunca no repo)
 compras_sessao.json
 *.jwt
+_fumaca/

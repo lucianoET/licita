@@ -185,6 +185,14 @@ class _Coletor(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def _cabecalhos(self):
+        # Uma resposta por conexão. O ouvinte atende uma requisição de cada vez,
+        # e o Chrome manda o preflight de Private Network Access numa conexão
+        # keep-alive: mantendo-a aberta, o servidor fica preso nela esperando
+        # uma segunda requisição que não vem, e o POST com o token — que o
+        # navegador abre em OUTRA conexão — nunca chega a ser aceito. A captura
+        # travava sem erro nenhum, dos dois lados.
+        self.close_connection = True
+        self.send_header("Connection", "close")
         # o navegador exige CORS + Private Network Access para falar com o
         # localhost a partir de uma página https
         self.send_header("Access-Control-Allow-Origin", "*")

@@ -2216,9 +2216,11 @@ def test_cli_completo_relata_fecha_e_deixa_o_concluir_com_o_usuario(
 def test_cli_leva_a_janela_e_a_uf_ate_a_busca(tmp_path, monkeypatch, capsys):
     """
     De nada adianta o padrão de 12 meses se a CLI não tem como mudá-lo: a
-    pesquisa de uma dispensa regional se restringe por UF, e a de um item raro
-    às vezes precisa de janela maior — com a janela registrada, que é o que a
-    IN 65/2021 cobra.
+    pesquisa de uma dispensa regional se restringe por UF, e às vezes se quer
+    uma janela mais curta que a legal — com a janela registrada, que é o que a
+    IN 65/2021 cobra. Mais que 12 meses o backend não aceita (ver
+    `test_janela_maior_que_um_ano_e_recusada_antes_de_gastar_o_token`), então o
+    exemplo aqui encurta em vez de esticar.
     """
     arquivo = tmp_path / "MCP.xlsx"
     pedidos = {}
@@ -2229,10 +2231,10 @@ def test_cli_leva_a_janela_e_a_uf_ate_a_busca(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(pc, "rodar_ciclo", espiao)
     _sessao_falsa_no_lugar(monkeypatch, _sessao_do_fecho())
-    codigo = pc.main(["--arquivo", str(arquivo), "--criar", "--meses", "24",
+    codigo = pc.main(["--arquivo", str(arquivo), "--criar", "--meses", "6",
                       "--uf", "rj"])
     assert codigo == 0
-    assert pedidos["filtro"] == {"quantidadeTempo": 24, "unidadeTempo": "M",
+    assert pedidos["filtro"] == {"quantidadeTempo": 6, "unidadeTempo": "M",
                                  "siglaUF": "RJ"}
 
 
@@ -2499,3 +2501,20 @@ def test_itens_impedidos_tambem_confere_o_contrato(tmp_path, monkeypatch):
     problemas = pc.itens_impedidos(str(tmp_path / "MCP.xlsx"))
     assert len(problemas) == 1
     assert "linha 8" in problemas[0] and "fora do contrato" in problemas[0]
+
+
+def test_janela_maior_que_um_ano_e_recusada_antes_de_gastar_o_token():
+    """
+    O backend responde 400 "A pesquisa deve ser aplicada nas compras concluídas
+    até 12 meses / 365 dias." (observado 2026-09-21). Recusar aqui custa zero;
+    descobrir no servidor custa uma chamada da janela de 600 s — e, se o usuário
+    pediu 24 meses, ele pediu algo que a IN 65/2021 art. 5º §1º não permite.
+    """
+    with pytest.raises(ValueError) as e:
+        pc.filtro_da_busca(meses=24)
+    assert "12" in str(e.value) and "24" in str(e.value)
+
+
+def test_janela_de_doze_meses_passa():
+    """O teto é 12, não 11: a borda tem que ser aceita."""
+    assert pc.filtro_da_busca(meses=12)["quantidadeTempo"] == 12

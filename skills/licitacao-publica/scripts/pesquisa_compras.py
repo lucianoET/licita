@@ -1844,6 +1844,21 @@ def _a_revisar(resumo, fecho=None):
     return linhas
 
 
+TELA_DA_COTACAO = (cs.ORIGEM
+                   + "/pesquisa-precos-frontend/manter-cotacao-basica/%s")
+
+
+def url_da_cotacao(id_cotacao):
+    """
+    O endereço da cotação na tela do Compras.gov, ou "" sem id.
+
+    Vale a linha porque o relatório termina dizendo quais itens precisam de
+    gente, e a pessoa que lê isso vai para a tela — sem o endereço, procura a
+    cotação na lista à mão.
+    """
+    return TELA_DA_COTACAO % id_cotacao if id_cotacao else ""
+
+
 def relatorio(resumo, fecho=None):
     """
     Linhas do relatório por item — é o que o usuário lê antes de concluir.
@@ -1856,6 +1871,7 @@ def relatorio(resumo, fecho=None):
     itens = resumo.get("itens") or {}
     cabecalho = "cotação %s | razão em %s" % (resumo.get("id_cotacao"),
                                               resumo.get("razao"))
+    endereco = url_da_cotacao(resumo.get("id_cotacao"))
     if resumo.get("parou_em") is not None:
         # a mesma tabela sai na execução completa e na interrompida; sem esta
         # marca, o relatório salvo num arquivo não diz que é parcial, e a lista
@@ -1883,6 +1899,11 @@ def relatorio(resumo, fecho=None):
         linhas.extend(fecho["linhas"])
     linhas.append("")
     linhas.extend(_a_revisar(resumo, fecho))
+    if endereco:
+        # o relatório nomeia os itens que precisam de gente; o endereço é para
+        # onde essa gente vai. Sem ele, quem leu "item 37 fora da tolerância"
+        # ainda tem que caçar a cotação na tela do Compras.gov
+        linhas += ["", "a cotação na tela: %s" % endereco]
     return linhas
 
 
@@ -1999,6 +2020,9 @@ def _status(caminho_mcp, saida=None):
     if prontos:
         for linha in _a_revisar({"itens": prontos}):
             print(linha, file=saida)
+    endereco = url_da_cotacao(dados.get("id_cotacao"))
+    if endereco:
+        print("\na cotação na tela: %s" % endereco, file=saida)
     return 0
 
 

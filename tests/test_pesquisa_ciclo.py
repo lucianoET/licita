@@ -2562,3 +2562,33 @@ def test_data_de_coleta_ilegivel_nomeia_o_item_e_a_coluna():
     with pytest.raises(ValueError) as e:
         pc._data_iso("setembro", 7)
     assert "item 7" in str(e.value) and "DATA WEB" in str(e.value)
+
+
+def test_relatorio_termina_no_endereco_da_cotacao():
+    """
+    O relatório nomeia os itens que precisam de gente; o endereço é para onde
+    essa gente vai. Sem ele, quem leu "item 37 fora da tolerância" ainda tem
+    que caçar a cotação na lista do Compras.gov.
+    """
+    linhas = pc.relatorio(_resumo({1: _cotado()}, id_cotacao=1447174))
+    assert linhas[-1].endswith("/manter-cotacao-basica/1447174")
+
+
+def test_relatorio_sem_id_nao_inventa_endereco():
+    """Cotação que não chegou a existir não tem tela — e link quebrado engana."""
+    linhas = pc.relatorio(_resumo({1: _cotado()}, id_cotacao=None))
+    assert not any("manter-cotacao-basica" in l for l in linhas)
+
+
+def test_endereco_usa_a_origem_do_compras_sessao():
+    """Um segundo literal do domínio se descola do dia em que o SERPRO mudar."""
+    assert pc.url_da_cotacao(9).startswith(pc.cs.ORIGEM)
+
+
+def test_status_mostra_o_endereco_da_cotacao(tmp_path, capsys):
+    razao = pc.Razao.abrir(tmp_path / "MCP.xlsx", "a")
+    razao.dados["id_cotacao"] = 1447174
+    razao.marcar(1, id_item=11, etapa="pronto", mediana=1.6, catmat="150413")
+    razao.salvar()
+    pc.main(["--arquivo", str(tmp_path / "MCP.xlsx"), "--status"])
+    assert "/manter-cotacao-basica/1447174" in capsys.readouterr().out

@@ -42,7 +42,12 @@ class SessaoFalsa:
     def __init__(self, respostas=None, segundos=600):
         self.chamadas = []
         self.baixados = []
-        self.respostas = respostas or {}
+        self.respostas = dict(respostas or {})
+        # a releitura do item depois do PUT do CATMAT existe em todo caminho que
+        # busca fontes; o padrão é o comportamento real do backend (o código é o
+        # da criação). Teste que precise de outra resposta declara a rota exata
+        # — a chave mais longa vence
+        self.respostas.setdefault("GET /v1/itens-cotacao/1", item_criado_com_o_primeiro_catmat)
         self._servidas = {}
         self._segundos = segundos
 
@@ -67,6 +72,8 @@ class SessaoFalsa:
                 "inventa 200." % alvo)
         chave = max(casam, key=len)
         resposta = self.respostas[chave]
+        if callable(resposta):
+            return resposta(metodo, caminho, corpo, self.chamadas)
         if isinstance(resposta, list):
             servidas = self._servidas.get(chave, 0)
             self._servidas[chave] = servidas + 1
@@ -126,7 +133,7 @@ def _na_cotacao(id_item, descricao, codigo, quantidade):
 
 
 PARAFUSO = _na_cotacao(11, "Parafuso sextavado M6", 150413, 100)
-PORCA = _na_cotacao(12, "Porca sextavada M6", None, 50)
+PORCA = _na_cotacao(12, "Porca sextavada M6", 222222, 50)
 
 
 def _itens():
@@ -138,7 +145,7 @@ def _itens():
         {"num": 2, "desc_tr": "Porca sextavada M6", "desc_pedido": "porca",
          "un": "UN", "qtd": 50, "un_otm": None, "qtd_otm": None,
          "preco_web": 0.80, "loja": "XYZ", "link": "https://l.com/2",
-         "data_web": "18/09/2026", "catmat": None, "alvo": 1.04},
+         "data_web": "18/09/2026", "catmat": "222222", "alvo": 1.04},
     ]
 
 
@@ -547,9 +554,32 @@ def _sessao_da_busca(respostas=None):
     resposta para uma delas a redeclara: vence a chave mais longa, e
     `PUT_CATMAT` é o prefixo de todas as trocas do item 11.
     """
-    base = {PUT_CATMAT: SEM_CORPO, PUT_COMPOR: SEM_CORPO, POST_BUSCA: BUSCA_FEITA}
+    base = {PUT_CATMAT: SEM_CORPO, PUT_COMPOR: SEM_CORPO, POST_BUSCA: BUSCA_FEITA,
+            GET_ITEM_11: item_criado_com_o_primeiro_catmat,
+            GET_ITEM_12: item_criado_com_o_primeiro_catmat}
     base.update(respostas or {})
     return SessaoFalsa(base)
+
+
+GET_ITEM_11 = "GET /v1/itens-cotacao/11"
+GET_ITEM_12 = "GET /v1/itens-cotacao/12"
+
+
+def item_criado_com_o_primeiro_catmat(metodo, caminho, corpo, chamadas):
+    """
+    O backend real (verificado em 2026-10-15): o CATMAT entra no item na
+    CRIAÇÃO; o PUT /v1/itens-cotacao/{id}/{catmat}/M só consulta unidades e não
+    troca nada. O dublê devolve, na releitura, o código do primeiro PUT feito
+    no item — o que o MCP mandou na criação —, e os demais candidatos não
+    "pegam", como na vida real.
+    """
+    id_item = caminho.rstrip("/").rsplit("/", 1)[-1]
+    puts = [c[1] for c in chamadas
+            if c[0] == "PUT" and c[1].startswith("/v1/itens-cotacao/%s/" % id_item)
+            and c[1].count("/") == 5]
+    codigo = int(puts[0].split("/")[4]) if puts else None
+    return {"status": 200, "corpo": {"idItemCotacao": int(id_item), "codigo": codigo},
+            "erro": None}
 
 
 def _linhas_fonte(*precos, inicio=900, compoe=True):
@@ -795,7 +825,7 @@ def test_busca_de_fontes_segue_a_paginacao(tmp_path):
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
                                       _item_parafuso(), filtro=FILTRO, sugerir=lambda d: [])
     assert [f["id"] for f in fontes] == [900, 901]
-    assert len(_gets(sessao)) == 2
+    assert len([c for c in _gets(sessao) if "itens-cotacao-fonte" in c[1]]) == 2
 
 
 def test_leitura_de_fontes_incompleta_e_erro(tmp_path):
@@ -813,30 +843,38 @@ def test_leitura_de_fontes_incompleta_e_erro(tmp_path):
     assert "9" in str(e.value)
 
 
-def test_candidato_ruim_e_descartado_e_o_proximo_e_tentado(tmp_path):
+def test_candidato_que_nao_e_o_codigo_do_item_nao_busca_compras(tmp_path):
     """
-    CATMAT que nomeia outro artigo traz o preço daquele artigo. Fica-se com o
-    primeiro código cujos preços caem na faixa do alvo, e o item termina com
-    ele — não com o que trouxe preço qualquer.
-
-    A segunda leitura NÃO traz a fonte 900: este cenário é o do backend que
-    refaz a lista ao trocar o CATMAT. Então o "Compor" sobre a 900 responde 404,
-    e não 200 — era esse 200 de mentira, vindo do padrão do dublê, que escondia
-    o laço permanente do item.
+    O CATMAT nasce com o item (POST com `codigo`); o PUT /{catmat}/M só consulta
+    unidades. Verificado em 2026-10-15 na cotação 1489284. Um segundo candidato,
+    portanto, não "pega": a releitura do item continua mostrando o código da
+    criação, e o candidato cai SEM gastar busca de compras — buscar com ele
+    seria buscar com o código errado. O item fica pendente, para uma pessoa.
     """
-    sessao = _sessao_da_busca({
-        GET_FONTES: [_pagina_fontes(_linhas_fonte(99.0)),
-                     _pagina_fontes(_linhas_fonte(1.5, 1.6, inicio=950))],
-        "PUT /v1/itens-cotacao-fonte/900": {"status": 404, "corpo": None,
-                                            "erro": "Not Found"}})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(_linhas_fonte(99.0))})
     razao = _razao_no_item(tmp_path)
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
-    assert razao.item(1)["catmat"] == "777777"
+    assert fontes == []
+    assert razao.item(1)["catmat"] is None
     assert razao.item(1)["candidatos_testados"] == ["150413", "777777"]
-    assert [c[1] for c in sessao.chamadas if PUT_CATMAT[4:] in c[1]] == \
-        ["/v1/itens-cotacao/11/150413/M", "/v1/itens-cotacao/11/777777/M"]
-    assert len(fontes) == 2
+    assert razao.item(1)["catmat_no_sistema"] == "150413"
+    assert len(_posts(sessao)) == 1, "só o código do item busca compras"
+
+
+def test_item_criado_sem_catmat_para_o_ciclo_antes_da_busca(tmp_path):
+    """
+    Item sem código no Compras.gov faz a busca de compras devolver uma lista
+    genérica, igual para todos os itens (mediana 57,00 repetida na cotação
+    1489284). A releitura detecta e para antes do POST da busca.
+    """
+    sessao = _sessao_da_busca({"GET /v1/itens-cotacao/11": {
+        "status": 200, "corpo": {"idItemCotacao": 11, "codigo": None}, "erro": None}})
+    with pytest.raises(pc.ErroDoCompras) as e:
+        pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
+                                 filtro=FILTRO, sugerir=lambda d: [])
+    assert "SEM CATMAT" in str(e.value)
+    assert _posts(sessao) == [], "nenhuma busca de compras sem código"
 
 
 def test_fontes_do_candidato_anterior_nao_entram_na_conta(tmp_path):
@@ -849,14 +887,14 @@ def test_fontes_do_candidato_anterior_nao_entram_na_conta(tmp_path):
     A conta é sempre das fontes que o candidato aceito trouxe, e o que sobrou de
     candidato anterior sai da composição pelo checkbox "Compor".
     """
+    # a premissa (trocar o CATMAT do item) caiu em 2026-10-15; o que sobra dela
+    # é a garantia de que preço fora da faixa sai da composição
     velhas = _linhas_fonte(99.0)
-    novas = _linhas_fonte(1.5, 1.6, inicio=950)
-    sessao = _sessao_da_busca({GET_FONTES: [_pagina_fontes(velhas),
-                                       _pagina_fontes(velhas + novas)]})
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(velhas)})
     fontes = pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path),
                                       _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
-    assert [f["id"] for f in fontes] == [950, 951]
+    assert fontes == []
     assert _desligadas(sessao) == ["900"]
 
 
@@ -874,16 +912,13 @@ def test_fonte_que_sumiu_do_backend_nao_trava_o_item(tmp_path):
     chega do MCP sem CATMAT precisa de um segundo candidato como regra.
     """
     velhas = _linhas_fonte(99.0)
-    novas = _linhas_fonte(1.5, 1.6, inicio=950)
-    sessao = _sessao_da_busca({GET_FONTES: [_pagina_fontes(velhas),
-                                       _pagina_fontes(novas)],
+    sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(velhas),
                           "PUT /v1/itens-cotacao-fonte/900":
                               {"status": 404, "corpo": None, "erro": "Not Found"}})
     razao = _razao_no_item(tmp_path)
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
-    assert [f["id"] for f in fontes] == [950, 951]
-    assert razao.item(1)["catmat"] == "777777"
+    assert fontes == []
     assert razao.concluiu(1, "fontes"), \
         "a etapa tem que avançar: parada aqui, a retomada repete o mesmo 404"
 
@@ -973,7 +1008,7 @@ def test_item_sem_tentativa_anterior_nao_paga_leitura_a_mais(tmp_path):
     sessao = _sessao_da_busca({GET_FONTES: _pagina_fontes(_linhas_fonte(1.5, 1.6))})
     pc.buscar_fontes_do_item(sessao, _razao_no_item(tmp_path), _item_parafuso(),
                              filtro=FILTRO, sugerir=lambda d: [])
-    assert len(_gets(sessao)) == 1
+    assert len([c for c in _gets(sessao) if "itens-cotacao-fonte" in c[1]]) == 1
 
 
 def test_catmat_desconhecido_e_so_o_candidato_descartado(tmp_path):
@@ -987,9 +1022,11 @@ def test_catmat_desconhecido_e_so_o_candidato_descartado(tmp_path):
     razao = _razao_no_item(tmp_path)
     fontes = pc.buscar_fontes_do_item(sessao, razao, _item_parafuso(), filtro=FILTRO,
                                       sugerir=lambda d: ["777777"])
-    assert razao.item(1)["catmat"] == "777777"
-    assert len(fontes) == 2
-    assert len(_posts(sessao)) == 1, "o candidato recusado não chega a buscar compras"
+    # o 404 recusa o código da criação; o sugerido não é o código do item e
+    # também não pega — nenhum dos dois gasta busca de compras
+    assert razao.item(1)["catmat"] is None
+    assert fontes == []
+    assert len(_posts(sessao)) == 0, "candidato recusado não chega a buscar compras"
 
 
 def test_erro_na_troca_de_catmat_para_o_ciclo(tmp_path):
@@ -1162,6 +1199,8 @@ def _item_do_backend(mediana, id_item=11, status=200):
     """
     return {"status": status,
             "corpo": {"idItemCotacao": id_item, "metodoSelecionado": "MEDIANA",
+                      # o item nasceu com o CATMAT do MCP (11 → 150413, 12 → 222222)
+                      "codigo": {11: 150413, 12: 222222}.get(id_item),
                       "media": mediana, "mediana": mediana,
                       "menorPreco": mediana, "maiorPreco": mediana},
             "erro": None}
@@ -1239,6 +1278,9 @@ def _respostas_do_ciclo(so_o_item_2=False):
         # "Compor" e recálculo. Nenhuma devolve corpo
         PUT_CATMAT: SEM_CORPO,
         PUT_CATMAT_2: SEM_CORPO,
+        # a releitura do item depois da "troca": o código é o da criação
+        GET_ITEM_11: item_criado_com_o_primeiro_catmat,
+        GET_ITEM_12: item_criado_com_o_primeiro_catmat,
         PUT_COMPOR: SEM_CORPO,
         PUT_RECALCULO: SEM_CORPO,
         POST_BUSCA: BUSCA_FEITA,
@@ -1361,7 +1403,15 @@ def _ciclo_de_um_item(tmp_path, monkeypatch, sessao):
 
 
 def _leituras_do_item(sessao):
-    return [c for c in sessao.chamadas
+    """
+    Leituras do item para confirmar a mediana — as feitas DEPOIS do PUT do
+    método. A releitura logo após o PUT do CATMAT é outra pergunta (qual código
+    o item tem) e não entra nesta conta.
+    """
+    caminhos = [c[1] for c in sessao.chamadas]
+    metodo = [i for i, c in enumerate(caminhos) if "/metodo/" in c]
+    inicio = metodo[0] if metodo else len(caminhos)
+    return [c for c in sessao.chamadas[inicio:]
             if c[0] == "GET" and c[1] == "/v1/itens-cotacao/11"]
 
 
@@ -1431,8 +1481,8 @@ def test_mediana_divergente_e_confirmada_depois_do_recalculo(tmp_path, monkeypat
     assert "oficial" not in (falso.sincronizado[1]["obs"] or ""), \
         "confirmada e igual à calculada, não há divergência a relatar"
     ordem = [c[1] for c in sessao.chamadas]
-    assert ordem.index("/v1/itens-cotacao/recalculo/11") \
-        < ordem.index("/v1/itens-cotacao/11")
+    ultima_leitura = len(ordem) - 1 - ordem[::-1].index("/v1/itens-cotacao/11")
+    assert ordem.index("/v1/itens-cotacao/recalculo/11") < ultima_leitura
 
 
 def test_metodo_sem_mediana_faz_o_ciclo_ler_o_item(tmp_path, monkeypatch):
@@ -1454,8 +1504,10 @@ def test_mediana_oficial_ilegivel_sai_dita_na_obs(tmp_path, monkeypatch):
     Compras.gov confirmou um preço que ele não confirmou.
     """
     sessao = _sessao_de_um_item(_linhas_fonte(1.0, 1.05), mediana=None)
-    sessao.respostas["GET /v1/itens-cotacao/11"] = {"status": 500, "corpo": None,
-                                                    "erro": "Server Error"}
+    # a 1ª leitura é a do código (depois do PUT do CATMAT) e responde; a da
+    # mediana, depois do recálculo, é que falha
+    sessao.respostas["GET /v1/itens-cotacao/11"] = [
+        _item_do_backend(None), {"status": 500, "corpo": None, "erro": "Server Error"}]
     falso = _ciclo_de_um_item(tmp_path, monkeypatch, sessao)
     assert falso.sincronizado[1]["mediana"] == 1.0
     assert "oficial" in falso.sincronizado[1]["obs"]
@@ -1548,7 +1600,8 @@ def test_item_sem_catmat_util_vai_pendente_com_o_codigo_que_ficou_no_sistema(
     assert resultado["catmat"] is None
     assert resultado["mediana"] is None
     assert "faixa" in resultado["obs"]
-    assert "222222" in resultado["obs"]
+    # o código que ficou é o da criação do item (o do MCP); o sugerido não pega
+    assert "150413" in resultado["obs"]
     assert [c for c in sessao.chamadas if "fonte-manual" in c[1]] == []
 
 

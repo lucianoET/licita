@@ -1101,11 +1101,29 @@ def _trocar_catmat(sessao, id_item, catmat):
     """
     r = sessao.put("/v1/itens-cotacao/%s/%s/%s" % (id_item, catmat, TIPO_MATERIAL),
                    [])
-    if _ok(r):
-        return True
-    if r["status"] == 404:
-        return False
-    raise _falhou("aplicar o CATMAT %s ao item %s" % (catmat, id_item), r)
+    if not _ok(r):
+        if r["status"] == 404:
+            return False
+        raise _falhou("aplicar o CATMAT %s ao item %s" % (catmat, id_item), r)
+    # Verificado em 2026-10-15 (cotação 1489284): esta rota é, no frontend,
+    # `buscarUnidadeFornecimentoCatalogoComQuantidade` — CONSULTA as unidades do
+    # catálogo e responde 200 SEM gravar código nenhum no item. O CATMAT do item
+    # é o da criação (POST com `codigo`). Confiar no 200 mandou 33 itens sem
+    # código para a busca de compras, que sem código devolve a mesma lista
+    # genérica para todos (mediana 57,00 repetida em CATMATs diferentes). Quem
+    # diz qual código o item tem é a releitura do item.
+    lido = sessao.get("/v1/itens-cotacao/%s" % id_item)
+    if not _ok(lido):
+        raise _falhou("reler o item %s depois de aplicar o CATMAT %s"
+                      % (id_item, catmat), lido)
+    codigo = (lido.get("corpo") or {}).get("codigo")
+    if codigo in (None, ""):
+        raise ErroDoCompras(
+            "o item %s está SEM CATMAT no Compras.gov: o código só entra na criação "
+            "do item, e a busca de compras sem código devolve uma lista genérica que "
+            "não representa o item. Preencha a coluna CATMAT do MCP antes de criar a "
+            "cotação" % id_item)
+    return str(codigo).strip() == str(catmat).strip()
 
 
 def _tirar_da_composicao(sessao, fontes):
@@ -1647,6 +1665,15 @@ def rodar_ciclo(sessao, caminho_mcp, filtro=None, sugerir=None):
     if not ok:
         raise McpNaoAprovado("o MCP %s não está em condição de virar cotação: %s"
                              % (caminho_mcp, motivo))
+
+    sem_catmat = [i["num"] for i in dados["itens"] if not str(i.get("catmat") or "").strip()]
+    if sem_catmat:
+        # o CATMAT só entra no item na criação; item sem ele vai para a busca sem
+        # filtro de catálogo (ver _trocar_catmat). Parar ANTES da primeira escrita
+        raise ErroDoCompras(
+            "itens sem CATMAT no MCP: %s. O Compras.gov só aceita o código na criação "
+            "do item; preencha a coluna CATMAT antes de criar a cotação"
+            % ", ".join(str(n) for n in sem_catmat))
 
     razao = Razao.abrir(caminho_mcp, mp.assinatura_itens(dados["itens"]))
     criar_cotacao(sessao, razao, dados["processo"])

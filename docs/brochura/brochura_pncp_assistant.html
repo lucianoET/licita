@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNCP Assistant — Apresentação</title>
+<link rel="icon" href="../assets/brand/favicon.svg">
+<style>
+@page { size: A4; margin: 0; }
+:root { --navy:#0C2340; --azul:#1351B4; --ciano:#2BB3C0; --ambar:#F2A900; --cinza:#F2F5F9; --txt:#1E2A3B; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif; color: var(--txt); font-size: 9.2pt; line-height: 1.42; }
+.pg { width: 210mm; height: 297mm; position: relative; overflow: hidden; break-after: page; background: #fff; }
+.pg:last-child { break-after: auto; }
+.hero { background: var(--navy); color: #fff; padding: 14mm 18mm 11mm; position: relative;
+  background-image: linear-gradient(#ffffff0c 1px, transparent 1px), linear-gradient(90deg, #ffffff0c 1px, transparent 1px); background-size: 9mm 9mm; }
+.marca { display: flex; align-items: center; gap: 6mm; }
+.marca img { width: 22mm; height: 22mm; border-radius: 5mm; box-shadow: 0 0 0 1px #ffffff30; }
+.marca h1 { margin: 0; font-size: 30pt; letter-spacing: -.8px; } .marca h1 span { font-weight: 400; }
+.marca small { display: block; color: var(--ciano); font-weight: 600; letter-spacing: 1.5px; font-size: 9pt; }
+.hero h2 { font-size: 19pt; line-height: 1.2; margin: 8mm 0 3mm; max-width: 160mm; }
+.hero h2 em { font-style: normal; color: var(--ambar); }
+.hero p { color: #D6E0EE; font-size: 11pt; max-width: 155mm; margin: 0; }
+.corpo { padding: 7mm 18mm; }
+.sec { font-size: 9pt; font-weight: 700; letter-spacing: 2px; color: var(--azul); margin: 0 0 3mm; }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+.caixa { background: var(--cinza); border-radius: 4mm; padding: 5mm 6mm; }
+.caixa h3 { margin: 0 0 2mm; color: var(--navy); font-size: 12pt; }
+.caixa ul { margin: 0; padding-left: 4.5mm; } .caixa li { margin: .8mm 0; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin-top: 3mm; }
+.card { border: 1px solid #D5DDE8; border-radius: 4mm; padding: 4mm; border-top: 4px solid var(--ciano); }
+.card.hl { border-top-color: var(--ambar); }
+.card b { display: block; color: var(--navy); font-size: 10.5pt; margin-bottom: 1mm; }
+.card span { font-size: 8.2pt; color: #44546B; }
+.fluxo { display: flex; align-items: stretch; gap: 0; margin-top: 3mm; }
+.fluxo div { flex: 1; background: var(--navy); color: #fff; padding: 3.5mm 2.5mm; font-size: 8.6pt; font-weight: 600; text-align: center; clip-path: polygon(0 0, 92% 0, 100% 50%, 92% 100%, 0 100%, 8% 50%); }
+.fluxo div:first-child { clip-path: polygon(0 0, 92% 0, 100% 50%, 92% 100%, 0 100%); }
+.fluxo .hl { background: var(--ambar); color: var(--navy); }
+.fluxo div:nth-child(even):not(.hl) { background: var(--azul); }
+.nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin: 3mm 0; }
+.num { text-align: center; padding: 4mm 2mm; border-radius: 4mm; background: var(--cinza); }
+.num b { display: block; font-size: 22pt; color: var(--navy); line-height: 1.1; }
+.num span { font-size: 8.5pt; color: #44546B; }
+.shot { border: 1px solid #D5DDE8; border-radius: 3mm; width: 100%; display: block; object-fit: cover; object-position: top; }
+.leg { font-size: 8pt; color: #5A6B82; margin-top: 1.5mm; }
+.rodape { position: absolute; left: 0; right: 0; bottom: 0; background: var(--navy); color: #ffffffb8; font-size: 8.5pt; padding: 5mm 18mm; display: flex; justify-content: space-between; }
+.rodape b { color: #fff; }
+.faixa { position: absolute; left: 0; right: 0; bottom: 14mm; height: 2.5mm; background: linear-gradient(90deg, var(--ciano), var(--azul) 60%, var(--ambar)); }
+table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+td { padding: 1.4mm 2.5mm; border-bottom: 1px solid #E1E7EF; vertical-align: top; } td:first-child { font-weight: 600; color: var(--navy); width: 38mm; }
+@media screen { body { background: #E9EDF3; } .pg { margin: 20px auto; box-shadow: 0 4px 20px #0c234026; } }
+</style>
+</head>
+<body>
+
+<!-- PÁGINA 1 -->
+<div class="pg">
+  <div class="hero">
+    <div class="marca"><img src="../assets/brand/icone.svg" alt=""><div><h1>PNCP <span>Assistant</span></h1><small>AUTOMAÇÃO DE LICITAÇÕES · LEI 14.133/2021</small></div></div>
+    <h2>Pesquisa de preços por item, <em>defensável em auditoria</em>, com o mínimo de trabalho manual.</h2>
+    <p>Do pedido de material ao Termo de Referência: CATMAT, preço-alvo, mediana composta conforme a IN SEGES/ME nº 65/2021, mapa comparativo, DFD, ETP e TR prontos para colar no Compras.gov.br.</p>
+  </div>
+
+  <div class="corpo">
+    <div class="duas">
+      <div class="caixa">
+        <div class="sec">O PROBLEMA</div>
+        <ul>
+          <li>Pesquisa de preços item a item, manual, sujeita a erro e difícil de justificar.</li>
+          <li>CATMAT genérico para vários itens: mediana que não representa nenhum deles.</li>
+          <li>Token do Compras.gov.br expira em 10 minutos no meio do trabalho.</li>
+          <li>ETP e TR reescritos a cada processo, fora do modelo da AGU.</li>
+        </ul>
+      </div>
+      <div class="caixa">
+        <div class="sec">A SOLUÇÃO</div>
+        <ul>
+          <li>Um mapa comparativo por processo, aprovado e travado por assinatura de conteúdo (hash).</li>
+          <li>Mediana composta por item, em direção ao preço-alvo, com trilha de cada fonte.</li>
+          <li>Cotação reentrante: para e retoma de onde parou, sem perder itens.</li>
+          <li>Documentos validados contra o modelo antes de sair qualquer arquivo.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sec" style="margin-top:6mm">COMO FUNCIONA</div>
+    <div class="fluxo"><div>Pedido</div><div>MCP</div><div>Preço-alvo</div><div class="hl">Mediana</div><div>DFD · ETP · TR</div><div>Execução ARP</div></div>
+
+    <div class="sec" style="margin-top:6mm">O QUE ENTREGA</div>
+    <div class="cards">
+      <div class="card"><b>CATMAT</b><span>Sugestão pelos itens mais comprados do PDM e conferência com o termo pesquisado.</span></div>
+      <div class="card hl"><b>Mediana</b><span>2 a 3 fontes perto do alvo, ≥1 governamental, outliers desabilitados com motivo.</span></div>
+      <div class="card"><b>Auditoria</b><span>Aba FONTES e JSON com toda fonte consultada, parâmetros, SICAF e alertas.</span></div>
+      <div class="card"><b>Documentos</b><span>DFD, ETP Digital e TR modelo AGU, campo a campo, e Anexo I em planilha.</span></div>
+    </div>
+
+    <div class="nums">
+      <div class="num"><b>688</b><span>testes automatizados</span></div>
+      <div class="num"><b>0</b><span>token para preços em Dados Abertos</span></div>
+      <div class="num"><b>3</b><span>documentos gerados e validados</span></div>
+      <div class="num"><b>art. 86</b><span>limites de adesão verificados</span></div>
+    </div>
+  </div>
+  <div class="faixa"></div>
+  <div class="rodape"><span><b>PNCP Assistant</b> · ferramenta interna de apoio · UASG 744030</span><span>github.com/lucianoET/DEV_Licita</span></div>
+</div>
+
+<!-- PÁGINA 2 -->
+<div class="pg">
+  <div class="corpo" style="padding-top:10mm">
+    <div class="sec">REVISÃO EM UMA PÁGINA</div>
+    <img class="shot" style="height:76mm" src="../assets/screenshots/painel_cotacao.png" alt="Painel de revisão da cotação">
+    <div class="leg">Painel gerado a partir da cotação: o que está sem mediana, o que saiu da tolerância do alvo e o que está pronto.</div>
+
+    <div class="duas" style="margin-top:6mm">
+      <div>
+        <div class="sec">FONTES DE DADOS</div>
+        <table>
+          <tr><td>PNCP</td><td>Contratações, itens e resultados homologados; base das ferramentas no navegador.</td></tr>
+          <tr><td>Compras Dados Abertos</td><td>Painel de preços por CATMAT, contratações 14.133, ARP e SICAF, sem token.</td></tr>
+          <tr><td>Pesquisa de Preços (SERPRO)</td><td>Cotação oficial na conta do usuário, com sessão capturada do navegador.</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="sec">CONFORMIDADE</div>
+        <table>
+          <tr><td>Lei 14.133/2021</td><td>Arts. 18, 23, 40, 41 e 86.</td></tr>
+          <tr><td>IN SEGES 65/2021</td><td>Pesquisa por item, mínimo de fontes, justificativas.</td></tr>
+          <tr><td>IN SEGES 58/2022</td><td>Estrutura do ETP Digital.</td></tr>
+          <tr><td>Modelo AGU</td><td>TR – Aquisições, 12 seções.</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="duas" style="margin-top:6mm">
+      <div>
+        <div class="sec">FERRAMENTAS NO NAVEGADOR</div>
+        <img class="shot" style="height:40mm" src="../assets/screenshots/srp_licitacao.png" alt="SRP Licitação">
+        <div class="leg">Abrem com duplo clique, sem servidor e sem instalação.</div>
+      </div>
+      <div class="caixa">
+        <div class="sec">PRINCÍPIOS</div>
+        <ul>
+          <li>O sistema propõe; o agente de contratação decide e conclui na tela.</li>
+          <li>Fonte de preço nunca é excluída, só desabilitada com justificativa.</li>
+          <li>CATMAT é chave de busca; a especificação fica no TR.</li>
+          <li>Nenhum número de coleta incompleta é apresentado como total.</li>
+          <li>Texto pronto para o Compras.gov.br: Arial 12, preto, sem formatação.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="caixa" style="margin-top:5mm">
+      <b style="color:var(--navy);font-size:11pt">Comece em 3 comandos</b>
+      <div style="font-family:'DejaVu Sans Mono',monospace;font-size:8pt;margin-top:1.5mm;line-height:1.6">pip install openpyxl requests python-docx unidecode<br>python skills/licitacao-publica/scripts/mcp_processo.py --arquivo MCP.xlsx --novo pedido.txt<br>python skills/licitacao-publica/scripts/pesquisa_compras.py --arquivo MCP.xlsx --criar</div>
+    </div>
+  </div>
+  <div class="faixa"></div>
+  <div class="rodape"><span><b>PNCP Assistant</b> · manual completo em docs/manual</span><span>Python · Skills Claude · HTML standalone</span></div>
+</div>
+
+</body>
+</html>

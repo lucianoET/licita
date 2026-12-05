@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="PNCP Assistant — variação C (Documento)">
+  <title>PNCP Assistant — Documento</title>
+  <rect width="256" height="256" rx="56" fill="#0C2340"/>
+  <path d="M62 40h88l40 40v126a10 10 0 0 1-10 10H62a10 10 0 0 1-10-10V50a10 10 0 0 1 10-10z" fill="#FFFFFF"/>
+  <path d="M150 40v30a10 10 0 0 0 10 10h30z" fill="#C9D4E5"/>
+  <g fill="#0C2340" opacity=".8">
+    <rect x="72" y="72"  width="58" height="9" rx="4.5"/>
+    <rect x="72" y="96"  width="96" height="9" rx="4.5"/>
+    <rect x="72" y="120" width="80" height="9" rx="4.5"/>
+    <rect x="72" y="144" width="40" height="9" rx="4.5"/>
+  </g>
+  <circle cx="164" cy="164" r="38" fill="#0C2340" stroke="#F2A900" stroke-width="10"/>
+  <g fill="#2BB3C0"><rect x="146" y="166" width="9" height="14" rx="2"/><rect x="160" y="152" width="9" height="28" rx="2" fill="#F2A900"/><rect x="174" y="160" width="9" height="20" rx="2"/></g>
+  <path d="M192 192l26 26" stroke="#F2A900" stroke-width="14" stroke-linecap="round"/>
+</svg>

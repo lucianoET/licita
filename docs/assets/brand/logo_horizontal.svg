@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 256" role="img" aria-label="PNCP Assistant">
+  <title>PNCP Assistant</title>
+  
+  <g>  <rect width="256" height="256" rx="56" fill="#0C2340"/>
+  <g fill="#FFFFFF" opacity=".92">
+    <rect x="53"  y="146" width="22" height="50" rx="5"/>
+    <rect x="85"  y="124" width="22" height="72" rx="5"/>
+    <rect x="149" y="76"  width="22" height="120" rx="5"/>
+    <rect x="181" y="50"  width="22" height="146" rx="5"/>
+  </g>
+  <rect x="117" y="100" width="22" height="96" rx="5" fill="#F2A900"/>
+  <line x1="40" y1="100" x2="216" y2="100" stroke="#2BB3C0" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 12"/>
+  <circle cx="128" cy="100" r="9" fill="#0C2340" stroke="#2BB3C0" stroke-width="5"/>
+  <rect x="40" y="206" width="176" height="6" rx="3" fill="#2BB3C0" opacity=".55"/></g>
+  <text x="300" y="138" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" font-size="100" font-weight="800" letter-spacing="-2" fill="#0C2340">PNCP <tspan font-weight="400" fill="#0C2340">Assistant</tspan></text>
+  <text x="304" y="198" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" font-size="27" font-weight="600" letter-spacing="1.2" fill="#1351B4">PESQUISA DE PREÇOS · ETP · TR · LEI 14.133/2021</text>
+</svg>

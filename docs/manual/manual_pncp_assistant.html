@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNCP Assistant — Manual de uso</title>
+<link rel="icon" href="../assets/brand/favicon.svg">
+<style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+@page :first { margin: 0; }
+:root { --navy:#0C2340; --azul:#1351B4; --ciano:#2BB3C0; --ambar:#F2A900; --cinza:#F2F5F9; --txt:#1E2A3B; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif; color: var(--txt); font-size: 10.5pt; line-height: 1.55; }
+main { max-width: 820px; margin: 0 auto; padding: 0 8px; }
+h1, h2, h3 { color: var(--navy); line-height: 1.25; }
+h2, h3 { break-after: avoid; }
+h2 { font-size: 17pt; margin: 0 0 10px; padding-top: 6px; border-bottom: 3px solid var(--ambar); display: inline-block; }
+h3 { font-size: 12pt; margin: 18px 0 6px; }
+section { margin: 28px 0; }
+section.quebra { break-before: page; }
+p { margin: 6px 0 8px; }
+code, pre { font-family: "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace; font-size: 8.8pt; }
+code { background: var(--cinza); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--navy); color: #E8EEF7; padding: 12px 14px; border-radius: 8px; white-space: pre-wrap; break-inside: avoid; }
+pre .c { color: #7FD3DB; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5pt; break-inside: avoid; }
+th, td { border: 1px solid #D5DDE8; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: var(--cinza); color: var(--navy); }
+.nota { border-left: 4px solid var(--ciano); background: #EEF9FA; padding: 8px 12px; border-radius: 0 6px 6px 0; margin: 10px 0; break-inside: avoid; }
+.alerta { border-left: 4px solid var(--ambar); background: #FFF7E0; padding: 8px 12px; border-radius: 0 6px 6px 0; margin: 10px 0; break-inside: avoid; }
+figure { margin: 12px 0; break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #D5DDE8; border-radius: 8px; }
+figcaption { font-size: 8.8pt; color: #5A6B82; margin-top: 4px; }
+
+/* capa */
+.capa { height: 297mm; background: var(--navy); color: #fff; position: relative; overflow: hidden; break-after: page;
+  background-image: linear-gradient(#ffffff0c 1px, transparent 1px), linear-gradient(90deg, #ffffff0c 1px, transparent 1px); background-size: 9mm 9mm; }
+.capa .in { position: absolute; left: 22mm; right: 22mm; top: 70mm; }
+.capa img { width: 34mm; height: 34mm; border-radius: 8mm; box-shadow: 0 0 0 1px #ffffff30; }
+.capa h1 { color: #fff; font-size: 40pt; margin: 14mm 0 2mm; letter-spacing: -1px; }
+.capa h1 span { font-weight: 400; }
+.capa .sub { font-size: 16pt; color: var(--ciano); font-weight: 600; letter-spacing: .5px; }
+.capa .desc { margin-top: 12mm; font-size: 11.5pt; max-width: 130mm; color: #D6E0EE; }
+.capa .rod { position: absolute; left: 22mm; bottom: 20mm; font-size: 9.5pt; color: #ffffffa8; }
+.capa .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 6mm; background: linear-gradient(90deg, var(--ciano), var(--azul) 60%, var(--ambar)); }
+
+/* fluxo */
+.fluxo { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.fluxo div { flex: 1 1 0; min-width: 92px; background: var(--cinza); border: 1px solid #D5DDE8; border-radius: 8px; padding: 8px; font-size: 8.8pt; break-inside: avoid; }
+.fluxo b { display: block; color: var(--navy); font-size: 9.5pt; }
+.fluxo .hl { background: #FFF4D1; border-color: var(--ambar); }
+.toc ol { columns: 2; column-gap: 28px; padding-left: 18px; }
+.toc li { margin: 3px 0; }
+.toc a { color: var(--azul); text-decoration: none; }
+@media screen { body { background: #E9EDF3; } main { background: #fff; padding: 24px 40px 40px; } .capa { height: 560px; } .capa .in { top: 90px; } }
+</style>
+</head>
+<body>
+
+<div class="capa">
+  <div class="in">
+    <img src="../assets/brand/icone.svg" alt="">
+    <h1>PNCP <span>Assistant</span></h1>
+    <div class="sub">MANUAL DE USO · v1.0</div>
+    <p class="desc">Do pedido de material ao Termo de Referência: CATMAT, preço-alvo, pesquisa de preços conforme a IN SEGES/ME nº 65/2021, mapa comparativo, DFD, ETP, TR e acompanhamento da execução das atas de registro de preços.</p>
+  </div>
+  <div class="rod">Ferramenta interna de apoio · UASG 744030 · Lei nº 14.133/2021 · dezembro de 2026</div>
+  <div class="barra"></div>
+</div>
+
+<main>
+
+<section class="toc">
+  <h2>Sumário</h2>
+  <ol>
+    <li><a href="#s1">O que é o PNCP Assistant</a></li>
+    <li><a href="#s2">Instalação</a></li>
+    <li><a href="#s3">Visão geral do fluxo</a></li>
+    <li><a href="#s4">Etapa 1 — Pedido e MCP</a></li>
+    <li><a href="#s5">Etapa 2 — CATMAT e preço-alvo</a></li>
+    <li><a href="#s6">Etapa 3 — Pesquisa de preços</a></li>
+    <li><a href="#s7">Painel de revisão da cotação</a></li>
+    <li><a href="#s8">Etapa 4 — DFD, ETP e TR</a></li>
+    <li><a href="#s9">Execução de ARP e adesões</a></li>
+    <li><a href="#s10">Ferramentas no navegador</a></li>
+    <li><a href="#s11">Regras que o sistema protege</a></li>
+    <li><a href="#s12">Problemas comuns</a></li>
+    <li><a href="#s13">Referência rápida de comandos</a></li>
+  </ol>
+</section>
+
+<section id="s1">
+  <h2>1. O que é o PNCP Assistant</h2>
+  <p>Conjunto de scripts Python, skills do Claude e ferramentas HTML que automatiza a fase preparatória da contratação (Lei nº 14.133/2021, art. 18) e o acompanhamento das atas. O objetivo é um só: <b>pesquisa de preços por item, defensável em auditoria, com o mínimo de trabalho manual</b>.</p>
+  <table>
+    <tr><th>Componente</th><th>Função</th></tr>
+    <tr><td><code>skills/licitacao-publica</code></td><td>Pedido → MCP → pesquisa de preços → DFD/ETP/TR. Playbook em <code>SKILL.md</code>, referências por etapa em <code>references/</code>.</td></tr>
+    <tr><td><code>skills/analise-arp</code></td><td>Execução das ARP: homologado × empenhado × saldo, limites de adesão (art. 86).</td></tr>
+    <tr><td><code>tools/*.html</code></td><td>Ferramentas que abrem direto no navegador, sem servidor (consulta PNCP, carona, SRP).</td></tr>
+    <tr><td><code>tests/</code></td><td>Suíte pytest (688 testes), sem acesso à rede.</td></tr>
+  </table>
+  <div class="nota">O sistema produz <b>rascunhos e referências</b>. A conclusão da cotação, a assinatura dos documentos e a decisão sobre cada fonte continuam sendo atos do agente de contratação, na tela do Compras.gov.br.</div>
+</section>
+
+<section id="s2">
+  <h2>2. Instalação</h2>
+  <p>Requisitos: Python 3.10 ou superior, Git e um navegador atualizado. No Ubuntu (PEP 668), use o ambiente virtual do repositório.</p>
+<pre><span class="c"># clonar e preparar o ambiente</span>
+git clone https://github.com/lucianoET/licita.git
+cd licita
+python3 -m venv .venv
+.venv/bin/pip install openpyxl requests pytest python-docx unidecode
+
+<span class="c"># conferir a instalação (offline)</span>
+.venv/bin/python -m pytest -q
+python skills/licitacao-publica/scripts/precos_abertos.py --selftest</pre>
+  <p>Para usar as skills no Claude, gere os pacotes com <code>./build.sh</code> e importe <code>dist/licitacao-publica.skill</code> e <code>dist/analise-arp.skill</code>.</p>
+</section>
+
+<section id="s3" class="quebra">
+  <h2>3. Visão geral do fluxo</h2>
+  <div class="fluxo">
+    <div><b>1 · Pedido</b>Lista de links, modelos ou descrições.</div>
+    <div><b>2 · MCP</b>Itens normalizados, embalagem, preço de loja.</div>
+    <div><b>3 · Preço-alvo</b>Mercado × overprice, ou mediana PNCP.</div>
+    <div class="hl"><b>4 · Pesquisa</b>Cotação no Compras.gov, mediana composta.</div>
+    <div><b>5 · Documentos</b>DFD, ETP, TR e Anexo I.</div>
+    <div><b>6 · Execução</b>ARP, empenhos, saldo e adesões.</div>
+  </div>
+  <p>O <b>Mapa Comparativo de Preços (MCP)</b> é o centro do processo: um <code>.xlsx</code> com as abas ITENS, PROCESSO e FONTES. Todas as etapas seguintes leem o MCP e recusam continuar se ele mudou depois de aprovado (assinatura dos itens).</p>
+  <p>Estados do MCP: <code>RASCUNHO</code> → <code>APROVADO</code> → <code>PESQUISADO</code>.</p>
+</section>
+
+<section id="s4">
+  <h2>4. Etapa 1 — Pedido e MCP</h2>
+  <h3>4.1 Montar o pedido</h3>
+  <p>Um arquivo <code>.txt</code>, um item por linha. Aceita URL de loja, código de modelo ou <code>QTD | descrição</code>. Linhas iniciadas por <code>#</code> são comentários.</p>
+<pre>5 | fita isolante 19 mm 20 m
+1 | parafuso sextavado M6 x 40 inox caixa 20
+https://www.loja.com.br/produto/lampada-led-9w-e27
+VIP 1430 D</pre>
+  <h3>4.2 Criar e aprovar o MCP</h3>
+<pre><span class="c"># cria o MCP a partir do pedido</span>
+python skills/licitacao-publica/scripts/mcp_processo.py --arquivo MCP_Processo.xlsx --novo pedido.txt
+
+<span class="c"># itens sem preço de loja: busca o alvo no PNCP</span>
+python skills/licitacao-publica/scripts/mcp_processo.py --arquivo MCP_Processo.xlsx --pesquisa
+
+<span class="c"># depois de revisar a planilha: valida e carimba</span>
+python skills/licitacao-publica/scripts/mcp_processo.py --arquivo MCP_Processo.xlsx --aprovar</pre>
+  <p>A embalagem é otimizada automaticamente (ex.: parafusos em CX/50, cabo UTP em bobina de 305 m). Itens duplicados são consolidados com nota de rastreabilidade. Preencha na aba PROCESSO apenas o que muda (NUP, objeto, setor, item do PCA); os dados do órgão já vêm preenchidos.</p>
+  <div class="alerta">Preço de loja sem link é recusado. O link é a fonte auditável do preço de mercado (IN 65/2021, art. 5º, III).</div>
+</section>
+
+<section id="s5">
+  <h2>5. Etapa 2 — CATMAT e preço-alvo</h2>
+  <p><b>Preço-alvo</b> = preço de mercado × (1 + overprice), com overprice de 30 % a 50 % conforme frete e porte do item. Sem preço de loja, a mediana da busca textual no PNCP vira o alvo, sem overprice.</p>
+  <p>O <b>CATMAT é chave de busca, não especificação</b>. Pode ser similar ao item, desde que tenha compras suficientes para compor a mediana perto do alvo. Ele nunca é copiado para o TR.</p>
+<pre><span class="c"># sugerir CATMAT pelos itens mais comprados do PDM</span>
+python skills/licitacao-publica/scripts/precos_abertos.py --sugerir "fita isolante"
+
+<span class="c"># conferir se um CATMAT corresponde ao termo</span>
+python skills/licitacao-publica/scripts/precos_abertos.py --conferir 410467 "fita isolante"
+
+<span class="c"># preços homologados por CATMAT, sem token, mediana composta ao alvo</span>
+python skills/licitacao-publica/scripts/precos_abertos.py --catmat 467549 --alvo 585 --estado RJ --meses 12</pre>
+  <div class="nota">O alerta do sistema é sobre a <b>mediana</b>, não sobre a descrição do CATMAT: zero fontes, ou mediana mais de 20 % distante do alvo. A troca de CATMAT é sempre decisão sua.</div>
+</section>
+
+<section id="s6">
+  <h2>6. Etapa 3 — Pesquisa de preços</h2>
+  <h3>6.1 Sem token (Compras Dados Abertos)</h3>
+  <p>Painel de preços e contratações homologadas da Lei 14.133, por CATMAT. Gera a aba FONTES e o arquivo <code>_auditoria.json</code> com cada fonte consultada, habilitada ou desabilitada, e o motivo.</p>
+<pre>python skills/licitacao-publica/scripts/srp_main.py pedido.txt --abertos --precos-link --estado RJ</pre>
+  <h3>6.2 Cotação oficial no Compras.gov.br</h3>
+  <p>Com o MCP aprovado, o sistema cria a cotação na sua conta, lança todos os itens, testa candidatos de CATMAT, busca compras homologadas, inclui o preço de internet como fonte manual e compõe a mediana em direção ao alvo.</p>
+<pre><span class="c"># 1. capturar o token da sessão (vale 600 s, sem renovação)</span>
+python skills/licitacao-publica/scripts/compras_sessao.py --capturar
+
+<span class="c"># 2. criar a cotação</span>
+python skills/licitacao-publica/scripts/pesquisa_compras.py --arquivo MCP_Processo.xlsx --criar
+
+<span class="c"># 3. token expirou? capture de novo e continue de onde parou</span>
+python skills/licitacao-publica/scripts/pesquisa_compras.py --arquivo MCP_Processo.xlsx --continuar
+
+<span class="c"># situação sem rede / painel HTML de revisão</span>
+python skills/licitacao-publica/scripts/pesquisa_compras.py --arquivo MCP_Processo.xlsx --status
+python skills/licitacao-publica/scripts/pesquisa_compras.py --arquivo MCP_Processo.xlsx --painel</pre>
+  <div class="alerta">Nunca apague o arquivo <code>&lt;MCP&gt;.cotacao.json</code> de uma cotação aberta: um novo <code>--criar</code> abriria uma segunda cotação. O sistema <b>não conclui</b> a cotação; isso é feito por você, na tela, após a revisão.</div>
+  <h3>6.3 Seleção de fontes</h3>
+  <table>
+    <tr><th>Regra</th><th>Valor</th></tr>
+    <tr><td>Fontes habilitadas por item</td><td>2 a 3, perto do alvo; mínimo de 3 fontes ou justificativa</td></tr>
+    <tr><td>Fonte governamental</td><td>ao menos 1 (SISRP/SISPP)</td></tr>
+    <tr><td>Faixa da mediana</td><td>apenas fontes entre alvo/3 e alvo×3</td></tr>
+    <tr><td>Quantidade na cotação</td><td>sempre 1, na unidade otimizada (ex.: 1 PCT/100)</td></tr>
+    <tr><td>Fonte fora do padrão</td><td>desabilitar, nunca excluir</td></tr>
+    <tr><td>SICAF</td><td>consulta do fornecedor das fontes que compõem a mediana</td></tr>
+  </table>
+</section>
+
+<section id="s7">
+  <h2>7. Painel de revisão da cotação</h2>
+  <p>O comando <code>--painel</code> gera uma página HTML autônoma (abre com duplo clique, imprime) com tudo o que precisa de olhar humano: itens sem mediana e itens cuja mediana saiu da tolerância de 10 % do alvo. A página não recalcula nada; usa as mesmas regras do relatório do terminal.</p>
+  <figure><img src="../assets/screenshots/painel_cotacao.png" alt="Painel de revisão da cotação"><figcaption>Painel de revisão: filtro por situação, Δ% em relação ao alvo e observação de cada item.</figcaption></figure>
+</section>
+
+<section id="s8" class="quebra">
+  <h2>8. Etapa 4 — DFD, ETP e TR</h2>
+  <p>O texto de cada seção é redigido pelo Claude (skill <code>licitacao-publica</code>) em um JSON. O script valida e monta os arquivos; qualquer ERRO bloqueia toda a saída.</p>
+<pre>python skills/licitacao-publica/scripts/docs_processo.py etp conteudo_etp.json --saida output/
+python skills/licitacao-publica/scripts/docs_processo.py tr  conteudo_tr.json  --planilha MCP_Processo.xlsx</pre>
+  <table>
+    <tr><th>Documento</th><th>Modelo seguido</th><th>Saídas</th></tr>
+    <tr><td>DFD</td><td>Decreto nº 10.947/2022, art. 8º</td><td><code>DFD_campos.txt</code>, <code>DFD.docx</code></td></tr>
+    <tr><td>ETP</td><td>Tela do ETP Digital (IN SEGES/ME nº 58/2022, art. 9º), campos 2 a 15</td><td><code>ETP_campos.txt</code>, <code>ETP.docx</code></td></tr>
+    <tr><td>TR</td><td>Modelo AGU "TR – Aquisições" (dez/2025), 12 seções</td><td><code>TR_campos.txt</code>, <code>TR.docx</code>, <code>TR_AnexoI.xlsx/.csv</code></td></tr>
+  </table>
+  <p>Formatação: Arial 12, texto preto, sem cores ou preenchimento em tabelas. O arquivo <code>_campos.txt</code> traz um bloco por campo do Compras.gov.br, pronto para colar. A tabela de itens vai sempre como Anexo I separado.</p>
+  <div class="alerta">Bloqueios automáticos: seção obrigatória ausente, marca sem "ou equivalente", tabela no corpo do TR, item sem preço e valor total diferente da soma dos itens.</div>
+</section>
+
+<section id="s9">
+  <h2>9. Execução de ARP e adesões</h2>
+  <p>Cruza o item homologado da ata com os empenhos reais (Dados Abertos, módulos ARP 2 e 4) e, com <code>--adesoes</code>, verifica os limites do art. 86: 50 % por órgão aderente e 200 % no total da quantidade registrada.</p>
+<pre>python skills/analise-arp/scripts/arp_abertos.py --uasg 744030 --ano 2024 --json execucao.json
+python skills/analise-arp/scripts/arp_abertos.py --uasg 744030 --ano 2024 --adesoes</pre>
+  <div class="alerta">Se a saída indicar <b>COLETA INCOMPLETA</b> (limite de requisições HTTP 429), os números não são totais. Rode de novo mais tarde antes de usar no processo.</div>
+</section>
+
+<section id="s10" class="quebra">
+  <h2>10. Ferramentas no navegador</h2>
+  <p>Abrem com duplo clique, sem instalação. Por restrição de CORS, só acessam o PNCP e, opcionalmente, a API da Anthropic (chave informada por você e não armazenada).</p>
+  <table>
+    <tr><th>Arquivo</th><th>Uso</th></tr>
+    <tr><td><code>tools/srp_licitacao.html</code></td><td>Fluxo SRP completo em abas (pedido, mapa, SERPRO, final, documentos), importação de XLSX.</td></tr>
+    <tr><td><code>tools/pncp_price_lookup.html</code></td><td>Preços homologados no PNCP por palavra-chave do objeto e do item.</td></tr>
+    <tr><td><code>tools/pncp_carona_finder.html</code></td><td>Busca de atas vigentes para adesão (carona).</td></tr>
+    <tr><td><code>tools/pesquisa_precos_cmasm.html</code></td><td>Apoio à pesquisa de preços preliminar.</td></tr>
+  </table>
+  <figure><img src="../assets/screenshots/srp_licitacao.png" alt="Ferramenta SRP Licitação"><figcaption>srp_licitacao.html — aba de entrada do pedido.</figcaption></figure>
+</section>
+
+<section id="s11">
+  <h2>11. Regras que o sistema protege</h2>
+  <table>
+    <tr><th>Regra</th><th>Fundamento</th></tr>
+    <tr><td>Pesquisa por item: cada item tem sua seleção de fontes e sua mediana</td><td>IN 65/2021</td></tr>
+    <tr><td>Um mesmo CATMAT só serve a itens com alvos até 30 % de distância; acima disso é pesquisa em bloco e gera alerta</td><td>IN 65/2021</td></tr>
+    <tr><td>Mínimo de 3 fontes, ao menos 1 governamental, ou justificativa</td><td>IN 65/2021, arts. 5º e 6º</td></tr>
+    <tr><td>Fonte é desabilitada com motivo, nunca excluída</td><td>Trilha de auditoria</td></tr>
+    <tr><td>Descrição por desempenho; marca só com "ou equivalente/superior"</td><td>Lei 14.133, art. 41, I</td></tr>
+    <tr><td>Descrição do TR pertence ao usuário; a pesquisa só escreve CATMAT, mediana e FONTES</td><td>Separação referência × especificação</td></tr>
+  </table>
+</section>
+
+<section id="s12">
+  <h2>12. Problemas comuns</h2>
+  <table>
+    <tr><th>Sintoma</th><th>Causa e solução</th></tr>
+    <tr><td>Pesquisa parou no meio da lista</td><td>Token de 600 s expirou (é o caso normal). Rode <code>compras_sessao.py --capturar</code> e <code>pesquisa_compras.py --continuar</code>.</td></tr>
+    <tr><td>Etapa recusa o MCP</td><td>O MCP mudou depois de aprovado. Revise e rode <code>--aprovar</code> de novo.</td></tr>
+    <tr><td>Item com status <code>PENDENTE</code></td><td>Nenhum CATMAT candidato deu preço na faixa do alvo. Use <code>--sugerir</code>, troque o CATMAT ou resolva na tela.</td></tr>
+    <tr><td>Mediana muito longe do alvo</td><td>CATMAT pouco representativo ou alvo mal estimado. Confira o link de loja e o overprice.</td></tr>
+    <tr><td>COLETA INCOMPLETA</td><td>Limite de requisições dos Dados Abertos. Aguarde e repita.</td></tr>
+    <tr><td><code>PermissionError</code> ao salvar</td><td>Planilha aberta no Excel/LibreOffice. Feche e repita.</td></tr>
+  </table>
+</section>
+
+<section id="s13">
+  <h2>13. Referência rápida de comandos</h2>
+  <table>
+    <tr><th>Objetivo</th><th>Comando</th></tr>
+    <tr><td>Criar MCP</td><td><code>mcp_processo.py --arquivo M.xlsx --novo pedido.txt</code></td></tr>
+    <tr><td>Aprovar MCP</td><td><code>mcp_processo.py --arquivo M.xlsx --aprovar</code></td></tr>
+    <tr><td>Sugerir CATMAT</td><td><code>precos_abertos.py --sugerir "termo"</code></td></tr>
+    <tr><td>Preços sem token</td><td><code>precos_abertos.py --catmat N --alvo V --estado RJ</code></td></tr>
+    <tr><td>Situação no SICAF</td><td><code>precos_abertos.py --sicaf CNPJ</code></td></tr>
+    <tr><td>Capturar sessão</td><td><code>compras_sessao.py --capturar</code></td></tr>
+    <tr><td>Criar / continuar cotação</td><td><code>pesquisa_compras.py --arquivo M.xlsx --criar | --continuar</code></td></tr>
+    <tr><td>Painel de revisão</td><td><code>pesquisa_compras.py --arquivo M.xlsx --painel</code></td></tr>
+    <tr><td>ETP / TR</td><td><code>docs_processo.py etp|tr conteudo.json</code></td></tr>
+    <tr><td>Execução de ARP</td><td><code>arp_abertos.py --uasg 744030 --ano 2024</code></td></tr>
+    <tr><td>Testes</td><td><code>.venv/bin/python -m pytest -q</code></td></tr>
+  </table>
+  <p style="margin-top:24px;color:#5A6B82;font-size:9pt">Documentação técnica completa: <code>CLAUDE.md</code>, <code>skills/licitacao-publica/references/</code>, <code>docs/pncp_pesquisa_metodologia.md</code> e <code>docs/apis_governo.md</code>.</p>
+</section>
+
+</main>
+</body>
+</html>

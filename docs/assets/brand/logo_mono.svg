@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="PNCP Assistant — monocromático">
+  <title>PNCP Assistant — monocromático</title>
+  <rect x="6" y="6" width="244" height="244" rx="52" fill="none" stroke="#000" stroke-width="12"/>
+  <g fill="#000">
+    <rect x="53" y="146" width="22" height="50" rx="5"/><rect x="85" y="124" width="22" height="72" rx="5"/>
+    <rect x="117" y="100" width="22" height="96" rx="5"/>
+    <rect x="149" y="76" width="22" height="120" rx="5"/><rect x="181" y="50" width="22" height="146" rx="5"/>
+  </g>
+  <line x1="40" y1="100" x2="216" y2="100" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 12"/>
+  <circle cx="128" cy="100" r="9" fill="#fff" stroke="#000" stroke-width="5"/>
+</svg>

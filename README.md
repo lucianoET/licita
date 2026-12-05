@@ -55,7 +55,7 @@ pedido → MCP → preço-alvo → pesquisa de preços → DFD · ETP · TR → 
 ## Início rápido
 
 ```bash
-git clone https://github.com/lucianoET/DEV_Licita.git && cd DEV_Licita
+git clone https://github.com/lucianoET/licita.git && cd licita
 python3 -m venv .venv && .venv/bin/pip install openpyxl requests pytest python-docx unidecode
 .venv/bin/python -m pytest -q                       # suíte offline
 
